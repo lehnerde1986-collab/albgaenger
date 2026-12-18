@@ -67,34 +67,33 @@ object Updater {
                 }
                 if (con.responseCode != 200) return@withContext "Download hat nicht geklappt (Fehler ${con.responseCode})."
                 val total = con.contentLengthLong
-                val installer = context.packageManager.packageInstaller
-                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-                if (total > 0) params.setSize(total)
-                val sessionId = installer.createSession(params)
-                installer.openSession(sessionId).use { session ->
-                    session.openWrite("albgaenger.apk", 0, if (total > 0) total else -1).use { out ->
-                        con.inputStream.use { input ->
-                            val buf = ByteArray(64 * 1024)
-                            var done = 0L
-                            var last = -1
-                            while (true) {
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                out.write(buf, 0, n)
-                                done += n
-                                if (total > 0) {
-                                    val p = (done * 100 / total).toInt()
-                                    if (p != last) { last = p; withContext(Dispatchers.Main) { onProgress(p) } }
-                                }
+                val dir = java.io.File(context.cacheDir, "updates").apply { mkdirs() }
+                val file = java.io.File(dir, "albgaenger.apk")
+                file.outputStream().use { out ->
+                    con.inputStream.use { input ->
+                        val buf = ByteArray(64 * 1024)
+                        var done = 0L
+                        var last = -1
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            done += n
+                            if (total > 0) {
+                                val p = (done * 100 / total).toInt()
+                                if (p != last) { last = p; withContext(Dispatchers.Main) { onProgress(p) } }
                             }
                         }
-                        session.fsync(out)
                     }
-                    val pi = PendingIntent.getBroadcast(
-                        context, sessionId, Intent(context, InstallReceiver::class.java),
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                }
+                // Über den normalen Android-Installer öffnen (ein Selbst-Update blockiert Android bei Apps aus dem Browser)
+                val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file)
+                withContext(Dispatchers.Main) {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(uri, "application/vnd.android.package-archive")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                     )
-                    session.commit(pi.intentSender)
                 }
                 null
             } catch (e: Exception) {
