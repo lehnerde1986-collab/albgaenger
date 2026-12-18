@@ -132,7 +132,9 @@ fun ProfileDialog(store: Store, onDone: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val first = store.weights.isEmpty()
     var name by remember { mutableStateOf(store.profileName) }
-    var age by remember { mutableStateOf(if (store.profileAge > 0) store.profileAge.toString() else "") }
+    var birth by remember {
+        mutableStateOf(try { java.time.LocalDate.parse(store.profileBirth).format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) } catch (_: Exception) { "" })
+    }
     var height by remember { mutableStateOf(if (store.profileHeight > 0) store.profileHeight.toString() else "") }
     var start by remember { mutableStateOf("") }
     var now by remember { mutableStateOf("") }
@@ -155,8 +157,9 @@ fun ProfileDialog(store: Store, onDone: () -> Unit, onDismiss: () -> Unit) {
                 }
                 OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(age, { age = it.filter(Char::isDigit) }, label = { Text("Alter") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                    OutlinedTextField(birth, { birth = it.filter { c -> c.isDigit() || c == '.' }.take(10) }, label = { Text("Geburtsdatum") },
+                        placeholder = { Text("TT.MM.JJJJ") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1.3f))
                     OutlinedTextField(height, { height = it.filter(Char::isDigit) }, label = { Text("Größe (cm)") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
                 }
@@ -176,7 +179,10 @@ fun ProfileDialog(store: Store, onDone: () -> Unit, onDismiss: () -> Unit) {
                 val s = num(start); val n = num(now)
                 if (first && s == null) { err = "Bitte das Startgewicht eingeben."; return@TextButton }
                 store.profileName = name.trim()
-                store.profileAge = age.toIntOrNull() ?: 0
+                val bd = try { java.time.LocalDate.parse(birth.trim(), DateTimeFormatter.ofPattern("d.M.yyyy")) } catch (_: Exception) { null }
+                if (birth.isNotBlank() && (bd == null || bd.isAfter(java.time.LocalDate.now()))) { err = "Bitte das Geburtsdatum so eingeben: 31.08.1986"; return@TextButton }
+                if (bd == null) { err = "Bitte das Geburtsdatum eingeben."; return@TextButton }
+                store.profileBirth = bd.toString()
                 store.profileHeight = height.toIntOrNull() ?: 0
                 if (first && s != null) {
                     val startTime = if (store.oldestSeen > 0) store.oldestSeen else System.currentTimeMillis() - 86_400_000L

@@ -24,28 +24,32 @@ data class Walk(
     val stroller: Int,
     val hasRoute: Boolean,
     val routeNeedsConsent: Boolean,
+    /** Minute für Minute abgeglichen: pro Minute das Gerät mit mehr Schritten. */
+    val mergedSteps: Long = 0,
+    val avgHr: Long = 0,
 ) {
     val km get() = distanceM / 1000.0
+    /** Tempo in Minuten pro km */
+    val pace: Double get() = if (km > 0.1) (end - start) / 60000.0 / km else 0.0
     val strollerSuspected get() = watchSteps > 0 && phoneSteps > watchSteps * 1.3
     /** Die Schritte, die zählen: bei Kinderwagen die vom Handy, sonst das Maximum. */
     val steps: Long
         get() = when {
-            stroller == 1 -> max(phoneSteps, watchSteps)
             stroller == 2 && watchSteps > 0 -> watchSteps
-            else -> max(phoneSteps, watchSteps)
+            else -> maxOf(phoneSteps, watchSteps, mergedSteps)
         }
 
     fun toJson() = JSONObject().apply {
         put("id", id); put("start", start); put("end", end); put("running", running)
         put("distanceM", distanceM); put("watchSteps", watchSteps); put("phoneSteps", phoneSteps)
-        put("stroller", stroller); put("hasRoute", hasRoute); put("routeNeedsConsent", routeNeedsConsent)
+        put("stroller", stroller); put("hasRoute", hasRoute); put("routeNeedsConsent", routeNeedsConsent); put("mergedSteps", mergedSteps); put("avgHr", avgHr)
     }
 
     companion object {
         fun fromJson(o: JSONObject) = Walk(
             o.getString("id"), o.getLong("start"), o.getLong("end"), o.optBoolean("running"),
             o.optDouble("distanceM", 0.0), o.optLong("watchSteps"), o.optLong("phoneSteps"),
-            o.optInt("stroller"), o.optBoolean("hasRoute"), o.optBoolean("routeNeedsConsent"),
+            o.optInt("stroller"), o.optBoolean("hasRoute"), o.optBoolean("routeNeedsConsent"), o.optLong("mergedSteps"), o.optLong("avgHr"),
         )
     }
 }
@@ -120,9 +124,14 @@ class Store(context: Context) {
     var profileName: String
         get() = prefs.getString("pName", "") ?: ""
         set(v) = prefs.edit().putString("pName", v).apply()
-    var profileAge: Int
-        get() = prefs.getInt("pAge", 0)
-        set(v) = prefs.edit().putInt("pAge", v).apply()
+    /** Geburtsdatum als yyyy-MM-dd, das Alter rechnet sich daraus jeden Tag neu. */
+    var profileBirth: String
+        get() = prefs.getString("pBirth", "") ?: ""
+        set(v) = prefs.edit().putString("pBirth", v).apply()
+    val profileAge: Int
+        get() = try {
+            java.time.Period.between(LocalDate.parse(profileBirth), LocalDate.now()).years
+        } catch (_: Exception) { 0 }
     var profileHeight: Int
         get() = prefs.getInt("pHeight", 0)
         set(v) = prefs.edit().putInt("pHeight", v).apply()

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.ExerciseRoute
 import androidx.health.connect.client.records.ExerciseRouteResult
 import androidx.health.connect.client.records.ExerciseSessionRecord
@@ -30,6 +31,7 @@ class Health(private val context: Context, private val store: Store) {
             HealthPermission.getReadPermission(ExerciseSessionRecord::class),
             HealthPermission.getReadPermission(StepsRecord::class),
             HealthPermission.getReadPermission(DistanceRecord::class),
+            HealthPermission.getReadPermission(HeartRateRecord::class),
             ROUTES_PERMISSION,
             HISTORY_PERMISSION,
         )
@@ -60,7 +62,7 @@ class Health(private val context: Context, private val store: Store) {
         val from = LocalDate.of(2026, 10, 1).atStartOfDay(zone).toInstant()
         val to = Instant.now()
         val known = store.walks().associateBy { it.id }
-        val reread = store.dataVersion < 2
+        val reread = store.dataVersion < 3
         var oldest = Long.MAX_VALUE
         var added = 0
         var token: String? = null
@@ -85,11 +87,31 @@ class Health(private val context: Context, private val store: Store) {
             }
             token = resp.pageToken
         } while (!token.isNullOrEmpty())
-        store.dataVersion = 2
+        store.dataVersion = 3
         try { syncMonthlySteps() } catch (_: Exception) { }
         if (oldest != Long.MAX_VALUE) store.oldestSeen = oldest
         try { store.historyGranted = granted().contains(HISTORY_PERMISSION) } catch (_: Exception) { }
         return added
+    }
+
+    /**
+     * Legt Schritte von Uhr und Handy Minute für Minute übereinander und nimmt pro Minute
+     * nur das Gerät mit mehr Schritten. So fehlt nichts, wenn das Handy im Auto liegt,
+     * und es wird trotzdem nichts doppelt gezählt.
+     */
+    private fun mergeByMinute(records: List<StepsRecord>, into: HashMap<Long, LongArray>) {
+        records.forEach {
+            val idx = when (it.metadata.device?.type) { Device.TYPE_WATCH -> 0; Device.TYPE_PHONE -> 1; else -> 2 }
+            val s = it.startTime.epochSecond / 60
+            val e = maxOf(s + 1, (it.endTime.epochSecond + 59) / 60)
+            val mins = e - s
+            var rest = it.count
+            for (m in s until e) {
+                val part = if (m == e - 1) rest else it.count / mins
+                rest -= part
+                into.getOrPut(m) { LongArray(3) }[idx] += part
+            }
+        }
     }
 
     /**
@@ -100,25 +122,18 @@ class Health(private val context: Context, private val store: Store) {
         val zone = ZoneId.systemDefault()
         val now = Instant.now()
         val start = LocalDate.of(LocalDate.now(zone).year - 1, 1, 1).atStartOfDay(zone).toInstant()
-        val perDay = HashMap<LocalDate, LongArray>() // [Uhr, Handy, unbekannt]
+        val perMinute = HashMap<Long, LongArray>()
         var token: String? = null
         do {
             val r = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(start, now), pageToken = token, pageSize = 5000))
-            r.records.forEach {
-                val day = it.startTime.atZone(zone).toLocalDate()
-                val arr = perDay.getOrPut(day) { LongArray(3) }
-                when (it.metadata.device?.type) {
-                    Device.TYPE_WATCH -> arr[0] += it.count
-                    Device.TYPE_PHONE -> arr[1] += it.count
-                    else -> arr[2] += it.count
-                }
-            }
+            mergeByMinute(r.records, perMinute)
             token = r.pageToken
         } while (!token.isNullOrEmpty())
         val map = java.util.TreeMap<String, Long>()
-        perDay.forEach { (day, arr) ->
+        perMinute.forEach { (minute, arr) ->
             val n = arr.max()
             if (n > 0) {
+                val day = Instant.ofEpochSecond(minute * 60).atZone(zone).toLocalDate()
                 val k = "%d-%02d".format(day.year, day.monthValue)
                 map[k] = (map[k] ?: 0L) + n
             }
@@ -133,10 +148,12 @@ class Health(private val context: Context, private val store: Store) {
         var watch = 0L
         var phone = 0L
         var other = 0L
+        val minutes = HashMap<Long, LongArray>()
         try {
             var token: String? = null
             do {
                 val r = client.readRecords(ReadRecordsRequest(StepsRecord::class, range, pageToken = token))
+                mergeByMinute(r.records, minutes)
                 r.records.forEach {
                     when (it.metadata.device?.type) {
                         Device.TYPE_WATCH -> watch += it.count
@@ -148,6 +165,7 @@ class Health(private val context: Context, private val store: Store) {
             } while (!token.isNullOrEmpty())
         } catch (_: Exception) { }
         if (phone == 0L) phone = other
+        val merged = minutes.values.sumOf { it.max() }
 
         // Route
         var route: List<Pair<Double, Double>> = emptyList()
@@ -184,7 +202,15 @@ class Health(private val context: Context, private val store: Store) {
             } catch (_: Exception) { }
         }
 
+        // Puls (Durchschnitt), falls die Uhr ihn liefert und erlaubt ist
+        var hr = 0L
+        try {
+            val agg = client.aggregate(AggregateRequest(setOf(HeartRateRecord.BPM_AVG), range))
+            hr = agg[HeartRateRecord.BPM_AVG] ?: 0L
+        } catch (_: Exception) { }
+
         return Walk(
+            avgHr = hr,
             id = s.metadata.id,
             start = s.startTime.toEpochMilli(),
             end = s.endTime.toEpochMilli(),
@@ -192,6 +218,7 @@ class Health(private val context: Context, private val store: Store) {
             distanceM = dist,
             watchSteps = watch,
             phoneSteps = phone,
+            mergedSteps = merged,
             stroller = old?.stroller ?: 0,
             hasRoute = route.isNotEmpty(),
             routeNeedsConsent = needsConsent && route.isEmpty(),

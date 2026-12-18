@@ -107,6 +107,16 @@ val GreenDark = Color(0xFF137333)
 val Ground = Color(0xFFE9EBEE)
 val Ink = Color(0xFF1F1F1F)
 val Muted = Color(0xFF5F6368)
+val Orange = Color(0xFFFF7A00)
+val OrangeTint = Color(0xFFFFE3CC)
+val OrangeDark = Color(0xFF9A4400)
+
+fun paceText(w: Walk): String {
+    val p = w.pace
+    if (p <= 0) return "–"
+    val m = p.toInt(); val sec = ((p - m) * 60).toInt()
+    return "%d:%02d".format(m, sec)
+}
 val Track = Color(0xFFE8EAED)
 
 class MainActivity : ComponentActivity() {
@@ -287,11 +297,31 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
     val last = walks.firstOrNull()
     val overlay = remember { FogOverlay() }
     var centered by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    var mapRef by remember { mutableStateOf<MapView?>(null) }
+    fun centerOnMe() {
+        currentLocation(ctx) { loc ->
+            if (loc != null) {
+                overlay.me = GeoPoint(loc.first, loc.second)
+                mapRef?.let { m -> m.controller.setZoom(16.0); m.controller.setCenter(overlay.me); m.invalidate() }
+            }
+        }
+    }
+    val locPerm = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (r.values.any { it }) centerOnMe()
+    }
+    LaunchedEffect(mapRef) {
+        if (mapRef == null) return@LaunchedEffect
+        centered = true
+        val ok = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (ok) centerOnMe() else locPerm.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION))
+    }
 
     Box(Modifier.fillMaxSize()) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
-            factory = { ctx -> createMap(ctx).also { it.overlays.add(overlay) } },
+            factory = { c -> createMap(c).also { it.overlays.add(overlay); mapRef = it } },
             update = { map: MapView ->
                 overlay.gameRoutes = walks.filter { store.counts(it) && it.hasRoute }
                     .map { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } }
@@ -299,7 +329,7 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                     .map { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } }
                 val lastWithRoute = walks.firstOrNull { it.hasRoute }
                 overlay.latest = lastWithRoute?.let { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } } ?: emptyList()
-                overlay.pois = Places.pois.map { it to (it.name in progress.stamps) }
+                overlay.pois = Places.pois.filter { it.kind != "secret" || progress.secretRevealed }.map { it to (it.name in progress.stamps) }
                 overlay.avatar = if (tick >= 0) AvatarCache.get(store) else null
                 if (!centered && overlay.latest.size > 1) {
                     centered = true
@@ -378,14 +408,22 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
 @Composable
 fun LastWalkCard(store: Store, w: Walk, onStroller: (String, Int) -> Unit) {
     Card {
-        Text(if (w.running) "Letzter Lauf" else "Letzter Spaziergang", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Text(if (w.running) "Letzter Lauf" else "Letzter Spaziergang", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = if (w.running) Orange else Ink)
         Text(dateLine(w) + if (w.stroller == 1) " · mit Kinderwagen" else "", fontSize = 14.sp, color = Muted)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Tile("%.1f km".format(Locale.GERMANY, w.km), "Strecke", BlueTint, BlueDark, Modifier.weight(1f))
-            Tile("%,d".format(Locale.GERMANY, w.steps), "Schritte", YellowTint, YellowDark, Modifier.weight(1f))
+            if (w.running) Tile(paceText(w), "min/km Tempo", OrangeTint, OrangeDark, Modifier.weight(1f))
+            else Tile("%,d".format(Locale.GERMANY, w.steps), "Schritte", YellowTint, YellowDark, Modifier.weight(1f))
             if (store.counts(w)) Tile("+${Points.forWalk(w)}", "Punkte", GreenTint, GreenDark, Modifier.weight(1f))
             else Tile("–", "nur Statistik", Track, Muted, Modifier.weight(1f))
+        }
+        if (w.running && w.avgHr > 0) {
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(Red))
+                Text("  Puls im Schnitt ${w.avgHr} Schläge/min · %,d Schritte".format(Locale.GERMANY, w.steps), fontSize = 14.sp, color = Ink)
+            }
         }
         if (w.stroller == 0 && w.strollerSuspected) {
             Spacer(Modifier.height(12.dp))
@@ -490,15 +528,15 @@ fun WalksTab(
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(40.dp).clip(CircleShape).background(if (w.running) RedTint else BlueTint),
+                        Modifier.size(40.dp).clip(CircleShape).background(if (w.running) OrangeTint else BlueTint),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(if (w.running) "J" else "S", fontWeight = FontWeight.Bold, color = if (w.running) Red else BlueDark)
+                        Text(if (w.running) "J" else "S", fontWeight = FontWeight.Bold, color = if (w.running) OrangeDark else BlueDark)
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            (if (w.running) "Joggen" else "Spaziergang") + " · %.1f km".format(Locale.GERMANY, w.km),
+                            (if (w.running) "Joggen" else "Spaziergang") + " · %.1f km".format(Locale.GERMANY, w.km) + (if (w.running) " · " + paceText(w) + " min/km" else ""),
                             fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         val kcal = Calories.forWalk(store, w)
@@ -738,7 +776,7 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
     val level = Points.level(points)
     val badges = progress.badges()
     val here = homePoint(store, walks) ?: (48.385 to 9.19)
-    val open = Places.pois.filter { it.name !in progress.stamps }
+    val open = Places.pois.filter { it.name !in progress.stamps && (it.kind != "secret" || progress.secretRevealed) }
         .sortedBy { haversine(here, it.lat to it.lon) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp),
@@ -787,6 +825,11 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                     row.forEach { p ->
                         val at = progress.stamps[p.name]
+                        val hidden = p.kind == "secret" && !progress.secretRevealed
+                        if (hidden) {
+                            BadgeCell("Geheimtipp", "zeigt sich, wenn du in die Nähe kommst", false, poiColor(p.kind), "secret", Modifier.weight(1f), dashed = true)
+                            return@forEach
+                        }
                         BadgeCell(
                             p.name,
                             at?.let { "Gestempelt " + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d.M.", Locale.GERMANY)) }
@@ -813,6 +856,7 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
 }
 
 fun poiColor(kind: String) = when (kind) {
+    "secret" -> Color(0xFF8E24AA)
     "castle" -> Red
     "cave" -> GreenDark
     "tower" -> Blue
@@ -864,6 +908,7 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBadgeIcon(icon: String,
         "home" -> { line(5f, 12f, 12f, 6f, 19f, 12f); line(7f, 11f, 7f, 18f, 17f, 18f, 17f, 11f) }
         "route" -> { line(6f, 18f, 9f, 12f, 14f, 13f, 18f, 6f); drawCircle(c, 1.8f * u, P(18f, 6f)) }
         "run" -> { drawCircle(c, 1.8f * u, P(14f, 5f)); line(9f, 19f, 11f, 14f, 13f, 9f, 16f, 12f); line(13f, 9f, 9f, 10f); line(11f, 14f, 15f, 17f) }
+        "secret" -> { line(9f, 9f, 10f, 6.5f, 12f, 5.5f, 14f, 6.5f, 15f, 9f, 14f, 11f, 12f, 12.5f, 12f, 15f); drawCircle(c, 1.4f * u, P(12f, 18.5f)) }
         "moon" -> { line(14f, 5f, 10f, 7f, 8.5f, 12f, 10f, 17f, 14f, 19f, 17f, 18f, 13f, 15f, 12f, 11f, 14f, 5f) }
         "stamp" -> { line(9f, 5f, 15f, 5f, 15f, 10f, 13.5f, 12f, 18f, 14f, 18f, 17f, 6f, 17f, 6f, 14f, 10.5f, 12f, 9f, 10f, 9f, 5f); line(6f, 20f, 18f, 20f) }
         else -> drawCircle(c, 3f * u, center)

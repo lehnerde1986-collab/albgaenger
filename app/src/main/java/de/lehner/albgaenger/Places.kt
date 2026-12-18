@@ -26,7 +26,12 @@ object Places {
         Poi("Schloss Lichtenstein", 48.40667, 9.25831, "castle"),
         Poi("Traifelberg", 48.40806, 9.27592, "view"),
         Poi("Roßbergturm", 48.41788, 9.14287, "tower"),
+        Poi("Wackerstein", 48.43215, 9.21849, "secret"),
     )
+    const val SECRET_REVEAL_M = 1000.0
+
+    /** Verbindungen zwischen den Ortsteilen fürs Abzeichen „Rund um Sonnenbühl“. */
+    val links = listOf("Undingen" to "Genkingen", "Undingen" to "Willmandingen", "Undingen" to "Erpfingen", "Genkingen" to "Willmandingen")
 
     const val STAMP_RADIUS_M = 150.0
     const val STAMP_POINTS = 150
@@ -75,6 +80,8 @@ class Progress(store: Store, walks: List<Walk>, chestTick: Int = 0) {
     val game = walks.filter { store.counts(it) }
     val discovered: Set<Long>
     val stamps: Map<String, Long> // Name -> Zeitpunkt
+    val secretRevealed: Boolean
+    val linksDone: Set<Pair<String, String>>
     val villages: List<Pair<Village, Float>>
     val walkPoints: Int
     val questPoints: Int
@@ -83,8 +90,14 @@ class Progress(store: Store, walks: List<Walk>, chestTick: Int = 0) {
     init {
         val cells = HashSet<Long>()
         val st = HashMap<String, Long>()
+        var near = false
+        val links = HashSet<Pair<String, String>>()
+        val secret = Places.pois.first { it.kind == "secret" }
         game.filter { it.hasRoute }.sortedBy { it.start }.forEach { w ->
             val r = store.route(w.id)
+            if (!near && r.any { haversine(it, secret.lat to secret.lon) <= Places.SECRET_REVEAL_M }) near = true
+            val hit = Places.villages.filter { v -> r.any { haversine(it, v.lat to v.lon) <= v.radiusM } }.map { it.name }.toSet()
+            Places.links.forEach { l -> if (l.first in hit && l.second in hit) links.add(l) }
             r.forEach { (lat, lon) -> cells.add(Places.cellOf(lat, lon)) }
             Places.pois.forEach { p ->
                 if (p.name !in st && r.any { haversine(it, p.lat to p.lon) <= Places.STAMP_RADIUS_M }) st[p.name] = w.start
@@ -92,6 +105,8 @@ class Progress(store: Store, walks: List<Walk>, chestTick: Int = 0) {
         }
         discovered = cells
         stamps = st
+        secretRevealed = near || secret.name in st
+        linksDone = links
         villages = Places.villageProgress(cells)
         walkPoints = game.sumOf { Points.forWalk(it) }
         questPoints = Quests.points(store, walks)
@@ -135,6 +150,11 @@ class Progress(store: Store, walks: List<Walk>, chestTick: Int = 0) {
             Badge("100 km gesamt", "100 km im Spiel gelaufen", km >= 100, 0xFF34A853, "route"),
             Badge("100 km Kinderwagen", "100 km mit Kinderwagen", strollerKm >= 100, 0xFFFBBC05, "stroller"),
             Badge("Stempelsammler", "Alle Ausflugsziele besuchen", stamps.size == Places.pois.size, 0xFF4285F4, "stamp"),
+            Badge("25 km Kinderwagen", "25 km mit Kinderwagen", strollerKm >= 25, 0xFFFBBC05, "stroller"),
+            Badge("50 km Kinderwagen", "50 km mit Kinderwagen", strollerKm >= 50, 0xFFFBBC05, "stroller"),
+            Badge("Kinderwagen-Profi", "10 Touren mit Kinderwagen", game.count { it.stroller == 1 } >= 10, 0xFFFBBC05, "stroller"),
+            Badge("Rund um Sonnenbühl", "Alle 4 Verbindungen zwischen den Orten laufen (${linksDone.size}/4)", linksDone.size == Places.links.size, 0xFF34A853, "route"),
+            Badge("5 km gejoggt", "Einen Lauf über 5 km", game.any { it.running && it.km >= 5 }, 0xFFFF7A00, "run"),
         )
         return list
     }

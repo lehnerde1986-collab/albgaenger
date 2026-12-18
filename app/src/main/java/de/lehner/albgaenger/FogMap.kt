@@ -52,7 +52,10 @@ class FogOverlay(
     var latest: List<GeoPoint> = emptyList(),
     var pois: List<Pair<Poi, Boolean>> = emptyList(),
     var avatar: android.graphics.Bitmap? = null,
+    var me: GeoPoint? = null,
 ) : Overlay() {
+    private val mePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(11, 95, 244) }
+    private val meHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(60, 11, 95, 244) }
     private val avatarPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val ringBlue = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(11, 95, 244) }
@@ -126,7 +129,7 @@ class FogOverlay(
         pois.forEach { (p, stamped) ->
             proj.toPixels(GeoPoint(p.lat, p.lon), pt)
             val x = pt.x.toFloat(); val y = pt.y.toFloat()
-            val col = when (p.kind) { "castle" -> Color.rgb(234, 67, 53); "cave" -> Color.rgb(24, 128, 56); "tower" -> Color.rgb(11, 95, 244); else -> Color.rgb(232, 150, 10) }
+            val col = when (p.kind) { "secret" -> Color.rgb(142, 36, 170); "castle" -> Color.rgb(234, 67, 53); "cave" -> Color.rgb(24, 128, 56); "tower" -> Color.rgb(11, 95, 244); else -> Color.rgb(232, 150, 10) }
             poiRing.color = col
             poiRing.pathEffect = if (stamped) null else android.graphics.DashPathEffect(floatArrayOf(5f * d, 4f * d), 0f)
             poiFill.color = if (stamped) col else Color.WHITE
@@ -136,6 +139,13 @@ class FogOverlay(
             val w = poiText.measureText(label) / 2 + 6f * d
             c.drawRoundRect(x - w, y + 18f * d, x + w, y + 34f * d, 8f * d, 8f * d, poiLabelBg)
             c.drawText(label, x, y + 30f * d, poiText)
+        }
+
+        me?.let { g ->
+            proj.toPixels(g, pt)
+            c.drawCircle(pt.x.toFloat(), pt.y.toFloat(), 20f * d, meHalo)
+            c.drawCircle(pt.x.toFloat(), pt.y.toFloat(), 9f * d, ringPaint)
+            c.drawCircle(pt.x.toFloat(), pt.y.toFloat(), 6.5f * d, mePaint)
         }
 
         if (latest.size > 1) {
