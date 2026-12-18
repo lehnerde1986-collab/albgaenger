@@ -445,6 +445,7 @@ fun WalksTab(
                 else PrimaryButton("Mit Health Connect verbinden", connect)
             }
         }
+        item { StepsCard(store.monthlySteps) }
         items(walks, key = { it.id }) { w ->
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -796,6 +797,39 @@ fun UpdateProgress(percent: Int) {
             Spacer(Modifier.height(16.dp))
             Text("Update wird geladen", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Ink)
             Text("Gleich fragt Android, ob installiert werden soll.", fontSize = 14.sp, color = Muted, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+
+/** Jahreszähler mit allen Schritten und darunter jeder Monat als Balken. */
+@Composable
+fun StepsCard(monthly: Map<String, Long>) {
+    if (monthly.isEmpty()) return
+    val byYear = monthly.entries.groupBy { it.key.substring(0, 4) }.toSortedMap(compareByDescending { it })
+    byYear.forEach { (year, entries) ->
+        val total = entries.sumOf { it.value }
+        val max = entries.maxOf { it.value }.coerceAtLeast(1)
+        Column(Modifier.padding(bottom = 10.dp)) {
+            Card {
+                Text("Schritte $year", fontSize = 14.sp, color = Muted)
+                Text("%,d".format(Locale.GERMANY, total), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Spacer(Modifier.height(10.dp))
+                val colors = listOf(Color(0xFF4285F4), Red, Yellow, Green)
+                entries.sortedByDescending { it.key }.forEachIndexed { i, (key, n) ->
+                    val month = java.time.Month.of(key.substring(5, 7).toInt())
+                        .getDisplayName(java.time.format.TextStyle.FULL, Locale.GERMANY)
+                    Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(month, fontSize = 14.sp, color = Color(0xFF3C4043), modifier = Modifier.width(84.dp), maxLines = 1)
+                        Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(99.dp)).background(Track)) {
+                            Box(Modifier.fillMaxWidth((n.toFloat() / max).coerceIn(0.03f, 1f)).height(10.dp)
+                                .clip(RoundedCornerShape(99.dp)).background(colors[i % 4]))
+                        }
+                        Text("%,d".format(Locale.GERMANY, n), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink,
+                            modifier = Modifier.width(86.dp), textAlign = TextAlign.End, maxLines = 1)
+                    }
+                }
+            }
         }
     }
 }

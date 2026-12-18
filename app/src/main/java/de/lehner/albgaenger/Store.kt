@@ -94,6 +94,17 @@ class Store(context: Context) {
         get() = prefs.getBoolean("historyGranted", false)
         set(v) = prefs.edit().putBoolean("historyGranted", v).apply()
 
+    var monthlySteps: Map<String, Long>
+        get() {
+            val o = JSONObject(prefs.getString("monthlySteps", "{}") ?: "{}")
+            return o.keys().asSequence().associateWith { o.getLong(it) }
+        }
+        set(v) {
+            val o = JSONObject()
+            v.forEach { (k, n) -> o.put(k, n) }
+            prefs.edit().putString("monthlySteps", o.toString()).apply()
+        }
+
     var iconVariant: Int
         get() = prefs.getInt("icon", 0)
         set(v) = prefs.edit().putInt("icon", v).apply()

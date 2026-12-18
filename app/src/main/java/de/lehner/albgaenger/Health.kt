@@ -9,6 +9,7 @@ import androidx.health.connect.client.records.ExerciseRouteResult
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.metadata.Device
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -86,9 +87,29 @@ class Health(private val context: Context, private val store: Store) {
             token = resp.pageToken
         } while (!token.isNullOrEmpty())
         store.dataVersion = 2
+        try { syncMonthlySteps() } catch (_: Exception) { }
         if (oldest != Long.MAX_VALUE) store.oldestSeen = oldest
         try { store.historyGranted = granted().contains(HISTORY_PERMISSION) } catch (_: Exception) { }
         return added
+    }
+
+    /** Alle Schritte pro Monat (Uhr und Handy zusammen, ohne Doppelzählung), seit Anfang letzten Jahres. */
+    private suspend fun syncMonthlySteps() {
+        val now = java.time.LocalDateTime.now()
+        val start = java.time.LocalDate.of(now.year - 1, 1, 1).atStartOfDay()
+        val res = client.aggregateGroupByPeriod(
+            AggregateGroupByPeriodRequest(
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(start, now),
+                timeRangeSlicer = java.time.Period.ofMonths(1),
+            )
+        )
+        val map = LinkedHashMap<String, Long>()
+        res.forEach {
+            val n = it.result[StepsRecord.COUNT_TOTAL] ?: 0L
+            if (n > 0) map["%d-%02d".format(it.startTime.year, it.startTime.monthValue)] = n
+        }
+        store.monthlySteps = map
     }
 
     private suspend fun readSession(s: ExerciseSessionRecord, running: Boolean, old: Walk?): Walk {
