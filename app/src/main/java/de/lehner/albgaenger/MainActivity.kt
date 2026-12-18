@@ -345,12 +345,17 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Chip {
-                    Image(painterResource(AppIcon.logos[store.iconVariant]), null, Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)))
-                    Spacer(Modifier.width(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painterResource(AppIcon.logos[store.iconVariant]), "Albgänger",
+                        Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).border(2.dp, Color.White, RoundedCornerShape(13.dp)),
+                    )
                     val endPt = walks.firstOrNull { it.hasRoute }?.let { store.route(it.id).lastOrNull() }
                     val village = endPt?.let { Places.nearestVillage(it.first, it.second) }
-                    Text(village?.let { "Sonnenbühl-" + it.name } ?: "Albgänger", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (village != null) {
+                        Spacer(Modifier.width(8.dp))
+                        Chip { Text("Sonnenbühl-" + village.name, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
                 }
                 Chip {
                     Box(Modifier.size(10.dp).clip(CircleShape).background(Red))
