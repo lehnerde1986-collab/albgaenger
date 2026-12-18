@@ -135,6 +135,19 @@ fun App(store: Store, health: Health) {
     var updateMsg by remember { mutableStateOf("") }
     var routeFor by remember { mutableStateOf<String?>(null) }
     var dlProgress by remember { mutableIntStateOf(-1) }
+    var homeMsg by remember { mutableStateOf("") }
+    val locLauncher = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        if (res.values.any { it }) {
+            homeMsg = "Standort wird bestimmt …"
+            currentLocation(context) { loc ->
+                if (loc != null) {
+                    store.setHome(loc.first, loc.second)
+                    homeMsg = "Startpunkt gespeichert."
+                    walks = store.walks()
+                } else homeMsg = "Standort nicht gefunden. Ist der Standort am Handy eingeschaltet?"
+            }
+        } else homeMsg = "Ohne Standort-Erlaubnis geht das leider nicht."
+    }
     val progress = remember(walks) { Progress(store, walks) }
 
     fun startInstall(r: Release) {
@@ -194,17 +207,25 @@ fun App(store: Store, health: Health) {
     }
 
     Scaffold(
-        containerColor = Ground,
+        containerColor = TabTheme.all[tab].bg,
         bottomBar = {
-            NavigationBar(containerColor = Color.White) {
-                val colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Blue, selectedTextColor = Blue, indicatorColor = BlueTint,
-                    unselectedIconColor = Muted, unselectedTextColor = Muted,
-                )
-                NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Filled.Place, null) }, label = { Text("Karte") }, colors = colors)
-                NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Filled.List, null) }, label = { Text("Touren") }, colors = colors)
-                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Filled.Star, null) }, label = { Text("Abzeichen") }, colors = colors)
-                NavigationBarItem(tab == 3, { tab = 3 }, { Icon(Icons.Filled.Person, null) }, label = { Text("Ich") }, colors = colors)
+            NavigationBar(containerColor = TabTheme.all[tab].soft) {
+                @Composable
+                fun item(i: Int, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+                    val t = TabTheme.all[i]
+                    NavigationBarItem(
+                        tab == i, { tab = i }, { Icon(icon, null) },
+                        label = { Text(label, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Color.White, selectedTextColor = t.dark, indicatorColor = t.strong,
+                            unselectedIconColor = t.strong, unselectedTextColor = Muted,
+                        ),
+                    )
+                }
+                item(0, "Karte", Icons.Filled.Place)
+                item(1, "Touren", Icons.Filled.List)
+                item(2, "Abzeichen", Icons.Filled.Star)
+                item(3, "Ich", Icons.Filled.Person)
             }
         },
     ) { pad ->
@@ -224,7 +245,8 @@ fun App(store: Store, health: Health) {
                             updateMsg = if (update == null) "Du hast die neueste Version." else ""
                         }
                     },
-                    onInstall = { r -> startInstall(r) })
+                    onInstall = { r -> startInstall(r) },
+                    homeMsg = homeMsg, onSetHome = { locLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION)) })
             }
             val u = update
             if (u != null && tab != 3 && dlProgress < 0) {
@@ -423,7 +445,7 @@ fun WalksTab(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Text("Spaziergänge", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Text("Touren", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TabTheme.all[1].dark)
             if (status.isNotEmpty()) Text(status, fontSize = 14.sp, color = Muted)
             Spacer(Modifier.height(6.dp))
         }
@@ -445,7 +467,6 @@ fun WalksTab(
                 else PrimaryButton("Mit Health Connect verbinden", connect)
             }
         }
-        item { StepsCard(store.monthlySteps) }
         items(walks, key = { it.id }) { w ->
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -497,6 +518,7 @@ fun MeTab(
     update: Release?, updateMsg: String,
     connect: () -> Unit, sync: () -> Unit, onIcon: (Int) -> Unit,
     onCheckUpdate: () -> Unit, onInstall: (Release) -> Unit,
+    homeMsg: String, onSetHome: () -> Unit,
 ) {
     val points = progress.points
     val level = Points.level(points)
@@ -506,9 +528,9 @@ fun MeTab(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Spacer(Modifier.height(8.dp))
-        Text("Ich", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Text("Ich", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TabTheme.all[3].dark)
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Blue).padding(18.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(GreenDark).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
@@ -528,6 +550,26 @@ fun MeTab(
             }
             Spacer(Modifier.height(10.dp))
             Text("Punkte: 10 pro km gehen, 15 pro km joggen, ab dem 7. km 5 extra pro km. Jeder Stempel bringt 150 Punkte. Spaziergänge von vor dem ersten Start zählen nur für die Statistik.", fontSize = 13.sp, color = Muted)
+        }
+
+        Text("Statistik", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+        StrollerStats(walks)
+        StepsCard(store.monthlySteps)
+
+        Text("Startpunkt", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Card {
+            val home = homePoint(store, walks)
+            Text(
+                when {
+                    store.homeSet -> "Dein Startpunkt ist gesetzt."
+                    home != null -> "Erkannt aus deinen Spaziergängen (da, wo du meistens losgehst)."
+                    else -> "Noch kein Startpunkt."
+                }, fontSize = 15.sp, color = Ink,
+            )
+            Text("Von hier aus werden die Entfernungen zu den Ausflugszielen gerechnet.", fontSize = 13.sp, color = Muted)
+            if (homeMsg.isNotEmpty()) Text(homeMsg, fontSize = 13.sp, color = Muted)
+            Spacer(Modifier.height(10.dp))
+            PrimaryButton("Aktuellen Standort als Startpunkt", onSetHome)
         }
 
         Text("App-Logo", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -647,7 +689,7 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress) {
     val points = progress.points
     val level = Points.level(points)
     val badges = progress.badges()
-    val here = walks.firstOrNull { it.hasRoute }?.let { store.route(it.id).lastOrNull() } ?: (48.385 to 9.19)
+    val here = homePoint(store, walks) ?: (48.385 to 9.19)
     val open = Places.pois.filter { it.name !in progress.stamps }
         .sortedBy { haversine(here, it.lat to it.lon) }
     Column(
@@ -655,17 +697,17 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Spacer(Modifier.height(8.dp))
-        Text("Abzeichen", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Text("Abzeichen", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TabTheme.all[2].dark)
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Blue).padding(18.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Yellow).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                Text("Level $level · ${Points.levelName(level)}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
-                Text("${points % 500} / 500", fontSize = 14.sp, color = Color.White)
+                Text("Level $level · ${Points.levelName(level)}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
+                Text("${points % 500} / 500", fontSize = 14.sp, color = Ink)
             }
-            Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.3f))) {
-                Box(Modifier.fillMaxWidth(Points.levelProgress(points)).height(10.dp).clip(RoundedCornerShape(99.dp)).background(Color.White))
+            Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.5f))) {
+                Box(Modifier.fillMaxWidth(Points.levelProgress(points)).height(10.dp).clip(RoundedCornerShape(99.dp)).background(Ink))
             }
         }
 
@@ -686,9 +728,10 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress) {
                 Text("Nächstes Ziel", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = BlueDark)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     Text(next.name, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
-                    Text("%.1f km".format(Locale.GERMANY, haversine(here, next.lat to next.lon) / 1000), fontSize = 14.sp, color = Muted)
+                    Text("ca. %.1f km".format(Locale.GERMANY, footKm(here, next)), fontSize = 14.sp, color = Muted)
                 }
                 Text("Stempel holen: +${Places.STAMP_POINTS} Punkte. Einfach hinlaufen, der Stempel kommt automatisch.", fontSize = 14.sp, color = Color(0xFF3C4043))
+                Text("Entfernung von deinem Startpunkt, geschätzter Fußweg.", fontSize = 12.sp, color = Muted)
             }
         }
         Card {
@@ -699,7 +742,7 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress) {
                         BadgeCell(
                             p.name,
                             at?.let { "Gestempelt " + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d.M.", Locale.GERMANY)) }
-                                ?: "%.1f km".format(Locale.GERMANY, haversine(here, p.lat to p.lon) / 1000),
+                                ?: "ca. %.1f km".format(Locale.GERMANY, footKm(here, p)),
                             at != null, poiColor(p.kind), p.kind, Modifier.weight(1f), dashed = true,
                         )
                     }
@@ -829,6 +872,109 @@ fun StepsCard(monthly: Map<String, Long>) {
                             modifier = Modifier.width(86.dp), textAlign = TextAlign.End, maxLines = 1)
                     }
                 }
+            }
+        }
+    }
+}
+
+
+// ---------------------------------------------------------------- Farben je Reiter, Startpunkt, Statistik
+
+data class TabTheme(val strong: Color, val dark: Color, val soft: Color, val bg: Color) {
+    companion object {
+        val all = listOf(
+            TabTheme(Color(0xFF4285F4), BlueDark, Color(0xFFDCE8FD), Ground),
+            TabTheme(Red, Color(0xFFB3261E), Color(0xFFFADBD7), Color(0xFFFCEDEB)),
+            TabTheme(Color(0xFFF2A600), Color(0xFF8A5A00), Color(0xFFFCEBB8), Color(0xFFFEF6E0)),
+            TabTheme(Green, GreenDark, Color(0xFFCFEBD8), Color(0xFFEAF6EE)),
+        )
+    }
+}
+
+/** Startpunkt: selbst gesetzt, sonst der Ort, an dem die meisten Spaziergänge beginnen. */
+fun homePoint(store: Store, walks: List<Walk>): Pair<Double, Double>? {
+    store.home?.let { return it }
+    val starts = walks.filter { it.hasRoute }.mapNotNull { store.route(it.id).firstOrNull() }
+    if (starts.isEmpty()) return null
+    val best = starts.groupBy { Places.cellOf(it.first, it.second) }.maxByOrNull { it.value.size }!!.value
+    return best.map { it.first }.average() to best.map { it.second }.average()
+}
+
+/** Grobe Schätzung für den Fußweg: Luftlinie mal 1,35. */
+fun footKm(from: Pair<Double, Double>, p: Poi) = haversine(from, p.lat to p.lon) * 1.35 / 1000
+
+@android.annotation.SuppressLint("MissingPermission")
+fun currentLocation(context: android.content.Context, done: (Pair<Double, Double>?) -> Unit) {
+    val lm = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+    val providers = listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER)
+        .filter { try { lm.isProviderEnabled(it) } catch (_: Exception) { false } }
+    if (providers.isEmpty()) { done(null); return }
+    try {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            var answered = false
+            val provider = if (android.location.LocationManager.NETWORK_PROVIDER in providers) android.location.LocationManager.NETWORK_PROVIDER else providers[0]
+            lm.getCurrentLocation(provider, null, context.mainExecutor) { loc ->
+                if (!answered) {
+                    answered = true
+                    val l = loc ?: providers.firstNotNullOfOrNull { lm.getLastKnownLocation(it) }
+                    done(l?.let { it.latitude to it.longitude })
+                }
+            }
+        } else {
+            val l = providers.firstNotNullOfOrNull { lm.getLastKnownLocation(it) }
+            done(l?.let { it.latitude to it.longitude })
+        }
+    } catch (_: Exception) {
+        done(null)
+    }
+}
+
+/** Kinderwagen-Kilometer: gesamt, Anteil und pro Monat. */
+@Composable
+fun StrollerStats(walks: List<Walk>) {
+    val sw = walks.filter { it.stroller == 1 }
+    val totalKm = sw.sumOf { it.km }
+    val allKm = walks.sumOf { it.km }
+    val zone = ZoneId.systemDefault()
+    val byMonth = walks.groupBy {
+        val d = Instant.ofEpochMilli(it.start).atZone(zone)
+        "%d-%02d".format(d.year, d.monthValue)
+    }.toSortedMap(compareByDescending { it })
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StrollerArt(Modifier.size(width = 58.dp, height = 44.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Mit Kinderwagen", fontSize = 14.sp, color = Muted)
+                Text("%.1f km".format(Locale.GERMANY, totalKm), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Ink)
+            }
+        }
+        Text(
+            "${sw.size} Touren · " + (if (allKm > 0) "${(totalKm / allKm * 100).toInt()} % deiner Strecke" else "noch keine Strecke"),
+            fontSize = 14.sp, color = Color(0xFF3C4043),
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFFF2A600)))
+            Text(" mit Kinderwagen   ", fontSize = 12.sp, color = Muted)
+            Box(Modifier.size(10.dp).clip(CircleShape).background(BlueTint))
+            Text(" gesamt", fontSize = 12.sp, color = Muted)
+        }
+        Spacer(Modifier.height(6.dp))
+        val max = byMonth.values.maxOfOrNull { l -> l.sumOf { it.km } }?.coerceAtLeast(0.1) ?: 1.0
+        byMonth.forEach { (key, list) ->
+            val all = list.sumOf { it.km }
+            val st = list.filter { it.stroller == 1 }.sumOf { it.km }
+            val month = java.time.Month.of(key.substring(5, 7).toInt()).getDisplayName(java.time.format.TextStyle.FULL, Locale.GERMANY)
+            Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(month, fontSize = 14.sp, color = Color(0xFF3C4043), modifier = Modifier.width(84.dp), maxLines = 1)
+                Box(Modifier.weight(1f).height(12.dp).clip(RoundedCornerShape(99.dp)).background(Track)) {
+                    Box(Modifier.fillMaxWidth((all / max).toFloat().coerceIn(0.03f, 1f)).height(12.dp).clip(RoundedCornerShape(99.dp)).background(BlueTint)) {
+                        if (st > 0) Box(Modifier.fillMaxWidth((st / all).toFloat().coerceIn(0.05f, 1f)).height(12.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFFF2A600)))
+                    }
+                }
+                Text("%.0f / %.0f km".format(Locale.GERMANY, st, all), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink,
+                    modifier = Modifier.width(96.dp), textAlign = TextAlign.End, maxLines = 1)
             }
         }
     }

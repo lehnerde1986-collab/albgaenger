@@ -105,6 +105,11 @@ class Store(context: Context) {
             prefs.edit().putString("monthlySteps", o.toString()).apply()
         }
 
+    val home: Pair<Double, Double>?
+        get() = if (prefs.contains("homeLat")) prefs.getString("homeLat", "0")!!.toDouble() to prefs.getString("homeLon", "0")!!.toDouble() else null
+    val homeSet get() = prefs.contains("homeLat")
+    fun setHome(lat: Double, lon: Double) = prefs.edit().putString("homeLat", lat.toString()).putString("homeLon", lon.toString()).apply()
+
     var iconVariant: Int
         get() = prefs.getInt("icon", 0)
         set(v) = prefs.edit().putInt("icon", v).apply()
