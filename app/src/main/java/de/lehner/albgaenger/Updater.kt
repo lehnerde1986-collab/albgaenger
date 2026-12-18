@@ -1,16 +1,18 @@
 package de.lehner.albgaenger
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.pm.PackageInstaller
+import android.widget.Toast
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
-import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -41,40 +43,83 @@ object Updater {
         }
     }
 
-    /** Lädt die neue Version herunter und öffnet den Android-Installationsdialog. */
-    suspend fun install(context: Context, r: Release): String? {
+    /**
+     * Lädt die neue Version herunter und übergibt sie dem Android-Installer.
+     * onProgress bekommt 0..100. Gibt eine Meldung für den Nutzer zurück oder null, wenn der Installer startet.
+     */
+    suspend fun install(context: Context, r: Release, onProgress: (Int) -> Unit = {}): String? {
         if (!context.packageManager.canRequestPackageInstalls()) {
             context.startActivity(
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
-            return "Bitte einmal erlauben, dass Albgänger Updates installieren darf, dann nochmal tippen."
+            return "Bitte erlauben, dass Albgänger Updates installieren darf, dann nochmal tippen."
         }
-        val file = withContext(Dispatchers.IO) {
+        return withContext(Dispatchers.IO) {
             try {
-                val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-                val f = File(dir, "albgaenger.apk")
                 var con = URL(r.apkUrl).openConnection() as HttpURLConnection
-                con.instanceFollowRedirects = true
                 var hops = 0
-                while (con.responseCode in 300..399 && hops < 5) {
+                while (con.responseCode in 300..399 && hops < 6) {
                     val loc = con.getHeaderField("Location")
-                    con = URL(loc).openConnection() as HttpURLConnection
+                    con.disconnect()
+                    con = URL(URL(r.apkUrl), loc).openConnection() as HttpURLConnection
                     hops++
                 }
-                con.inputStream.use { input -> f.outputStream().use { input.copyTo(it) } }
-                f
-            } catch (_: Exception) {
+                if (con.responseCode != 200) return@withContext "Download hat nicht geklappt (Fehler ${con.responseCode})."
+                val total = con.contentLengthLong
+                val installer = context.packageManager.packageInstaller
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                if (total > 0) params.setSize(total)
+                val sessionId = installer.createSession(params)
+                installer.openSession(sessionId).use { session ->
+                    session.openWrite("albgaenger.apk", 0, if (total > 0) total else -1).use { out ->
+                        con.inputStream.use { input ->
+                            val buf = ByteArray(64 * 1024)
+                            var done = 0L
+                            var last = -1
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n)
+                                done += n
+                                if (total > 0) {
+                                    val p = (done * 100 / total).toInt()
+                                    if (p != last) { last = p; withContext(Dispatchers.Main) { onProgress(p) } }
+                                }
+                            }
+                        }
+                        session.fsync(out)
+                    }
+                    val pi = PendingIntent.getBroadcast(
+                        context, sessionId, Intent(context, InstallReceiver::class.java),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                    )
+                    session.commit(pi.intentSender)
+                }
                 null
+            } catch (e: Exception) {
+                "Update hat nicht geklappt: ${e.message ?: "unbekannter Fehler"}"
             }
-        } ?: return "Download hat nicht geklappt. Bitte später nochmal versuchen."
-        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-        return null
+        }
+    }
+}
+
+/** Nimmt die Antwort des Android-Installers entgegen und zeigt die Bestätigung an. */
+class InstallReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                @Suppress("DEPRECATION")
+                val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
+                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(confirm)
+            }
+            PackageInstaller.STATUS_SUCCESS -> {}
+            else -> {
+                val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "unbekannt"
+                Toast.makeText(context, "Update fehlgeschlagen: $msg", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 }
 

@@ -60,6 +60,8 @@ class Health(private val context: Context, private val store: Store) {
         val from = LocalDate.of(2026, 10, 1).atStartOfDay(zone).toInstant()
         val to = Instant.now()
         val known = store.walks().associateBy { it.id }
+        val reread = store.dataVersion < 2
+        var oldest = Long.MAX_VALUE
         var added = 0
         var token: String? = null
         do {
@@ -75,13 +77,17 @@ class Health(private val context: Context, private val store: Store) {
                 if (!running && s.exerciseType !in WALK_TYPES) continue
                 val id = s.metadata.id
                 val old = known[id]
-                if (old != null && (old.hasRoute || !old.routeNeedsConsent)) continue
+                oldest = minOf(oldest, s.startTime.toEpochMilli())
+                if (!reread && old != null && (old.hasRoute || !old.routeNeedsConsent)) continue
                 val w = readSession(s, running, old)
                 store.upsert(w)
                 if (old == null) added++
             }
             token = resp.pageToken
         } while (!token.isNullOrEmpty())
+        store.dataVersion = 2
+        if (oldest != Long.MAX_VALUE) store.oldestSeen = oldest
+        try { store.historyGranted = granted().contains(HISTORY_PERMISSION) } catch (_: Exception) { }
         return added
     }
 
@@ -118,13 +124,30 @@ class Health(private val context: Context, private val store: Store) {
         }
         if (route.isNotEmpty()) store.saveRoute(s.metadata.id, route)
 
-        // Strecke
+        // Strecke: am genauesten ist die GPS-Route, sonst die längste Messung eines Geräts
         var dist = 0.0
-        try {
-            val agg = client.aggregate(AggregateRequest(setOf(DistanceRecord.DISTANCE_TOTAL), range))
-            dist = agg[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0
-        } catch (_: Exception) { }
-        if (dist <= 0.0 && route.size > 1) dist = routeLength(route)
+        if (route.size > 1) dist = routeLength(route)
+        if (dist <= 0.0) {
+            try {
+                val byDevice = HashMap<Int, Double>()
+                var token: String? = null
+                do {
+                    val r = client.readRecords(ReadRecordsRequest(DistanceRecord::class, range, pageToken = token))
+                    r.records.forEach {
+                        val k = it.metadata.device?.type ?: -1
+                        byDevice[k] = (byDevice[k] ?: 0.0) + it.distance.inMeters
+                    }
+                    token = r.pageToken
+                } while (!token.isNullOrEmpty())
+                dist = byDevice.values.maxOrNull() ?: 0.0
+            } catch (_: Exception) { }
+        }
+        if (dist <= 0.0) {
+            try {
+                val agg = client.aggregate(AggregateRequest(setOf(DistanceRecord.DISTANCE_TOTAL), range))
+                dist = agg[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0
+            } catch (_: Exception) { }
+        }
 
         return Walk(
             id = s.metadata.id,

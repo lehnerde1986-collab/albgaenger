@@ -50,7 +50,15 @@ class FogOverlay(
     var gameRoutes: List<List<GeoPoint>> = emptyList(),
     var oldRoutes: List<List<GeoPoint>> = emptyList(),
     var latest: List<GeoPoint> = emptyList(),
+    var pois: List<Pair<Poi, Boolean>> = emptyList(),
 ) : Overlay() {
+
+    private val poiFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val poiRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val poiText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(60, 64, 67); textAlign = Paint.Align.CENTER; isFakeBoldText = true
+    }
+    private val poiLabelBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(235, 255, 255, 255) }
 
     private val fog = Paint().apply { color = Color.argb(215, 196, 202, 211) }
     private val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -108,6 +116,23 @@ class FogOverlay(
 
         ghost.strokeWidth = 3f * d
         oldRoutes.forEach { c.drawPath(path(map, it), ghost) }
+
+        poiText.textSize = 11f * d
+        poiRing.strokeWidth = 2.5f * d
+        pois.forEach { (p, stamped) ->
+            proj.toPixels(GeoPoint(p.lat, p.lon), pt)
+            val x = pt.x.toFloat(); val y = pt.y.toFloat()
+            val col = when (p.kind) { "castle" -> Color.rgb(234, 67, 53); "cave" -> Color.rgb(24, 128, 56); "tower" -> Color.rgb(11, 95, 244); else -> Color.rgb(232, 150, 10) }
+            poiRing.color = col
+            poiRing.pathEffect = if (stamped) null else android.graphics.DashPathEffect(floatArrayOf(5f * d, 4f * d), 0f)
+            poiFill.color = if (stamped) col else Color.WHITE
+            c.drawCircle(x, y, 14f * d, poiFill)
+            c.drawCircle(x, y, 14f * d, poiRing)
+            val label = if (stamped) p.name else p.name + " ?"
+            val w = poiText.measureText(label) / 2 + 6f * d
+            c.drawRoundRect(x - w, y + 18f * d, x + w, y + 34f * d, 8f * d, 8f * d, poiLabelBg)
+            c.drawText(label, x, y + 30f * d, poiText)
+        }
 
         if (latest.size > 1) {
             val lp = path(map, latest)

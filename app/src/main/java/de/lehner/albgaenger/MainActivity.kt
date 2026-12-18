@@ -40,6 +40,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -132,6 +134,18 @@ fun App(store: Store, health: Health) {
     var update by remember { mutableStateOf<Release?>(null) }
     var updateMsg by remember { mutableStateOf("") }
     var routeFor by remember { mutableStateOf<String?>(null) }
+    var dlProgress by remember { mutableIntStateOf(-1) }
+    val progress = remember(walks) { Progress(store, walks) }
+
+    fun startInstall(r: Release) {
+        if (dlProgress >= 0) return
+        scope.launch {
+            dlProgress = 0
+            updateMsg = Updater.install(context, r) { dlProgress = it } ?: ""
+            dlProgress = -1
+            if (updateMsg.isNotEmpty()) android.widget.Toast.makeText(context, updateMsg, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
 
     fun reload() { walks = store.walks() }
 
@@ -188,18 +202,20 @@ fun App(store: Store, health: Health) {
                     unselectedIconColor = Muted, unselectedTextColor = Muted,
                 )
                 NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Filled.Place, null) }, label = { Text("Karte") }, colors = colors)
-                NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Filled.List, null) }, label = { Text("Spaziergänge") }, colors = colors)
-                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Filled.Person, null) }, label = { Text("Ich") }, colors = colors)
+                NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Filled.List, null) }, label = { Text("Touren") }, colors = colors)
+                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Filled.Star, null) }, label = { Text("Abzeichen") }, colors = colors)
+                NavigationBarItem(tab == 3, { tab = 3 }, { Icon(Icons.Filled.Person, null) }, label = { Text("Ich") }, colors = colors)
             }
         },
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             when (tab) {
-                0 -> MapTab(store, walks, connected, ::connect, onStroller = { id, v -> store.setStroller(id, v); reload() })
+                0 -> MapTab(store, walks, progress, connected, ::connect, onStroller = { id, v -> store.setStroller(id, v); reload() })
                 1 -> WalksTab(store, walks, connected, status, ::connect, ::sync,
                     onStroller = { id, v -> store.setStroller(id, v); reload() },
                     onRoute = { id -> routeFor = id; routeLauncher.launch(id) })
-                else -> MeTab(store, walks, connected, status, update, updateMsg, ::connect, ::sync,
+                2 -> BadgesTab(store, walks, progress)
+                else -> MeTab(store, walks, progress, connected, status, update, updateMsg, ::connect, ::sync,
                     onIcon = { v -> store.iconVariant = v; AppIcon.set(context, v) },
                     onCheckUpdate = {
                         scope.launch {
@@ -208,20 +224,21 @@ fun App(store: Store, health: Health) {
                             updateMsg = if (update == null) "Du hast die neueste Version." else ""
                         }
                     },
-                    onInstall = { r -> scope.launch { updateMsg = Updater.install(context, r) ?: "" } })
+                    onInstall = { r -> startInstall(r) })
             }
             val u = update
-            if (u != null && tab != 2) {
+            if (u != null && tab != 3 && dlProgress < 0) {
                 Row(
                     Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 4.dp)
                         .clip(RoundedCornerShape(999.dp)).background(Ink)
-                        .clickable { scope.launch { updateMsg = Updater.install(context, u) ?: "" } }
+                        .clickable { startInstall(u) }
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Neue Version da · Aktualisieren", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
             }
+            if (dlProgress >= 0) UpdateProgress(dlProgress)
         }
     }
 }
@@ -229,10 +246,10 @@ fun App(store: Store, health: Health) {
 // ---------------------------------------------------------------- Karte
 
 @Composable
-fun MapTab(store: Store, walks: List<Walk>, connected: Boolean, connect: () -> Unit, onStroller: (String, Int) -> Unit) {
-    val points = store.totalPoints(walks)
+fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boolean, connect: () -> Unit, onStroller: (String, Int) -> Unit) {
+    val points = progress.points
     val level = Points.level(points)
-    val cells = store.discoveredCells(walks)
+    val cells = progress.discovered.size
     val streak = store.streak(walks)
     val last = walks.firstOrNull()
     val overlay = remember { FogOverlay() }
@@ -249,6 +266,7 @@ fun MapTab(store: Store, walks: List<Walk>, connected: Boolean, connect: () -> U
                     .map { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } }
                 val lastWithRoute = walks.firstOrNull { it.hasRoute }
                 overlay.latest = lastWithRoute?.let { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } } ?: emptyList()
+                overlay.pois = Places.pois.map { it to (it.name in progress.stamps) }
                 if (!centered && overlay.latest.size > 1) {
                     centered = true
                     val box = BoundingBox.fromGeoPoints(overlay.latest)
@@ -266,7 +284,9 @@ fun MapTab(store: Store, walks: List<Walk>, connected: Boolean, connect: () -> U
                 Chip {
                     Image(painterResource(AppIcon.logos[store.iconVariant]), null, Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)))
                     Spacer(Modifier.width(8.dp))
-                    Text("Albgänger", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Ink)
+                    val endPt = walks.firstOrNull { it.hasRoute }?.let { store.route(it.id).lastOrNull() }
+                    val village = endPt?.let { Places.nearestVillage(it.first, it.second) }
+                    Text(village?.let { "Sonnenbühl-" + it.name } ?: "Albgänger", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Chip {
                     Box(Modifier.size(10.dp).clip(CircleShape).background(Red))
@@ -282,6 +302,11 @@ fun MapTab(store: Store, walks: List<Walk>, connected: Boolean, connect: () -> U
                 Spacer(Modifier.height(8.dp))
                 GoogleBar(Points.levelProgress(points))
                 Spacer(Modifier.height(8.dp))
+                progress.villages.forEach { (v, p) ->
+                    Spacer(Modifier.height(6.dp))
+                    VillageRow(v, p)
+                }
+                Spacer(Modifier.height(6.dp))
                 Text("Aus dem Nebel geholt: ${"%.2f".format(Locale.GERMANY, cells * 0.01)} km²", fontSize = 13.sp, color = Muted)
             }
         }
@@ -467,12 +492,12 @@ fun WalksTab(
 
 @Composable
 fun MeTab(
-    store: Store, walks: List<Walk>, connected: Boolean, status: String,
+    store: Store, walks: List<Walk>, progress: Progress, connected: Boolean, status: String,
     update: Release?, updateMsg: String,
     connect: () -> Unit, sync: () -> Unit, onIcon: (Int) -> Unit,
     onCheckUpdate: () -> Unit, onInstall: (Release) -> Unit,
 ) {
-    val points = store.totalPoints(walks)
+    val points = progress.points
     val level = Points.level(points)
     var icon by remember { mutableIntStateOf(store.iconVariant) }
     Column(
@@ -497,11 +522,11 @@ fun MeTab(
         Card {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Tile("$points", "Punkte", GreenTint, GreenDark, Modifier.weight(1f))
-                Tile("%.1f km".format(Locale.GERMANY, store.strollerKm(walks)), "mit Kinderwagen", YellowTint, YellowDark, Modifier.weight(1f))
+                Tile("%.1f km".format(Locale.GERMANY, progress.strollerKm), "mit Kinderwagen", YellowTint, YellowDark, Modifier.weight(1f))
                 Tile("${store.streak(walks)}", "Tage Serie", RedTint, Red, Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
-            Text("Punkte: 10 pro km gehen, 15 pro km joggen, ab dem 7. km 5 extra pro km. Spaziergänge von vor dem ersten Start zählen nur für die Statistik.", fontSize = 13.sp, color = Muted)
+            Text("Punkte: 10 pro km gehen, 15 pro km joggen, ab dem 7. km 5 extra pro km. Jeder Stempel bringt 150 Punkte. Spaziergänge von vor dem ersten Start zählen nur für die Statistik.", fontSize = 13.sp, color = Muted)
         }
 
         Text("App-Logo", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -530,6 +555,11 @@ fun MeTab(
         Card {
             Text(if (connected) "Verbunden. Spaziergänge von Uhr und Handy kommen automatisch rein." else "Noch nicht verbunden.", fontSize = 15.sp, color = Ink)
             if (status.isNotEmpty()) Text(status, fontSize = 13.sp, color = Muted)
+            if (store.oldestSeen > 0) {
+                val d = Instant.ofEpochMilli(store.oldestSeen).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY))
+                Text("Älteste Einheit in Health Connect: $d", fontSize = 13.sp, color = Muted)
+                Text(if (store.historyGranted) "Zugriff auf ältere Daten: erlaubt" else "Zugriff auf ältere Daten: nicht erlaubt (nur letzte 30 Tage)", fontSize = 13.sp, color = Muted)
+            }
             Spacer(Modifier.height(10.dp))
             if (connected) OutlinedButton(onClick = sync, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Jetzt aktualisieren", color = Ink) }
             Spacer(Modifier.height(6.dp))
@@ -593,3 +623,179 @@ private val dayFmt = DateTimeFormatter.ofPattern("EEE, d. MMM · HH:mm", Locale.
 
 fun dateLine(w: Walk): String =
     Instant.ofEpochMilli(w.start).atZone(ZoneId.systemDefault()).format(dayFmt)
+
+
+// ---------------------------------------------------------------- Abzeichen & Stempelpass
+
+@Composable
+fun VillageRow(v: Village, p: Float) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(Color(v.color)))
+        Spacer(Modifier.width(6.dp))
+        Text(v.name, fontSize = 13.sp, color = Color(0xFF3C4043), modifier = Modifier.width(104.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(99.dp)).background(Track)) {
+            Box(Modifier.fillMaxWidth(p.coerceIn(0.02f, 1f)).height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color(v.color)))
+        }
+        Text("${(p * 100).toInt()} %", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink,
+            modifier = Modifier.width(44.dp), textAlign = TextAlign.End)
+    }
+}
+
+@Composable
+fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress) {
+    val points = progress.points
+    val level = Points.level(points)
+    val badges = progress.badges()
+    val here = walks.firstOrNull { it.hasRoute }?.let { store.route(it.id).lastOrNull() } ?: (48.385 to 9.19)
+    val open = Places.pois.filter { it.name !in progress.stamps }
+        .sortedBy { haversine(here, it.lat to it.lon) }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Spacer(Modifier.height(8.dp))
+        Text("Abzeichen", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Blue).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                Text("Level $level · ${Points.levelName(level)}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+                Text("${points % 500} / 500", fontSize = 14.sp, color = Color.White)
+            }
+            Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.3f))) {
+                Box(Modifier.fillMaxWidth(Points.levelProgress(points)).height(10.dp).clip(RoundedCornerShape(99.dp)).background(Color.White))
+            }
+        }
+
+        if (progress.villages.isNotEmpty()) {
+            Text("Ortsteile", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Card {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    progress.villages.forEach { (v, p) -> VillageRow(v, p) }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("Neue Ortsteile tauchen auf, sobald du dort langläufst.", fontSize = 13.sp, color = Muted)
+            }
+        }
+
+        Text("Stempelpass · ${progress.stamps.size} von ${Places.pois.size}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+        open.firstOrNull()?.let { next ->
+            Card {
+                Text("Nächstes Ziel", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = BlueDark)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    Text(next.name, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
+                    Text("%.1f km".format(Locale.GERMANY, haversine(here, next.lat to next.lon) / 1000), fontSize = 14.sp, color = Muted)
+                }
+                Text("Stempel holen: +${Places.STAMP_POINTS} Punkte. Einfach hinlaufen, der Stempel kommt automatisch.", fontSize = 14.sp, color = Color(0xFF3C4043))
+            }
+        }
+        Card {
+            Places.pois.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                    row.forEach { p ->
+                        val at = progress.stamps[p.name]
+                        BadgeCell(
+                            p.name,
+                            at?.let { "Gestempelt " + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d.M.", Locale.GERMANY)) }
+                                ?: "%.1f km".format(Locale.GERMANY, haversine(here, p.lat to p.lon) / 1000),
+                            at != null, poiColor(p.kind), p.kind, Modifier.weight(1f), dashed = true,
+                        )
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+
+        Text("Gesammelt · ${badges.count { it.earned }} von ${badges.size}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Card {
+            badges.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                    row.forEach { b -> BadgeCell(b.name, if (b.earned) "geschafft" else b.hint, b.earned, Color(b.color), b.icon, Modifier.weight(1f)) }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+fun poiColor(kind: String) = when (kind) {
+    "castle" -> Red
+    "cave" -> GreenDark
+    "tower" -> Blue
+    else -> Color(0xFFE8960A)
+}
+
+@Composable
+fun BadgeCell(name: String, sub: String, earned: Boolean, color: Color, icon: String, modifier: Modifier, dashed: Boolean = false) {
+    Column(modifier.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.size(68.dp).rotate(if (earned && dashed) -6f else 0f)) {
+            val r = size.minDimension / 2
+            if (earned) {
+                drawCircle(color.copy(alpha = 0.18f), r)
+                drawCircle(color, r - 2.dp.toPx(), style = Stroke(3.dp.toPx()))
+            } else {
+                drawCircle(Color(0xFF9AA0A6), r - 2.dp.toPx(), style = Stroke(2.dp.toPx(),
+                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))))
+            }
+            drawBadgeIcon(icon, if (earned) color else Color(0xFF9AA0A6))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (earned) Ink else Color(0xFF3C4043),
+            textAlign = TextAlign.Center, maxLines = 2, lineHeight = 15.sp)
+        Text(sub, fontSize = 11.sp, color = Muted, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 13.sp)
+    }
+}
+
+/** Einfache Strich-Symbole für Abzeichen und Stempel. */
+fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBadgeIcon(icon: String, c: Color) {
+    val u = size.minDimension / 24f
+    val o = Offset(center.x - 12 * u, center.y - 12 * u)
+    fun P(x: Float, y: Float) = Offset(o.x + x * u, o.y + y * u)
+    val st = Stroke(2.2f * u, cap = StrokeCap.Round)
+    fun line(vararg pts: Float) {
+        val p = Path(); p.moveTo(P(pts[0], pts[1]).x, P(pts[0], pts[1]).y)
+        var i = 2
+        while (i < pts.size) { p.lineTo(P(pts[i], pts[i + 1]).x, P(pts[i], pts[i + 1]).y); i += 2 }
+        drawPath(p, c, style = st)
+    }
+    when (icon) {
+        "castle" -> { line(7f, 19f, 7f, 10f, 9.5f, 10f, 9.5f, 8f, 12f, 6f, 14.5f, 8f, 14.5f, 10f, 17f, 10f, 17f, 19f, 7f, 19f); line(11f, 19f, 11f, 15f, 13f, 15f, 13f, 19f) }
+        "cave" -> { line(5f, 18f, 7f, 11f, 12f, 7f, 17f, 11f, 19f, 18f, 5f, 18f); line(10f, 18f, 10.5f, 14f, 13.5f, 14f, 14f, 18f) }
+        "tower" -> { line(10f, 19f, 10.8f, 9f, 13.2f, 9f, 14f, 19f); line(9f, 9f, 15f, 9f); line(10.5f, 9f, 10.5f, 5f, 13.5f, 5f, 13.5f, 9f); line(8f, 19f, 16f, 19f) }
+        "view" -> { line(5f, 17f, 9f, 11f, 12f, 14f, 15f, 8f, 19f, 17f, 5f, 17f) }
+        "walk" -> { drawCircle(c, 2.4f * u, P(9f, 9f)); drawCircle(c, 2.4f * u, P(15f, 15f)) }
+        "stroller" -> { line(5f, 8f, 8f, 8f, 10f, 15f, 18f, 15f); line(12f, 8f, 18f, 15f); drawCircle(c, 1.8f * u, P(10f, 18f), style = st); drawCircle(c, 1.8f * u, P(17f, 18f), style = st) }
+        "sun" -> { drawCircle(c, 3.5f * u, P(12f, 12f), style = st); line(12f, 4f, 12f, 6f); line(12f, 18f, 12f, 20f); line(4f, 12f, 6f, 12f); line(18f, 12f, 20f, 12f) }
+        "flame" -> { line(12f, 4f, 15f, 9f, 16f, 14f, 12f, 19f, 8f, 14f, 9f, 10f, 11f, 12f, 12f, 4f) }
+        "home" -> { line(5f, 12f, 12f, 6f, 19f, 12f); line(7f, 11f, 7f, 18f, 17f, 18f, 17f, 11f) }
+        "route" -> { line(6f, 18f, 9f, 12f, 14f, 13f, 18f, 6f); drawCircle(c, 1.8f * u, P(18f, 6f)) }
+        "run" -> { drawCircle(c, 1.8f * u, P(14f, 5f)); line(9f, 19f, 11f, 14f, 13f, 9f, 16f, 12f); line(13f, 9f, 9f, 10f); line(11f, 14f, 15f, 17f) }
+        "moon" -> { line(14f, 5f, 10f, 7f, 8.5f, 12f, 10f, 17f, 14f, 19f, 17f, 18f, 13f, 15f, 12f, 11f, 14f, 5f) }
+        "stamp" -> { line(9f, 5f, 15f, 5f, 15f, 10f, 13.5f, 12f, 18f, 14f, 18f, 17f, 6f, 17f, 6f, 14f, 10.5f, 12f, 9f, 10f, 9f, 5f); line(6f, 20f, 18f, 20f) }
+        else -> drawCircle(c, 3f * u, center)
+    }
+}
+
+/** Runder Ladekreis mit Prozentzahl in der Mitte, solange das Update lädt. */
+@Composable
+fun UpdateProgress(percent: Int) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.clip(RoundedCornerShape(28.dp)).background(Color.White).padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(
+                    progress = { percent / 100f }, modifier = Modifier.size(132.dp),
+                    color = Blue, trackColor = Track, strokeWidth = 10.dp, strokeCap = StrokeCap.Round,
+                )
+                Text("$percent %", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Ink)
+            }
+            Spacer(Modifier.height(16.dp))
+            Text("Update wird geladen", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text("Gleich fragt Android, ob installiert werden soll.", fontSize = 14.sp, color = Muted, textAlign = TextAlign.Center)
+        }
+    }
+}

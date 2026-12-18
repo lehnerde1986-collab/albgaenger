@@ -82,6 +82,18 @@ class Store(context: Context) {
             return now
         }
 
+    var dataVersion: Int
+        get() = prefs.getInt("dataVersion", 1)
+        set(v) = prefs.edit().putInt("dataVersion", v).apply()
+
+    var oldestSeen: Long
+        get() = prefs.getLong("oldestSeen", 0L)
+        set(v) = prefs.edit().putLong("oldestSeen", v).apply()
+
+    var historyGranted: Boolean
+        get() = prefs.getBoolean("historyGranted", false)
+        set(v) = prefs.edit().putBoolean("historyGranted", v).apply()
+
     var iconVariant: Int
         get() = prefs.getInt("icon", 0)
         set(v) = prefs.edit().putInt("icon", v).apply()
