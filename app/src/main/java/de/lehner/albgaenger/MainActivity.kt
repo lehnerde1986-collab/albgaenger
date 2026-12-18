@@ -66,6 +66,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -224,28 +227,8 @@ fun App(store: Store, health: Health) {
 
     Scaffold(
         containerColor = TabTheme.all[tab].bg,
-        bottomBar = {
-            NavigationBar(containerColor = TabTheme.all[tab].soft) {
-                @Composable
-                fun item(i: Int, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
-                    val t = TabTheme.all[i]
-                    NavigationBarItem(
-                        tab == i, { tab = i }, { Icon(icon, null) },
-                        label = { Text(label, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Color.White, selectedTextColor = t.dark, indicatorColor = t.strong,
-                            unselectedIconColor = t.strong, unselectedTextColor = Muted,
-                        ),
-                    )
-                }
-                item(0, "Karte", Icons.Filled.Place)
-                item(1, "Touren", Icons.Filled.List)
-                item(2, "Abzeichen", Icons.Filled.Star)
-                item(3, "Ich", Icons.Filled.Person)
-            }
-        },
     ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize()) {
+        Box(Modifier.padding(top = pad.calculateTopPadding()).fillMaxSize()) {
             when (tab) {
                 0 -> MapTab(store, walks, progress, connected, ::connect, onStroller = { id, v -> store.setStroller(id, v); reload() },
                     tick = profileTick, onWeigh = { showWeigh = true })
@@ -278,6 +261,7 @@ fun App(store: Store, health: Health) {
                     Text("Neue Version da · Aktualisieren", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
             }
+            FloatingNav(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
             if (dlProgress >= 0) UpdateProgress(dlProgress)
             if (showProfile) ProfileDialog(store, onDone = { showProfile = false; profileTick++ }, onDismiss = { showProfile = false; profileTick++ })
             if (showWeigh) WeightDialog(store, onDone = { showWeigh = false; profileTick++ }, onDismiss = { showWeigh = false })
@@ -348,7 +332,7 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(
                         painterResource(AppIcon.logos[store.iconVariant]), "Albgänger",
-                        Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).border(2.dp, Color.White, RoundedCornerShape(13.dp)),
+                        Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)),
                     )
                     val endPt = walks.firstOrNull { it.hasRoute }?.let { store.route(it.id).lastOrNull() }
                     val village = endPt?.let { Places.nearestVillage(it.first, it.second) }
@@ -357,16 +341,19 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                         Chip { Text("Sonnenbühl-" + village.name, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                 }
-                Chip {
+                Row(
+                    Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xFFFCE8E6)).padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Footprints(Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (streak == 1) "1 Tag" else "$streak Tage", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Ink)
+                    Text(if (streak == 1) "1 Tag" else "$streak Tage", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFFB3261E))
                 }
             }
-            Card {
+            Card(BlueTint) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                    Text("Level $level · ${Points.levelName(level)}", fontSize = 14.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text("$points P", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
+                    Text("Level $level · ${Points.levelName(level)}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = BlueDark, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("$points P", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = BlueDark)
                 }
                 Spacer(Modifier.height(8.dp))
                 GoogleBar(Points.levelProgress(points), store, tick)
@@ -376,17 +363,17 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                     VillageRow(v, p)
                 }
                 Spacer(Modifier.height(6.dp))
-                Text("Aus dem Nebel geholt: ${"%.2f".format(Locale.GERMANY, cells * 0.01)} km²", fontSize = 13.sp, color = Muted)
+                Text("Aus dem Nebel geholt: ${"%.2f".format(Locale.GERMANY, cells * 0.01)} km²", fontSize = 13.sp, color = BlueDark)
             }
         }
 
         Text(
             "© OpenStreetMap-Mitwirkende", fontSize = 10.sp, color = Muted,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = if (last != null) 4.dp else 4.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 12.dp, bottom = 92.dp),
         )
 
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 18.dp, start = 12.dp, end = 12.dp),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 104.dp, start = 16.dp, end = 16.dp),
         ) {
             if (!connected && walks.isEmpty()) {
                 Card {
@@ -413,7 +400,7 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
 @Composable
 fun LastWalkCard(store: Store, w: Walk, onStroller: (String, Int) -> Unit) {
     Card {
-        Text(if (w.running) "Letzter Lauf" else "Letzter Spaziergang", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = if (w.running) Orange else Ink)
+        Text(if (w.running) "Letzter Lauf" else "Letzter Spaziergang", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = if (w.running) Orange else Ink)
         Text(dateLine(w) + if (w.stroller == 1) " · mit Kinderwagen" else "", fontSize = 14.sp, color = Muted)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -503,11 +490,11 @@ fun WalksTab(
 ) {
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Text("Touren", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TabTheme.all[1].dark)
+            Text("Touren", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = TabTheme.all[1].dark)
             if (status.isNotEmpty()) Text(status, fontSize = 14.sp, color = Muted)
             Spacer(Modifier.height(6.dp))
         }
@@ -592,7 +579,7 @@ fun MeTab(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Spacer(Modifier.height(8.dp))
-        Text("Ich", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TabTheme.all[3].dark)
+        Text("Ich", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = TabTheme.all[3].dark)
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Avatar(store, 64.dp, ring = Green, tick = tick)
@@ -706,15 +693,46 @@ fun MeTab(
             if (update != null) PrimaryButton("Version ${update.versionCode} installieren") { onInstall(update) }
             else OutlinedButton(onClick = onCheckUpdate, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Nach Update suchen", color = Ink) }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(110.dp))
     }
 }
 
 // ---------------------------------------------------------------- Bausteine
 
 @Composable
-fun Card(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White).padding(16.dp)) { content() }
+fun Card(bg: Color = Color.White, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(bg).padding(horizontal = 20.dp, vertical = 18.dp)) { content() }
+}
+
+/** Schwebende Navigationsleiste: der aktive Reiter als farbige Pille, die anderen als bunte Symbole. */
+@Composable
+fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
+    val items = listOf(
+        Triple("Karte", Icons.Filled.Place, 0), Triple("Touren", Icons.Filled.List, 1),
+        Triple("Abzeichen", Icons.Filled.Star, 2), Triple("Ich", Icons.Filled.Person, 3),
+    )
+    Row(
+        modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp).fillMaxWidth().height(72.dp)
+            .shadow(14.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp)).background(Color.White).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEach { (label, icon, i) ->
+            val t = TabTheme.all[i]
+            Box(Modifier.weight(if (tab == i) 1.6f else 1f).fillMaxHeight().clip(RoundedCornerShape(999.dp)).clickable { onTab(i) },
+                contentAlignment = Alignment.Center) {
+                if (tab == i) {
+                    Row(
+                        Modifier.clip(RoundedCornerShape(999.dp)).background(t.strong).padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                    }
+                } else Icon(icon, label, tint = t.strong, modifier = Modifier.size(26.dp))
+            }
+        }
+    }
 }
 
 @Composable
@@ -727,8 +745,8 @@ fun Chip(content: @Composable () -> Unit) {
 
 @Composable
 fun Tile(value: String, label: String, bg: Color, fg: Color, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(bg).padding(12.dp)) {
-        Text(value, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Column(modifier.clip(RoundedCornerShape(20.dp)).background(bg).padding(12.dp)) {
+        Text(value, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(label, fontSize = 13.sp, color = Color(0xFF3C4043), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -788,7 +806,7 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Spacer(Modifier.height(8.dp))
-        Text("Abzeichen", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TabTheme.all[2].dark)
+        Text("Abzeichen", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = TabTheme.all[2].dark)
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Yellow).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -857,7 +875,7 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(110.dp))
     }
 }
 
