@@ -21,4 +21,4 @@ Der Signaturschlüssel liegt nicht im Projekt, sondern im Repository-Secret `SIG
 - ab dem 7. km 5 Punkte extra pro km
 - Einheiten von vor dem ersten App-Start zählen nur für die Statistik
 
-Karten: © OpenStreetMap-Mitwirkende, Stil © CARTO.
+Karten: © OpenStreetMap-Mitwirkende.

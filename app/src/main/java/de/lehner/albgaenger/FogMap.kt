@@ -9,21 +9,12 @@ import android.graphics.Point
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.XYTileSource
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Overlay
-
-/** Helle, ruhige Kartenkacheln (OpenStreetMap-Daten, Stil von CARTO). */
-val LightTiles = XYTileSource(
-    "CartoLight", 0, 19, 256, ".png",
-    arrayOf(
-        "https://a.basemaps.cartocdn.com/light_all/",
-        "https://b.basemaps.cartocdn.com/light_all/",
-        "https://c.basemaps.cartocdn.com/light_all/",
-    ),
-    "© OpenStreetMap-Mitwirkende © CARTO",
-)
 
 fun createMap(context: Context): MapView {
     val cfg = Configuration.getInstance()
@@ -31,7 +22,17 @@ fun createMap(context: Context): MapView {
     cfg.osmdroidBasePath = context.filesDir
     cfg.osmdroidTileCache = java.io.File(context.cacheDir, "tiles")
     return MapView(context).apply {
-        setTileSource(LightTiles)
+        setTileSource(TileSourceFactory.MAPNIK)
+        // Karte etwas blasser und heller, damit sie ruhig wirkt
+        val cm = ColorMatrix().apply { setSaturation(0.45f) }
+        val bright = ColorMatrix(floatArrayOf(
+            0.9f, 0f, 0f, 0f, 22f,
+            0f, 0.9f, 0f, 0f, 22f,
+            0f, 0f, 0.9f, 0f, 24f,
+            0f, 0f, 0f, 1f, 0f,
+        ))
+        cm.postConcat(bright)
+        overlayManager.tilesOverlay.setColorFilter(ColorMatrixColorFilter(cm))
         setMultiTouchControls(true)
         zoomController.setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER)
         controller.setZoom(15.0)

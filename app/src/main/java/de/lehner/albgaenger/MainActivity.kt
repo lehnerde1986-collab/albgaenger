@@ -287,7 +287,7 @@ fun MapTab(store: Store, walks: List<Walk>, connected: Boolean, connect: () -> U
         }
 
         Text(
-            "© OpenStreetMap © CARTO", fontSize = 10.sp, color = Muted,
+            "© OpenStreetMap-Mitwirkende", fontSize = 10.sp, color = Muted,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = if (last != null) 4.dp else 4.dp),
         )
 
