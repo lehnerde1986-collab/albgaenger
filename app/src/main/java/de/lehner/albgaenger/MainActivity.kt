@@ -358,8 +358,8 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                     }
                 }
                 Chip {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(Red))
-                    Spacer(Modifier.width(8.dp))
+                    Footprints(Modifier.size(20.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(if (streak == 1) "1 Tag" else "$streak Tage", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Ink)
                 }
             }
@@ -801,6 +801,7 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
         }
 
         QuestsCard(store, walks, onChest)
+        QuestHistory(store, walks)
 
         if (progress.villages.isNotEmpty()) {
             Text("Ortsteile", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -1176,6 +1177,73 @@ fun ChestArt(modifier: Modifier, open: Boolean, ready: Boolean) {
             drawRoundRect(woodDark, Offset(w * 0.06f, boxTop - h * 0.26f), androidx.compose.ui.geometry.Size(w * 0.88f, h * 0.28f),
                 androidx.compose.ui.geometry.CornerRadius(w * 0.1f))
             drawRect(gold, Offset(w * 0.44f, boxTop - h * 0.26f), androidx.compose.ui.geometry.Size(w * 0.12f, h * 0.28f))
+        }
+    }
+}
+
+
+/** Zwei kleine Fußabdrücke als Zeichen für die Serie (Tage am Stück). */
+@Composable
+fun Footprints(modifier: Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        fun foot(cx: Float, cy: Float, c: Color) {
+            drawOval(c, Offset(cx - w * 0.13f, cy - h * 0.2f), androidx.compose.ui.geometry.Size(w * 0.26f, h * 0.36f))
+            drawCircle(c, w * 0.07f, Offset(cx, cy + h * 0.26f))
+        }
+        foot(w * 0.3f, h * 0.55f, Red)
+        foot(w * 0.7f, h * 0.35f, Color(0xFFF2A600))
+    }
+}
+
+/** Die vergangenen Wochen mit ihren Quests und ob die Truhe geöffnet wurde. */
+@Composable
+fun QuestHistory(store: Store, walks: List<Walk>) {
+    val zone = ZoneId.systemDefault()
+    val current = Quests.weekStart(java.time.LocalDate.now(zone))
+    val first = Quests.weekStart(Instant.ofEpochMilli(store.gameStart).atZone(zone).toLocalDate())
+    val weeks = remember(walks) {
+        generateSequence(current.minusWeeks(1)) { it.minusWeeks(1) }.takeWhile { !it.isBefore(first) }.take(12).toList()
+            .map { it to Quests.evaluate(store, walks, it) }
+    }
+    var open by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { open = !open }.padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Vergangene Wochen", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
+        // Aufklapp-Pfeil im grauen Kästchen
+        Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Track), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(12.dp).rotate(if (open) 180f else 0f)) {
+                val p = Path().apply { moveTo(0f, size.height * 0.3f); lineTo(size.width / 2, size.height * 0.75f); lineTo(size.width, size.height * 0.3f) }
+                drawPath(p, Ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+            }
+        }
+    }
+    if (!open) return
+    if (weeks.isEmpty()) {
+        Text("Hier erscheinen deine Wochen, sobald die erste vorbei ist.", fontSize = 13.sp, color = Muted)
+        return
+    }
+    val fmt = DateTimeFormatter.ofPattern("d. MMM", Locale.GERMANY)
+    weeks.forEach { (monday, states) ->
+        val key = Quests.weekKey(monday)
+        val chest = key in store.openedChests
+        Card {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${monday.format(fmt)} – ${monday.plusDays(6).format(fmt)}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
+                Text("${states.count { it.done }}/3" + if (chest) " · Truhe" else "", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (states.all { it.done }) GreenDark else Muted)
+            }
+            Spacer(Modifier.height(6.dp))
+            states.forEach { q ->
+                Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(if (q.done) Green else Color(0xFFDADCE0)))
+                    Spacer(Modifier.width(8.dp))
+                    Text(q.title, fontSize = 13.sp, color = if (q.done) Ink else Muted, modifier = Modifier.weight(1f))
+                    Text(q.label, fontSize = 12.sp, color = Muted)
+                }
+            }
         }
     }
 }
