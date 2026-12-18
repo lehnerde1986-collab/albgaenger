@@ -110,6 +110,10 @@ class Store(context: Context) {
     val homeSet get() = prefs.contains("homeLat")
     fun setHome(lat: Double, lon: Double) = prefs.edit().putString("homeLat", lat.toString()).putString("homeLon", lon.toString()).apply()
 
+    val openedChests: Set<String>
+        get() = prefs.getStringSet("chests", emptySet()) ?: emptySet()
+    fun openChest(key: String) = prefs.edit().putStringSet("chests", openedChests + key).apply()
+
     var iconVariant: Int
         get() = prefs.getInt("icon", 0)
         set(v) = prefs.edit().putInt("icon", v).apply()

@@ -9,7 +9,6 @@ import androidx.health.connect.client.records.ExerciseRouteResult
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.metadata.Device
-import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -93,21 +92,36 @@ class Health(private val context: Context, private val store: Store) {
         return added
     }
 
-    /** Alle Schritte pro Monat (Uhr und Handy zusammen, ohne Doppelzählung), seit Anfang letzten Jahres. */
+    /**
+     * Alle Schritte pro Monat seit Anfang letzten Jahres.
+     * Pro Tag werden Uhr und Handy verglichen und nur der höhere Wert gezählt, damit nichts doppelt kommt.
+     */
     private suspend fun syncMonthlySteps() {
-        val now = java.time.LocalDateTime.now()
-        val start = java.time.LocalDate.of(now.year - 1, 1, 1).atStartOfDay()
-        val res = client.aggregateGroupByPeriod(
-            AggregateGroupByPeriodRequest(
-                metrics = setOf(StepsRecord.COUNT_TOTAL),
-                timeRangeFilter = TimeRangeFilter.between(start, now),
-                timeRangeSlicer = java.time.Period.ofMonths(1),
-            )
-        )
-        val map = LinkedHashMap<String, Long>()
-        res.forEach {
-            val n = it.result[StepsRecord.COUNT_TOTAL] ?: 0L
-            if (n > 0) map["%d-%02d".format(it.startTime.year, it.startTime.monthValue)] = n
+        val zone = ZoneId.systemDefault()
+        val now = Instant.now()
+        val start = LocalDate.of(LocalDate.now(zone).year - 1, 1, 1).atStartOfDay(zone).toInstant()
+        val perDay = HashMap<LocalDate, LongArray>() // [Uhr, Handy, unbekannt]
+        var token: String? = null
+        do {
+            val r = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(start, now), pageToken = token, pageSize = 5000))
+            r.records.forEach {
+                val day = it.startTime.atZone(zone).toLocalDate()
+                val arr = perDay.getOrPut(day) { LongArray(3) }
+                when (it.metadata.device?.type) {
+                    Device.TYPE_WATCH -> arr[0] += it.count
+                    Device.TYPE_PHONE -> arr[1] += it.count
+                    else -> arr[2] += it.count
+                }
+            }
+            token = r.pageToken
+        } while (!token.isNullOrEmpty())
+        val map = java.util.TreeMap<String, Long>()
+        perDay.forEach { (day, arr) ->
+            val n = arr.max()
+            if (n > 0) {
+                val k = "%d-%02d".format(day.year, day.monthValue)
+                map[k] = (map[k] ?: 0L) + n
+            }
         }
         store.monthlySteps = map
     }

@@ -71,12 +71,13 @@ object Places {
 }
 
 /** Alles, was sich aus den gezählten Spaziergängen ergibt. */
-class Progress(store: Store, walks: List<Walk>) {
+class Progress(store: Store, walks: List<Walk>, chestTick: Int = 0) {
     val game = walks.filter { store.counts(it) }
     val discovered: Set<Long>
     val stamps: Map<String, Long> // Name -> Zeitpunkt
     val villages: List<Pair<Village, Float>>
     val walkPoints: Int
+    val questPoints: Int
     val points: Int
 
     init {
@@ -93,7 +94,8 @@ class Progress(store: Store, walks: List<Walk>) {
         stamps = st
         villages = Places.villageProgress(cells)
         walkPoints = game.sumOf { Points.forWalk(it) }
-        points = walkPoints + stamps.size * Places.STAMP_POINTS
+        questPoints = Quests.points(store, walks)
+        points = walkPoints + stamps.size * Places.STAMP_POINTS + questPoints
     }
 
     val strollerKm get() = game.filter { it.stroller == 1 }.sumOf { it.km }

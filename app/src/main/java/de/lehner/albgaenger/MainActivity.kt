@@ -148,7 +148,8 @@ fun App(store: Store, health: Health) {
             }
         } else homeMsg = "Ohne Standort-Erlaubnis geht das leider nicht."
     }
-    val progress = remember(walks) { Progress(store, walks) }
+    var chestTick by remember { mutableIntStateOf(0) }
+    val progress = remember(walks, chestTick) { Progress(store, walks, chestTick) }
 
     fun startInstall(r: Release) {
         if (dlProgress >= 0) return
@@ -235,7 +236,7 @@ fun App(store: Store, health: Health) {
                 1 -> WalksTab(store, walks, connected, status, ::connect, ::sync,
                     onStroller = { id, v -> store.setStroller(id, v); reload() },
                     onRoute = { id -> routeFor = id; routeLauncher.launch(id) })
-                2 -> BadgesTab(store, walks, progress)
+                2 -> BadgesTab(store, walks, progress, onChest = { key -> store.openChest(key); chestTick++ })
                 else -> MeTab(store, walks, progress, connected, status, update, updateMsg, ::connect, ::sync,
                     onIcon = { v -> store.iconVariant = v; AppIcon.set(context, v) },
                     onCheckUpdate = {
@@ -549,7 +550,7 @@ fun MeTab(
                 Tile("${store.streak(walks)}", "Tage Serie", RedTint, Red, Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
-            Text("Punkte: 10 pro km gehen, 15 pro km joggen, ab dem 7. km 5 extra pro km. Jeder Stempel bringt 150 Punkte. Spaziergänge von vor dem ersten Start zählen nur für die Statistik.", fontSize = 13.sp, color = Muted)
+            Text("Punkte: 10 pro km gehen, 15 pro km joggen, ab dem 7. km 5 extra pro km. Jeder Stempel bringt 150 Punkte, jede Wochenquest 50 und die volle Truhe nochmal 150. Spaziergänge von vor dem ersten Start zählen nur für die Statistik.", fontSize = 13.sp, color = Muted)
         }
 
         Text("Statistik", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -685,7 +686,7 @@ fun VillageRow(v: Village, p: Float) {
 }
 
 @Composable
-fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress) {
+fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (String) -> Unit) {
     val points = progress.points
     val level = Points.level(points)
     val badges = progress.badges()
@@ -710,6 +711,8 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress) {
                 Box(Modifier.fillMaxWidth(Points.levelProgress(points)).height(10.dp).clip(RoundedCornerShape(99.dp)).background(Ink))
             }
         }
+
+        QuestsCard(store, walks, onChest)
 
         if (progress.villages.isNotEmpty()) {
             Text("Ortsteile", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -976,6 +979,108 @@ fun StrollerStats(walks: List<Walk>) {
                 Text("%.0f / %.0f km".format(Locale.GERMANY, st, all), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink,
                     modifier = Modifier.width(96.dp), textAlign = TextAlign.End, maxLines = 1)
             }
+        }
+    }
+}
+
+
+// ---------------------------------------------------------------- Wochenquests
+
+@Composable
+fun QuestsCard(store: Store, walks: List<Walk>, onChest: (String) -> Unit) {
+    val zone = ZoneId.systemDefault()
+    val today = java.time.LocalDate.now(zone)
+    val monday = Quests.weekStart(today)
+    val key = Quests.weekKey(monday)
+    val states = remember(walks) { Quests.evaluate(store, walks, monday) }
+    val daysLeft = 7 - (today.dayOfWeek.value - 1)
+    val allDone = states.all { it.done }
+    var opened by remember(key) { mutableStateOf(key in store.openedChests) }
+
+    Text("Wochenquests", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${states.count { it.done }} von 3 geschafft", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
+            Text(if (daysLeft == 1) "noch heute" else "noch $daysLeft Tage", fontSize = 13.sp, color = Muted)
+        }
+        Spacer(Modifier.height(10.dp))
+        val qColors = listOf(Color(0xFF4285F4), Red, Green)
+        states.forEachIndexed { i, q ->
+            Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape).background(if (q.done) qColors[i] else Track),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (q.done) Canvas(Modifier.size(14.dp)) {
+                        val p = Path().apply { moveTo(size.width * 0.1f, size.height * 0.55f); lineTo(size.width * 0.4f, size.height * 0.85f); lineTo(size.width * 0.92f, size.height * 0.2f) }
+                        drawPath(p, Color.White, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+                    } else Text("${i + 1}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(q.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(Track)) {
+                        Box(Modifier.fillMaxWidth(q.fraction.coerceAtLeast(0.02f)).height(6.dp).clip(RoundedCornerShape(99.dp)).background(qColors[i]))
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(q.label + if (q.done) " · +${Quests.QUEST_POINTS} Punkte" else "", fontSize = 12.sp, color = Muted)
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                .background(if (allDone && !opened) Color(0xFFFEF0C7) else Color(0xFFF4F5F7))
+                .clickable(enabled = allDone && !opened) { opened = true; onChest(key) }
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ChestArt(Modifier.size(width = 64.dp, height = 54.dp), open = opened, ready = allDone)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    when { opened -> "Truhe geöffnet!"; allDone -> "Truhe öffnen"; else -> "Wochentruhe" },
+                    fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink,
+                )
+                Text(
+                    when {
+                        opened -> "+${Quests.CHEST_POINTS} Bonuspunkte geholt. Montag gibt's neue Quests."
+                        allDone -> "Alle drei geschafft, tipp zum Öffnen."
+                        else -> "Schaff alle drei Quests, dann gibt's ${Quests.CHEST_POINTS} Bonuspunkte."
+                    }, fontSize = 13.sp, color = Color(0xFF3C4043),
+                )
+            }
+        }
+    }
+}
+
+/** Gezeichnete Truhe: grau, solange zu, golden wenn bereit, Deckel klappt beim Öffnen auf. */
+@Composable
+fun ChestArt(modifier: Modifier, open: Boolean, ready: Boolean) {
+    val lid = remember { Animatable(if (open) -110f else 0f) }
+    LaunchedEffect(open) { if (open) lid.animateTo(-110f, tween(700, easing = FastOutSlowInEasing)) }
+    val wood = if (ready || open) Color(0xFFB8732E) else Color(0xFFB0B5BC)
+    val woodDark = if (ready || open) Color(0xFF8A5220) else Color(0xFF8E949C)
+    val gold = if (ready || open) Color(0xFFFBBC05) else Color(0xFFD3D7DC)
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val boxTop = h * 0.42f
+        if (open) {
+            drawCircle(Color(0x55FBBC05), w * 0.42f, Offset(w / 2, boxTop))
+            drawCircle(gold, w * 0.07f, Offset(w * 0.38f, boxTop - h * 0.02f))
+            drawCircle(gold, w * 0.06f, Offset(w * 0.55f, boxTop - h * 0.05f))
+            drawCircle(gold, w * 0.05f, Offset(w * 0.66f, boxTop))
+        }
+        drawRoundRect(wood, Offset(w * 0.08f, boxTop), androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.55f),
+            androidx.compose.ui.geometry.CornerRadius(w * 0.06f))
+        drawRect(woodDark, Offset(w * 0.08f, boxTop + h * 0.2f), androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.06f))
+        drawRoundRect(gold, Offset(w * 0.44f, boxTop + h * 0.12f), androidx.compose.ui.geometry.Size(w * 0.12f, h * 0.2f),
+            androidx.compose.ui.geometry.CornerRadius(w * 0.03f))
+        rotate(lid.value, Offset(w * 0.08f, boxTop)) {
+            drawRoundRect(woodDark, Offset(w * 0.06f, boxTop - h * 0.26f), androidx.compose.ui.geometry.Size(w * 0.88f, h * 0.28f),
+                androidx.compose.ui.geometry.CornerRadius(w * 0.1f))
+            drawRect(gold, Offset(w * 0.44f, boxTop - h * 0.26f), androidx.compose.ui.geometry.Size(w * 0.12f, h * 0.28f))
         }
     }
 }
