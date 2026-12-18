@@ -114,6 +114,42 @@ class Store(context: Context) {
         get() = prefs.getStringSet("chests", emptySet()) ?: emptySet()
     fun openChest(key: String) = prefs.edit().putStringSet("chests", openedChests + key).apply()
 
+    // ---------- Profil & Gewicht ----------
+    data class Weight(val time: Long, val kg: Double)
+
+    var profileName: String
+        get() = prefs.getString("pName", "") ?: ""
+        set(v) = prefs.edit().putString("pName", v).apply()
+    var profileAge: Int
+        get() = prefs.getInt("pAge", 0)
+        set(v) = prefs.edit().putInt("pAge", v).apply()
+    var profileHeight: Int
+        get() = prefs.getInt("pHeight", 0)
+        set(v) = prefs.edit().putInt("pHeight", v).apply()
+    val hasProfile get() = profileName.isNotBlank()
+    val photoFile = File(context.filesDir, "profil.jpg")
+
+    var weights: List<Weight>
+        get() {
+            val a = JSONArray(prefs.getString("weights", "[]"))
+            return (0 until a.length()).map { val o = a.getJSONObject(it); Weight(o.getLong("t"), o.getDouble("kg")) }.sortedBy { it.time }
+        }
+        set(v) {
+            val a = JSONArray()
+            v.sortedBy { it.time }.forEach { a.put(JSONObject().put("t", it.time).put("kg", it.kg)) }
+            prefs.edit().putString("weights", a.toString()).apply()
+        }
+    fun addWeight(kg: Double, time: Long = System.currentTimeMillis()) { weights = weights + Weight(time, kg) }
+
+    /** Gewicht zu einem Zeitpunkt: letzter Eintrag davor, sonst der erste. */
+    fun weightAt(time: Long): Double? {
+        val w = weights
+        if (w.isEmpty()) return null
+        return (w.lastOrNull { it.time <= time } ?: w.first()).kg
+    }
+    val weighInDue: Boolean
+        get() = hasProfile && (weights.lastOrNull()?.let { System.currentTimeMillis() - it.time > 7L * 24 * 3600 * 1000 } ?: true)
+
     var iconVariant: Int
         get() = prefs.getInt("icon", 0)
         set(v) = prefs.edit().putInt("icon", v).apply()

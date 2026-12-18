@@ -52,6 +52,8 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -136,6 +138,9 @@ fun App(store: Store, health: Health) {
     var routeFor by remember { mutableStateOf<String?>(null) }
     var dlProgress by remember { mutableIntStateOf(-1) }
     var homeMsg by remember { mutableStateOf("") }
+    var profileTick by remember { mutableIntStateOf(0) }
+    var showProfile by remember { mutableStateOf(false) }
+    var showWeigh by remember { mutableStateOf(false) }
     val locLauncher = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { res ->
         if (res.values.any { it }) {
             homeMsg = "Standort wird bestimmt …"
@@ -232,11 +237,12 @@ fun App(store: Store, health: Health) {
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             when (tab) {
-                0 -> MapTab(store, walks, progress, connected, ::connect, onStroller = { id, v -> store.setStroller(id, v); reload() })
+                0 -> MapTab(store, walks, progress, connected, ::connect, onStroller = { id, v -> store.setStroller(id, v); reload() },
+                    tick = profileTick, onWeigh = { showWeigh = true })
                 1 -> WalksTab(store, walks, connected, status, ::connect, ::sync,
                     onStroller = { id, v -> store.setStroller(id, v); reload() },
                     onRoute = { id -> routeFor = id; routeLauncher.launch(id) })
-                2 -> BadgesTab(store, walks, progress, onChest = { key -> store.openChest(key); chestTick++ })
+                2 -> BadgesTab(store, walks, progress, onChest = { key -> store.openChest(key); chestTick++ }, tick = profileTick)
                 else -> MeTab(store, walks, progress, connected, status, update, updateMsg, ::connect, ::sync,
                     onIcon = { v -> store.iconVariant = v; AppIcon.set(context, v) },
                     onCheckUpdate = {
@@ -247,6 +253,7 @@ fun App(store: Store, health: Health) {
                         }
                     },
                     onInstall = { r -> startInstall(r) },
+                    tick = profileTick, onProfile = { showProfile = true }, onWeigh = { showWeigh = true },
                     homeMsg = homeMsg, onSetHome = { locLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION)) })
             }
             val u = update
@@ -262,6 +269,8 @@ fun App(store: Store, health: Health) {
                 }
             }
             if (dlProgress >= 0) UpdateProgress(dlProgress)
+            if (showProfile) ProfileDialog(store, onDone = { showProfile = false; profileTick++ }, onDismiss = { showProfile = false; profileTick++ })
+            if (showWeigh) WeightDialog(store, onDone = { showWeigh = false; profileTick++ }, onDismiss = { showWeigh = false })
         }
     }
 }
@@ -269,7 +278,8 @@ fun App(store: Store, health: Health) {
 // ---------------------------------------------------------------- Karte
 
 @Composable
-fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boolean, connect: () -> Unit, onStroller: (String, Int) -> Unit) {
+fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boolean, connect: () -> Unit, onStroller: (String, Int) -> Unit,
+           tick: Int, onWeigh: () -> Unit) {
     val points = progress.points
     val level = Points.level(points)
     val cells = progress.discovered.size
@@ -290,6 +300,7 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                 val lastWithRoute = walks.firstOrNull { it.hasRoute }
                 overlay.latest = lastWithRoute?.let { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } } ?: emptyList()
                 overlay.pois = Places.pois.map { it to (it.name in progress.stamps) }
+                overlay.avatar = if (tick >= 0) AvatarCache.get(store) else null
                 if (!centered && overlay.latest.size > 1) {
                     centered = true
                     val box = BoundingBox.fromGeoPoints(overlay.latest)
@@ -323,7 +334,7 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                     Text("$points P", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
                 }
                 Spacer(Modifier.height(8.dp))
-                GoogleBar(Points.levelProgress(points))
+                GoogleBar(Points.levelProgress(points), store, tick)
                 Spacer(Modifier.height(8.dp))
                 progress.villages.forEach { (v, p) ->
                     Spacer(Modifier.height(6.dp))
@@ -351,6 +362,13 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                     PrimaryButton("Mit Health Connect verbinden", connect)
                 }
             } else if (last != null) {
+                if (store.weighInDue && store.weights.isNotEmpty()) {
+                    Row(
+                        Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(999.dp)).background(Green).clickable { onWeigh() }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) { Text("Wiegetag! Gewicht eintragen", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
+                }
                 LastWalkCard(store, last, onStroller)
             }
         }
@@ -483,7 +501,8 @@ fun WalksTab(
                             (if (w.running) "Joggen" else "Spaziergang") + " · %.1f km".format(Locale.GERMANY, w.km),
                             fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        Text(dateLine(w) + " · %,d Schritte".format(Locale.GERMANY, w.steps), fontSize = 13.sp, color = Muted, maxLines = 2)
+                        val kcal = Calories.forWalk(store, w)
+                        Text(dateLine(w) + " · %,d Schritte".format(Locale.GERMANY, w.steps) + (if (kcal > 0) " · ca. $kcal kcal" else ""), fontSize = 13.sp, color = Muted, maxLines = 2)
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(
@@ -519,6 +538,7 @@ fun MeTab(
     update: Release?, updateMsg: String,
     connect: () -> Unit, sync: () -> Unit, onIcon: (Int) -> Unit,
     onCheckUpdate: () -> Unit, onInstall: (Release) -> Unit,
+    tick: Int, onProfile: () -> Unit, onWeigh: () -> Unit,
     homeMsg: String, onSetHome: () -> Unit,
 ) {
     val points = progress.points
@@ -530,6 +550,27 @@ fun MeTab(
     ) {
         Spacer(Modifier.height(8.dp))
         Text("Ich", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TabTheme.all[3].dark)
+        Card {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Avatar(store, 64.dp, ring = Green, tick = tick)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(store.profileName.ifBlank { "Noch kein Profil" }, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val bits = listOfNotNull(
+                        store.profileAge.takeIf { it > 0 }?.let { "$it Jahre" },
+                        store.profileHeight.takeIf { it > 0 }?.let { "$it cm" },
+                        store.weights.lastOrNull()?.let { "%.1f kg".format(Locale.GERMANY, it.kg) },
+                    )
+                    if (bits.isNotEmpty()) Text(bits.joinToString(" · "), fontSize = 14.sp, color = Muted)
+                }
+                TextButton(onClick = onProfile) { Text(if (store.hasProfile) "Bearbeiten" else "Anlegen", color = GreenDark, fontWeight = FontWeight.SemiBold) }
+            }
+            if (store.weighInDue && store.hasProfile) {
+                Spacer(Modifier.height(10.dp))
+                Button(onClick = onWeigh, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Green)) { Text("Wiegetag: Gewicht eintragen", fontWeight = FontWeight.SemiBold) }
+            }
+        }
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(GreenDark).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -538,9 +579,7 @@ fun MeTab(
                 Text("Level $level · ${Points.levelName(level)}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
                 Text("${points % 500} / 500", fontSize = 14.sp, color = Color.White)
             }
-            Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.3f))) {
-                Box(Modifier.fillMaxWidth(Points.levelProgress(points)).height(10.dp).clip(RoundedCornerShape(99.dp)).background(Color.White))
-            }
+            AvatarBar(store, Points.levelProgress(points), Color.White, Color.White.copy(alpha = 0.3f), tick = tick)
             Text("Nächstes Level: ${Points.levelName(level + 1)}", fontSize = 14.sp, color = Color.White)
         }
         Card {
@@ -556,6 +595,12 @@ fun MeTab(
         Text("Statistik", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
         StrollerStats(walks)
         StepsCard(store.monthlySteps)
+        CaloriesCard(store, walks, tick)
+
+        if (store.hasProfile) {
+            Text("Gewicht", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+            WeightCard(store, tick, onWeigh)
+        }
 
         Text("Startpunkt", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
         Card {
@@ -655,11 +700,15 @@ fun PrimaryButton(text: String, onClick: () -> Unit) {
 
 /** Fortschrittsbalken in den vier Google-Farben. */
 @Composable
-fun GoogleBar(progress: Float) {
-    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(Track)) {
-        Row(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            listOf(Color(0xFF4285F4), Red, Yellow, Green).forEach { Box(Modifier.weight(1f).fillMaxSize().background(it)) }
+fun GoogleBar(progress: Float, store: Store, tick: Int) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(28.dp)) {
+        val f = progress.coerceIn(0f, 1f)
+        Box(Modifier.align(Alignment.CenterStart).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(Track)) {
+            Row(Modifier.fillMaxWidth(f.coerceAtLeast(0.02f)).height(8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                listOf(Color(0xFF4285F4), Red, Yellow, Green).forEach { Box(Modifier.weight(1f).fillMaxSize().background(it)) }
+            }
         }
+        Box(Modifier.offset(x = (maxWidth - 28.dp) * f)) { Avatar(store, 28.dp, tick = tick) }
     }
 }
 
@@ -686,7 +735,7 @@ fun VillageRow(v: Village, p: Float) {
 }
 
 @Composable
-fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (String) -> Unit) {
+fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (String) -> Unit, tick: Int) {
     val points = progress.points
     val level = Points.level(points)
     val badges = progress.badges()
@@ -707,9 +756,7 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
                 Text("Level $level · ${Points.levelName(level)}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
                 Text("${points % 500} / 500", fontSize = 14.sp, color = Ink)
             }
-            Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.5f))) {
-                Box(Modifier.fillMaxWidth(Points.levelProgress(points)).height(10.dp).clip(RoundedCornerShape(99.dp)).background(Ink))
-            }
+            AvatarBar(store, Points.levelProgress(points), Ink, Color.White.copy(alpha = 0.5f), tick = tick)
         }
 
         QuestsCard(store, walks, onChest)

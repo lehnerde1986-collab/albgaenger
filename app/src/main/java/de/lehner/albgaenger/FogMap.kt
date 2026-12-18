@@ -51,7 +51,11 @@ class FogOverlay(
     var oldRoutes: List<List<GeoPoint>> = emptyList(),
     var latest: List<GeoPoint> = emptyList(),
     var pois: List<Pair<Poi, Boolean>> = emptyList(),
+    var avatar: android.graphics.Bitmap? = null,
 ) : Overlay() {
+    private val avatarPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val ringBlue = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(11, 95, 244) }
 
     private val poiFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val poiRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -140,6 +144,24 @@ class FogOverlay(
             line.strokeWidth = 4.5f * d
             c.drawPath(lp, lineBg)
             c.drawPath(lp, line)
+            // Profilbild am Ende der letzten Route
+            proj.toPixels(latest.last(), pt)
+            val r = 17f * d
+            val cx = pt.x.toFloat(); val cy = pt.y.toFloat()
+            c.drawCircle(cx, cy, r + 4f * d, ringBlue)
+            c.drawCircle(cx, cy, r + 1.5f * d, ringPaint)
+            val a = avatar
+            if (a != null) {
+                val sh = android.graphics.BitmapShader(a, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+                val m = android.graphics.Matrix()
+                val s = 2 * r / a.width
+                m.setScale(s, s); m.postTranslate(cx - r, cy - r)
+                sh.setLocalMatrix(m)
+                avatarPaint.shader = sh
+                c.drawCircle(cx, cy, r, avatarPaint)
+            } else {
+                c.drawCircle(cx, cy, r * 0.55f, ringBlue)
+            }
         }
     }
 }
