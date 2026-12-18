@@ -1,0 +1,44 @@
+name: App bauen
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+      - name: Signaturschlüssel aus dem Secret holen
+        env:
+          SIGNING: ${{ secrets.SIGNING }}
+        run: |
+          if [ -z "$SIGNING" ]; then echo "Secret SIGNING fehlt"; exit 1; fi
+          PW="$(printf '%s\n' "$SIGNING" | head -n 1 | tr -d '\r')"
+          echo "::add-mask::$PW"
+          printf '%s\n' "$SIGNING" | tail -n +2 | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/albgaenger.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/albgaenger.jks" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+      - name: APK bauen
+        run: gradle assembleRelease -PversionCode=${{ github.run_number }} --no-daemon
+      - name: Datei umbenennen
+        run: cp app/build/outputs/apk/release/app-release.apk Albgaenger.apk
+      - name: Version veröffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Albgänger Version ${{ github.run_number }}
+          body: Neue Version von Albgänger. Auf dem Handy Albgaenger.apk herunterladen und installieren.
+          files: Albgaenger.apk
+          make_latest: true

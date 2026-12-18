@@ -1,0 +1,595 @@
+package de.lehner.albgaenger
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.contracts.ExerciseRouteRequestContract
+import kotlinx.coroutines.launch
+import org.osmdroid.util.BoundingBox
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+// Farben aus dem Optikkonzept
+val Blue = Color(0xFF0B5FF4)
+val BlueDark = Color(0xFF0A45B0)
+val BlueTint = Color(0xFFD3E2FF)
+val Red = Color(0xFFEA4335)
+val RedTint = Color(0xFFFFD6CF)
+val Yellow = Color(0xFFFBBC05)
+val YellowTint = Color(0xFFFFE9B0)
+val YellowDark = Color(0xFF6E4300)
+val Green = Color(0xFF34A853)
+val GreenTint = Color(0xFFC9EDD5)
+val GreenDark = Color(0xFF137333)
+val Ground = Color(0xFFE9EBEE)
+val Ink = Color(0xFF1F1F1F)
+val Muted = Color(0xFF5F6368)
+val Track = Color(0xFFE8EAED)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val store = Store(this)
+        store.gameStart // Spielstart beim ersten Öffnen festhalten
+        val health = Health(this, store)
+        setContent {
+            MaterialTheme(colorScheme = lightColorScheme(primary = Blue, background = Ground, surface = Color.White)) {
+                App(store, health)
+            }
+        }
+    }
+}
+
+@Composable
+fun App(store: Store, health: Health) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var tab by remember { mutableIntStateOf(0) }
+    var walks by remember { mutableStateOf(store.walks()) }
+    var connected by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    var syncing by remember { mutableStateOf(false) }
+    var update by remember { mutableStateOf<Release?>(null) }
+    var updateMsg by remember { mutableStateOf("") }
+    var routeFor by remember { mutableStateOf<String?>(null) }
+
+    fun reload() { walks = store.walks() }
+
+    fun sync() {
+        if (!health.available() || syncing) return
+        scope.launch {
+            syncing = true
+            status = "Spaziergänge werden geladen …"
+            try {
+                val granted = health.granted()
+                connected = granted.containsAll(Health.REQUIRED)
+                if (connected) {
+                    val n = health.sync()
+                    reload()
+                    status = if (n > 0) "$n neue Einheiten übernommen" else "Alles aktuell"
+                } else status = ""
+            } catch (e: Exception) {
+                status = "Laden hat nicht geklappt: ${e.message ?: "unbekannter Fehler"}"
+            }
+            syncing = false
+        }
+    }
+
+    val permLauncher = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) {
+        sync()
+    }
+    val routeLauncher = rememberLauncherForActivityResult(ExerciseRouteRequestContract()) { route ->
+        val id = routeFor
+        if (id != null && route != null) {
+            health.applyRoute(id, route)
+            reload()
+        }
+        routeFor = null
+    }
+    fun connect() {
+        if (!health.available()) {
+            status = "Health Connect ist auf diesem Handy nicht verfügbar."
+            return
+        }
+        permLauncher.launch(Health.PERMISSIONS)
+    }
+
+    LaunchedEffect(Unit) {
+        sync()
+        update = Updater.check()
+    }
+
+    Scaffold(
+        containerColor = Ground,
+        bottomBar = {
+            NavigationBar(containerColor = Color.White) {
+                val colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = Blue, selectedTextColor = Blue, indicatorColor = BlueTint,
+                    unselectedIconColor = Muted, unselectedTextColor = Muted,
+                )
+                NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Filled.Place, null) }, label = { Text("Karte") }, colors = colors)
+                NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Filled.List, null) }, label = { Text("Spaziergänge") }, colors = colors)
+                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Filled.Person, null) }, label = { Text("Ich") }, colors = colors)
+            }
+        },
+    ) { pad ->
+        Box(Modifier.padding(pad).fillMaxSize()) {
+            when (tab) {
+                0 -> MapTab(store, walks, connected, ::connect, onStroller = { id, v -> store.setStroller(id, v); reload() })
+                1 -> WalksTab(store, walks, connected, status, ::connect, ::sync,
+                    onStroller = { id, v -> store.setStroller(id, v); reload() },
+                    onRoute = { id -> routeFor = id; routeLauncher.launch(id) })
+                else -> MeTab(store, walks, connected, status, update, updateMsg, ::connect, ::sync,
+                    onIcon = { v -> store.iconVariant = v; AppIcon.set(context, v) },
+                    onCheckUpdate = {
+                        scope.launch {
+                            updateMsg = "Suche …"
+                            update = Updater.check()
+                            updateMsg = if (update == null) "Du hast die neueste Version." else ""
+                        }
+                    },
+                    onInstall = { r -> scope.launch { updateMsg = Updater.install(context, r) ?: "" } })
+            }
+            val u = update
+            if (u != null && tab != 2) {
+                Row(
+                    Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 4.dp)
+                        .clip(RoundedCornerShape(999.dp)).background(Ink)
+                        .clickable { scope.launch { updateMsg = Updater.install(context, u) ?: "" } }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Neue Version da · Aktualisieren", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Karte
+
+@Composable
+fun MapTab(store: Store, walks: List<Walk>, connected: Boolean, connect: () -> Unit, onStroller: (String, Int) -> Unit) {
+    val points = store.totalPoints(walks)
+    val level = Points.level(points)
+    val cells = store.discoveredCells(walks)
+    val streak = store.streak(walks)
+    val last = walks.firstOrNull()
+    val overlay = remember { FogOverlay() }
+    var centered by remember { mutableStateOf(false) }
+
+    Box(Modifier.fillMaxSize()) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx -> createMap(ctx).also { it.overlays.add(overlay) } },
+            update = { map: MapView ->
+                overlay.gameRoutes = walks.filter { store.counts(it) && it.hasRoute }
+                    .map { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } }
+                overlay.oldRoutes = walks.filter { !store.counts(it) && it.hasRoute }
+                    .map { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } }
+                val lastWithRoute = walks.firstOrNull { it.hasRoute }
+                overlay.latest = lastWithRoute?.let { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } } ?: emptyList()
+                if (!centered && overlay.latest.size > 1) {
+                    centered = true
+                    val box = BoundingBox.fromGeoPoints(overlay.latest)
+                    map.post { map.zoomToBoundingBox(box.increaseByScale(1.6f), false) }
+                }
+                map.invalidate()
+            },
+        )
+
+        Column(
+            Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 56.dp).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Chip {
+                    Image(painterResource(AppIcon.logos[store.iconVariant]), null, Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Albgänger", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Ink)
+                }
+                Chip {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(Red))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (streak == 1) "1 Tag" else "$streak Tage", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Ink)
+                }
+            }
+            Card {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                    Text("Level $level · ${Points.levelName(level)}", fontSize = 14.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("$points P", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
+                }
+                Spacer(Modifier.height(8.dp))
+                GoogleBar(Points.levelProgress(points))
+                Spacer(Modifier.height(8.dp))
+                Text("Aus dem Nebel geholt: ${"%.2f".format(Locale.GERMANY, cells * 0.01)} km²", fontSize = 13.sp, color = Muted)
+            }
+        }
+
+        Text(
+            "© OpenStreetMap © CARTO", fontSize = 10.sp, color = Muted,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = if (last != null) 4.dp else 4.dp),
+        )
+
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 18.dp, start = 12.dp, end = 12.dp),
+        ) {
+            if (!connected && walks.isEmpty()) {
+                Card {
+                    Text("Los geht's", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Verbinde Albgänger mit Health Connect, dann kommen deine Spaziergänge von Uhr und Handy automatisch rein.", fontSize = 15.sp, color = Muted)
+                    Spacer(Modifier.height(12.dp))
+                    PrimaryButton("Mit Health Connect verbinden", connect)
+                }
+            } else if (last != null) {
+                LastWalkCard(store, last, onStroller)
+            }
+        }
+    }
+}
+
+@Composable
+fun LastWalkCard(store: Store, w: Walk, onStroller: (String, Int) -> Unit) {
+    Card {
+        Text(if (w.running) "Letzter Lauf" else "Letzter Spaziergang", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Text(dateLine(w) + if (w.stroller == 1) " · mit Kinderwagen" else "", fontSize = 14.sp, color = Muted)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Tile("%.1f km".format(Locale.GERMANY, w.km), "Strecke", BlueTint, BlueDark, Modifier.weight(1f))
+            Tile("%,d".format(Locale.GERMANY, w.steps), "Schritte", YellowTint, YellowDark, Modifier.weight(1f))
+            if (store.counts(w)) Tile("+${Points.forWalk(w)}", "Punkte", GreenTint, GreenDark, Modifier.weight(1f))
+            else Tile("–", "nur Statistik", Track, Muted, Modifier.weight(1f))
+        }
+        if (w.stroller == 0 && w.strollerSuspected) {
+            Spacer(Modifier.height(12.dp))
+            StrollerQuestion(w, onStroller)
+        }
+        AnimatedVisibility(w.stroller == 1, enter = slideInHorizontally(tween(900)) { -it } + fadeIn()) {
+            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                StrollerArt(Modifier.size(width = 52.dp, height = 40.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Kinderwagen-Modus: es zählen die Handy-Schritte", fontSize = 14.sp, color = Ink)
+            }
+        }
+    }
+}
+
+@Composable
+fun StrollerQuestion(w: Walk, onStroller: (String, Int) -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(YellowTint).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("Kinderwagen dabei?", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Text("Uhr: %,d Schritte · Handy: %,d Schritte".format(Locale.GERMANY, w.watchSteps, w.phoneSteps), fontSize = 14.sp, color = Ink)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = { onStroller(w.id, 1) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Blue),
+            ) { Text("Ja, Kinderwagen", maxLines = 1) }
+            OutlinedButton(onClick = { onStroller(w.id, 2) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Text("Nein", color = Ink)
+            }
+        }
+    }
+}
+
+/** Kleiner oranger Kinderwagen, dessen Räder beim Reinrollen mitdrehen. */
+@Composable
+fun StrollerArt(modifier: Modifier) {
+    val spin = remember { Animatable(-540f) }
+    LaunchedEffect(Unit) { spin.animateTo(0f, tween(900, easing = FastOutSlowInEasing)) }
+    Canvas(modifier) {
+        val s = size.width / 72f
+        val body = Path().apply {
+            moveTo(34 * s, 10 * s)
+            cubicTo(48 * s, 10 * s, 58 * s, 20 * s, 58 * s, 34 * s)
+            lineTo(34 * s, 34 * s); close()
+        }
+        drawPath(body, Color(0xFFFFA200))
+        val frame = Path().apply {
+            moveTo(6 * s, 10 * s); lineTo(16 * s, 10 * s); lineTo(22 * s, 34 * s); lineTo(58 * s, 34 * s)
+        }
+        drawPath(frame, Color(0xFFE8960A), style = Stroke(4 * s, cap = StrokeCap.Round))
+        listOf(26f, 52f).forEach { x ->
+            val c = Offset(x * s, 46 * s)
+            drawCircle(Color.White, 7 * s, c)
+            drawCircle(Ink, 7 * s, c, style = Stroke(3 * s))
+            rotate(spin.value, c) {
+                drawLine(Ink, Offset(c.x, c.y - 6 * s), Offset(c.x, c.y + 6 * s), 2 * s)
+                drawLine(Ink, Offset(c.x - 6 * s, c.y), Offset(c.x + 6 * s, c.y), 2 * s)
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Spaziergänge
+
+@Composable
+fun WalksTab(
+    store: Store, walks: List<Walk>, connected: Boolean, status: String,
+    connect: () -> Unit, sync: () -> Unit,
+    onStroller: (String, Int) -> Unit, onRoute: (String) -> Unit,
+) {
+    LazyColumn(
+        Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item {
+            Text("Spaziergänge", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
+            if (status.isNotEmpty()) Text(status, fontSize = 14.sp, color = Muted)
+            Spacer(Modifier.height(6.dp))
+        }
+        item {
+            val zone = ZoneId.systemDefault()
+            val now = java.time.LocalDate.now(zone)
+            val month = walks.filter {
+                val d = Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate()
+                d.year == now.year && d.month == now.month
+            }
+            Card {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Tile("%.0f km".format(Locale.GERMANY, walks.sumOf { it.km }), "gesamt", BlueTint, BlueDark, Modifier.weight(1f))
+                    Tile("%.0f km".format(Locale.GERMANY, month.sumOf { it.km }), "diesen Monat", YellowTint, YellowDark, Modifier.weight(1f))
+                    Tile("${walks.size}", "Einheiten", GreenTint, GreenDark, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(12.dp))
+                if (connected) OutlinedButton(onClick = sync, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Jetzt aktualisieren", color = Ink) }
+                else PrimaryButton("Mit Health Connect verbinden", connect)
+            }
+        }
+        items(walks, key = { it.id }) { w ->
+            Card {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(if (w.running) RedTint else BlueTint),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(if (w.running) "J" else "S", fontWeight = FontWeight.Bold, color = if (w.running) Red else BlueDark)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            (if (w.running) "Joggen" else "Spaziergang") + " · %.1f km".format(Locale.GERMANY, w.km),
+                            fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(dateLine(w) + " · %,d Schritte".format(Locale.GERMANY, w.steps), fontSize = 13.sp, color = Muted, maxLines = 2)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (store.counts(w)) "+${Points.forWalk(w)}" else "Statistik",
+                        fontSize = if (store.counts(w)) 16.sp else 12.sp, fontWeight = FontWeight.Bold,
+                        color = if (store.counts(w)) GreenDark else Muted,
+                    )
+                }
+                if (w.stroller == 1) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("mit Kinderwagen", fontSize = 13.sp, color = YellowDark, fontWeight = FontWeight.SemiBold)
+                }
+                if (w.stroller == 0 && w.strollerSuspected) {
+                    Spacer(Modifier.height(10.dp))
+                    StrollerQuestion(w, onStroller)
+                }
+                if (w.routeNeedsConsent) {
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(onClick = { onRoute(w.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+                        Text("Route für die Karte freigeben", color = Ink)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Ich
+
+@Composable
+fun MeTab(
+    store: Store, walks: List<Walk>, connected: Boolean, status: String,
+    update: Release?, updateMsg: String,
+    connect: () -> Unit, sync: () -> Unit, onIcon: (Int) -> Unit,
+    onCheckUpdate: () -> Unit, onInstall: (Release) -> Unit,
+) {
+    val points = store.totalPoints(walks)
+    val level = Points.level(points)
+    var icon by remember { mutableIntStateOf(store.iconVariant) }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Spacer(Modifier.height(8.dp))
+        Text("Ich", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Blue).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                Text("Level $level · ${Points.levelName(level)}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+                Text("${points % 500} / 500", fontSize = 14.sp, color = Color.White)
+            }
+            Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.3f))) {
+                Box(Modifier.fillMaxWidth(Points.levelProgress(points)).height(10.dp).clip(RoundedCornerShape(99.dp)).background(Color.White))
+            }
+            Text("Nächstes Level: ${Points.levelName(level + 1)}", fontSize = 14.sp, color = Color.White)
+        }
+        Card {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Tile("$points", "Punkte", GreenTint, GreenDark, Modifier.weight(1f))
+                Tile("%.1f km".format(Locale.GERMANY, store.strollerKm(walks)), "mit Kinderwagen", YellowTint, YellowDark, Modifier.weight(1f))
+                Tile("${store.streak(walks)}", "Tage Serie", RedTint, Red, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("Punkte: 10 pro km gehen, 15 pro km joggen, ab dem 7. km 5 extra pro km. Spaziergänge von vor dem ersten Start zählen nur für die Statistik.", fontSize = 13.sp, color = Muted)
+        }
+
+        Text("App-Logo", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Card {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                AppIcon.logos.forEachIndexed { i, res ->
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { icon = i; onIcon(i) }.padding(4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Image(
+                            painterResource(res), AppIcon.names[i],
+                            Modifier.size(58.dp).clip(RoundedCornerShape(15.dp))
+                                .then(if (icon == i) Modifier.border(3.dp, Blue, RoundedCornerShape(15.dp)) else Modifier),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(AppIcon.names[i], fontSize = 11.sp, color = if (icon == i) Blue else Muted, textAlign = TextAlign.Center, maxLines = 2)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Nach dem Wechsel schließt sich die App kurz, das neue Logo erscheint nach ein paar Sekunden.", fontSize = 13.sp, color = Muted)
+        }
+
+        Text("Health Connect", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Card {
+            Text(if (connected) "Verbunden. Spaziergänge von Uhr und Handy kommen automatisch rein." else "Noch nicht verbunden.", fontSize = 15.sp, color = Ink)
+            if (status.isNotEmpty()) Text(status, fontSize = 13.sp, color = Muted)
+            Spacer(Modifier.height(10.dp))
+            if (connected) OutlinedButton(onClick = sync, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Jetzt aktualisieren", color = Ink) }
+            Spacer(Modifier.height(6.dp))
+            PrimaryButton(if (connected) "Berechtigungen prüfen" else "Mit Health Connect verbinden", connect)
+        }
+
+        Text("Updates", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Card {
+            Text("Installiert: Version ${BuildConfig.VERSION_NAME}", fontSize = 15.sp, color = Ink)
+            if (updateMsg.isNotEmpty()) Text(updateMsg, fontSize = 13.sp, color = Muted)
+            Spacer(Modifier.height(10.dp))
+            if (update != null) PrimaryButton("Version ${update.versionCode} installieren") { onInstall(update) }
+            else OutlinedButton(onClick = onCheckUpdate, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Nach Update suchen", color = Ink) }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+// ---------------------------------------------------------------- Bausteine
+
+@Composable
+fun Card(content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White).padding(16.dp)) { content() }
+}
+
+@Composable
+fun Chip(content: @Composable () -> Unit) {
+    Row(
+        Modifier.clip(RoundedCornerShape(999.dp)).background(Color.White).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { content() }
+}
+
+@Composable
+fun Tile(value: String, label: String, bg: Color, fg: Color, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(bg).padding(12.dp)) {
+        Text(value, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, fontSize = 13.sp, color = Color(0xFF3C4043), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+fun PrimaryButton(text: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Blue),
+    ) { Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+}
+
+/** Fortschrittsbalken in den vier Google-Farben. */
+@Composable
+fun GoogleBar(progress: Float) {
+    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(Track)) {
+        Row(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            listOf(Color(0xFF4285F4), Red, Yellow, Green).forEach { Box(Modifier.weight(1f).fillMaxSize().background(it)) }
+        }
+    }
+}
+
+private val dayFmt = DateTimeFormatter.ofPattern("EEE, d. MMM · HH:mm", Locale.GERMANY)
+
+fun dateLine(w: Walk): String =
+    Instant.ofEpochMilli(w.start).atZone(ZoneId.systemDefault()).format(dayFmt)

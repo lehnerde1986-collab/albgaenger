@@ -1,0 +1,158 @@
+package de.lehner.albgaenger
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/** Ein Spaziergang oder Lauf, so wie er aus Health Connect kommt. */
+data class Walk(
+    val id: String,
+    val start: Long,
+    val end: Long,
+    val running: Boolean,
+    val distanceM: Double,
+    val watchSteps: Long,
+    val phoneSteps: Long,
+    /** 0 = noch nicht gefragt, 1 = mit Kinderwagen, 2 = ohne */
+    val stroller: Int,
+    val hasRoute: Boolean,
+    val routeNeedsConsent: Boolean,
+) {
+    val km get() = distanceM / 1000.0
+    val strollerSuspected get() = watchSteps > 0 && phoneSteps > watchSteps * 1.3
+    /** Die Schritte, die zählen: bei Kinderwagen die vom Handy, sonst das Maximum. */
+    val steps: Long
+        get() = when {
+            stroller == 1 -> max(phoneSteps, watchSteps)
+            stroller == 2 && watchSteps > 0 -> watchSteps
+            else -> max(phoneSteps, watchSteps)
+        }
+
+    fun toJson() = JSONObject().apply {
+        put("id", id); put("start", start); put("end", end); put("running", running)
+        put("distanceM", distanceM); put("watchSteps", watchSteps); put("phoneSteps", phoneSteps)
+        put("stroller", stroller); put("hasRoute", hasRoute); put("routeNeedsConsent", routeNeedsConsent)
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject) = Walk(
+            o.getString("id"), o.getLong("start"), o.getLong("end"), o.optBoolean("running"),
+            o.optDouble("distanceM", 0.0), o.optLong("watchSteps"), o.optLong("phoneSteps"),
+            o.optInt("stroller"), o.optBoolean("hasRoute"), o.optBoolean("routeNeedsConsent"),
+        )
+    }
+}
+
+object Points {
+    /** 10 Punkte pro km gehen, 15 pro km joggen, ab dem 7. km +5 pro km extra. */
+    fun forWalk(w: Walk): Int {
+        val perKm = if (w.running) 15.0 else 10.0
+        val bonus = max(0.0, w.km - 7.0) * 5.0
+        return (w.km * perKm + bonus).roundToInt()
+    }
+
+    private val names = listOf(
+        "Spaziergänger", "Entdecker", "Wegkenner", "Feldwegprofi",
+        "Nebelbrecher", "Albkenner", "Albgänger", "Alblegende",
+    )
+
+    fun level(points: Int) = 1 + points / 500
+    fun levelName(level: Int) = names[(level - 1).coerceIn(0, names.size - 1)]
+    fun levelProgress(points: Int) = (points % 500) / 500f
+}
+
+class Store(context: Context) {
+    private val prefs = context.getSharedPreferences("albgaenger", Context.MODE_PRIVATE)
+    private val routeDir = File(context.filesDir, "routes").apply { mkdirs() }
+
+    /** Ab hier zählt das Spiel. Alles davor ist nur Statistik. */
+    val gameStart: Long
+        get() {
+            val v = prefs.getLong("gameStart", 0L)
+            if (v != 0L) return v
+            val now = System.currentTimeMillis()
+            prefs.edit().putLong("gameStart", now).apply()
+            return now
+        }
+
+    var iconVariant: Int
+        get() = prefs.getInt("icon", 0)
+        set(v) = prefs.edit().putInt("icon", v).apply()
+
+    fun walks(): List<Walk> {
+        val arr = JSONArray(prefs.getString("walks", "[]"))
+        return (0 until arr.length()).map { Walk.fromJson(arr.getJSONObject(it)) }.sortedByDescending { it.start }
+    }
+
+    fun saveWalks(list: List<Walk>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(it.toJson()) }
+        prefs.edit().putString("walks", arr.toString()).apply()
+    }
+
+    fun upsert(w: Walk) {
+        val list = walks().filter { it.id != w.id } + w
+        saveWalks(list)
+    }
+
+    fun setStroller(id: String, value: Int) {
+        saveWalks(walks().map { if (it.id == id) it.copy(stroller = value) else it })
+    }
+
+    fun counts(w: Walk) = w.end >= gameStart
+
+    fun saveRoute(id: String, pts: List<Pair<Double, Double>>) {
+        val text = pts.joinToString(";") { "%.6f,%.6f".format(java.util.Locale.US, it.first, it.second) }
+        File(routeDir, safe(id) + ".txt").writeText(text)
+    }
+
+    fun route(id: String): List<Pair<Double, Double>> {
+        val f = File(routeDir, safe(id) + ".txt")
+        if (!f.exists()) return emptyList()
+        val t = f.readText()
+        if (t.isBlank()) return emptyList()
+        return t.split(";").mapNotNull {
+            val p = it.split(",")
+            if (p.size == 2) p[0].toDoubleOrNull()?.let { a -> p[1].toDoubleOrNull()?.let { b -> a to b } } else null
+        }
+    }
+
+    private fun safe(id: String) = id.replace(Regex("[^A-Za-z0-9_-]"), "_")
+
+    // ---------- Auswertungen ----------
+
+    fun totalPoints(list: List<Walk>) = list.filter { counts(it) }.sumOf { Points.forWalk(it) }
+
+    fun strollerKm(list: List<Walk>) = list.filter { counts(it) && it.stroller == 1 }.sumOf { it.km }
+
+    /** Tage am Stück mit mindestens einem Spaziergang (heute oder gestern beginnend). */
+    fun streak(list: List<Walk>): Int {
+        val zone = ZoneId.systemDefault()
+        val days = list.map { Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate() }.toSet()
+        var d = LocalDate.now(zone)
+        if (d !in days) d = d.minusDays(1)
+        var n = 0
+        while (d in days) { n++; d = d.minusDays(1) }
+        return n
+    }
+
+    /** Aufgedeckte Fläche: Kacheln von etwa 100 x 100 m, durch die eine gezählte Route läuft. */
+    fun discoveredCells(list: List<Walk>): Int {
+        val cells = HashSet<Long>()
+        list.filter { counts(it) && it.hasRoute }.forEach { w ->
+            route(w.id).forEach { (lat, lon) ->
+                val y = floor(lat / 0.0009).toLong()
+                val x = floor(lon / 0.00135).toLong()
+                cells.add(y * 1_000_000L + x)
+            }
+        }
+        return cells.size
+    }
+}
