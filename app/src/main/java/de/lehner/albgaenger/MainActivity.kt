@@ -698,15 +698,13 @@ fun PrimaryButton(text: String, onClick: () -> Unit) {
     ) { Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
 }
 
-/** Fortschrittsbalken in den vier Google-Farben. */
+/** Level-Fortschritt auf der Karte, in Blau, mit Profilbild. */
 @Composable
 fun GoogleBar(progress: Float, store: Store, tick: Int) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(28.dp)) {
         val f = progress.coerceIn(0f, 1f)
         Box(Modifier.align(Alignment.CenterStart).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(Track)) {
-            Row(Modifier.fillMaxWidth(f.coerceAtLeast(0.02f)).height(8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                listOf(Color(0xFF4285F4), Red, Yellow, Green).forEach { Box(Modifier.weight(1f).fillMaxSize().background(it)) }
-            }
+            Box(Modifier.fillMaxWidth(f.coerceAtLeast(0.02f)).height(8.dp).clip(RoundedCornerShape(99.dp)).background(Blue))
         }
         Box(Modifier.offset(x = (maxWidth - 28.dp) * f)) { Avatar(store, 28.dp, tick = tick) }
     }
