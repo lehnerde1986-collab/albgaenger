@@ -34,6 +34,7 @@ class Health(private val context: Context, private val store: Store) {
             HealthPermission.getReadPermission(StepsRecord::class),
             HealthPermission.getReadPermission(DistanceRecord::class),
             HealthPermission.getReadPermission(HeartRateRecord::class),
+            HealthPermission.getReadPermission(androidx.health.connect.client.records.SleepSessionRecord::class),
             ROUTES_PERMISSION,
             HISTORY_PERMISSION,
             BACKGROUND_PERMISSION,
@@ -418,6 +419,47 @@ class Health(private val context: Context, private val store: Store) {
             }
         }
     }
+
+    // ---------------------------------------------------------------- Fitness-Reiter
+    /** Niedrigster Puls pro Tag (als Näherung für den Ruhepuls), letzte [days] Tage. */
+    suspend fun dailyMinHeartRate(days: Int): Map<LocalDate, Long> = try {
+        val today = LocalDate.now()
+        client.aggregateGroupByPeriod(
+            androidx.health.connect.client.request.AggregateGroupByPeriodRequest(
+                setOf(HeartRateRecord.BPM_MIN),
+                TimeRangeFilter.between(today.minusDays(days.toLong()).atStartOfDay(), today.plusDays(1).atStartOfDay()),
+                java.time.Period.ofDays(1),
+            ),
+        ).mapNotNull { r -> r.result[HeartRateRecord.BPM_MIN]?.let { r.startTime.toLocalDate() to it } }.toMap()
+    } catch (_: Exception) { emptyMap() }
+
+    /** Sekunden in den vier Pulszonen während der Spaziergänge (Zonen aus 220 − Alter). */
+    suspend fun heartZones(walks: List<Walk>, maxHr: Int): LongArray {
+        val out = LongArray(4)
+        walks.forEach { w ->
+            try {
+                val r = client.readRecords(ReadRecordsRequest(HeartRateRecord::class,
+                    TimeRangeFilter.between(Instant.ofEpochMilli(w.start), Instant.ofEpochMilli(w.end))))
+                val samples = r.records.flatMap { it.samples }.sortedBy { it.time }
+                for (i in samples.indices) {
+                    val dt = if (i + 1 < samples.size) java.time.Duration.between(samples[i].time, samples[i + 1].time).seconds.coerceIn(0, 120) else 5
+                    val f = samples[i].beatsPerMinute.toDouble() / maxHr
+                    out[when { f < 0.55 -> 0; f < 0.65 -> 1; f < 0.80 -> 2; else -> 3 }] += dt
+                }
+            } catch (_: Exception) { }
+        }
+        return out
+    }
+
+    /** Schlafdauer in Minuten pro Nacht (Datum = Aufwachtag), null wenn keine Erlaubnis. */
+    suspend fun sleepNights(days: Int): Map<LocalDate, Long>? = try {
+        val zone = ZoneId.systemDefault()
+        val r = client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.SleepSessionRecord::class,
+            TimeRangeFilter.between(Instant.now().minusSeconds(days * 86400L), Instant.now())))
+        val m = HashMap<LocalDate, Long>()
+        r.records.forEach { val d = it.endTime.atZone(zone).toLocalDate(); m[d] = (m[d] ?: 0L) + java.time.Duration.between(it.startTime, it.endTime).toMinutes() }
+        m
+    } catch (_: SecurityException) { null } catch (_: Exception) { emptyMap() }
 
     /** Letzter Pulswert der Uhr aus den letzten 15 Minuten (kommt mit etwas Verzögerung über Samsung Health). */
     suspend fun latestHeartRate(): Pair<Long, Instant>? = try {

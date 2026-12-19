@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -250,6 +251,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false) {
                     onStroller = { id, v -> store.setStroller(id, v); reload() },
                     onRoute = { id -> routeFor = id; routeLauncher.launch(id) },
                     onOpen = { openWalk = it })
+                4 -> FitnessTab(store, walks, ::connect)
                 2 -> BadgesTab(store, walks, progress, onChest = { key -> store.openChest(key); chestTick++ }, tick = profileTick)
                 else -> MeTab(store, walks, progress, connected, status, update, updateMsg, ::connect, ::sync,
                     onIcon = { v -> store.iconVariant = v; AppIcon.set(context, v) },
@@ -777,6 +779,7 @@ fun Card(bg: Color = Color.White, content: @Composable () -> Unit) {
 fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
     val items = listOf(
         Triple("Karte", Icons.Filled.Place, 0), Triple("Aktivitäten", Icons.Filled.List, 1),
+        Triple("Fitness", Icons.Filled.Favorite, 4),
         Triple("Abzeichen", Icons.Filled.Star, 2), Triple("Ich", Icons.Filled.Person, 3),
     )
     Row(
@@ -790,7 +793,10 @@ fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
                 contentAlignment = Alignment.Center) {
                 if (tab == i) {
                     Row(
-                        Modifier.clip(RoundedCornerShape(999.dp)).background(t.strong).padding(horizontal = 14.dp, vertical = 10.dp),
+                        Modifier.clip(RoundedCornerShape(999.dp)).then(
+                            if (i == 4) Modifier.background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF4285F4), Color(0xFFEA4335), Color(0xFFFBBC05), Color(0xFF34A853))))
+                            else Modifier.background(t.strong),
+                        ).padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
@@ -1089,6 +1095,7 @@ data class TabTheme(val strong: Color, val dark: Color, val soft: Color, val bg:
             TabTheme(Red, Color(0xFFB3261E), Color(0xFFFADBD7), Color(0xFFFCEDEB)),
             TabTheme(Color(0xFFF2A600), Color(0xFF8A5A00), Color(0xFFFCEBB8), Color(0xFFFEF6E0)),
             TabTheme(Green, GreenDark, Color(0xFFCFEBD8), Color(0xFFEAF6EE)),
+            TabTheme(Color(0xFFEA4335), Ink, Color(0xFFDCE8FD), Ground),
         )
     }
 }
