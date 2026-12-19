@@ -267,12 +267,13 @@ fun WeightCard(store: Store, tick: Int, onWeigh: () -> Unit) {
         }
         Spacer(Modifier.height(6.dp))
         val cheer = when {
-            list.size >= 2 && lastDelta < -0.05 -> "Super gemacht! −%.1f kg seit dem letzten Wiegen.".format(Locale.GERMANY, -lastDelta)
-            list.size >= 2 && lastDelta > 0.05 -> "Kein Ding, das schwankt mal. Der Trend zählt, und der zeigt nach unten."
+            list.size >= 3 && lastDelta < -0.05 -> "Super gemacht! −%.1f kg seit dem letzten Wiegen.".format(Locale.GERMANY, -lastDelta)
+            list.size >= 3 && lastDelta > 0.05 -> "Kein Ding, das schwankt mal. Der Trend zählt, und der zeigt nach unten."
+            lost >= 5 -> "Stark! Schon %.1f kg seit dem Start, weiter so!".format(Locale.GERMANY, lost)
             lost > 0 -> "Klasse, du bist auf einem richtig guten Weg."
             else -> "Jeder Spaziergang bringt dich weiter."
         }
-        Text(cheer, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (lastDelta > 0.05) YellowDark else GreenDark)
+        Text(cheer, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (list.size >= 3 && lastDelta > 0.05) YellowDark else GreenDark)
         Spacer(Modifier.height(12.dp))
         WeightChart(store, list, tick)
         Spacer(Modifier.height(12.dp))
@@ -286,9 +287,21 @@ fun WeightCard(store: Store, tick: Int, onWeigh: () -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile((if (perWeek >= 0) "−" else "+") + "%.1f kg".format(Locale.GERMANY, kotlin.math.abs(perWeek)), "im Schnitt pro Woche", GreenTint, GreenDark, Modifier.weight(1f))
-            Tile("${max(0, (lost / 0.25).toInt())}", "Päckchen Butter weniger", YellowTint, YellowDark, Modifier.weight(1f))
+            // Prognose: wann die nächsten Fahnen fallen
+            val today = java.time.LocalDate.now(zone)
+            val dfmt = DateTimeFormatter.ofPattern("d. MMM", Locale.GERMANY)
+            val forecast = if (perWeek > 0.05) listOf(nextMilestone, nextMilestone - 5).map { f ->
+                "%.0f kg: ca. %s".format(Locale.GERMANY, f, today.plusDays(((cur - f) / perWeek * 7).toLong().coerceAtLeast(1)).format(dfmt))
+            } else listOf("Noch zu wenig Einträge", "für eine Prognose")
+            FlipTile(Modifier.weight(1f), GreenTint, GreenDark,
+                front = { Tile((if (perWeek >= 0) "−" else "+") + "%.1f kg".format(Locale.GERMANY, kotlin.math.abs(perWeek)), "Schnitt pro Woche", GreenTint, GreenDark, Modifier.fillMaxWidth()) },
+                back = { _ -> listOf("Bei dem Tempo:") + forecast })
+            val comps = comparisons(lost)
+            FlipTile(Modifier.weight(1f), YellowTint, YellowDark,
+                front = { Tile("${max(0, (lost / 0.25).toInt())}", "Päckchen Butter", YellowTint, YellowDark, Modifier.fillMaxWidth()) },
+                back = { i -> comps[i % comps.size] })
         }
+        Text("Tipp auf die Kacheln für mehr", fontSize = 12.sp, color = Muted)
         Spacer(Modifier.height(8.dp))
         val fmt = DateTimeFormatter.ofPattern("d. MMM", Locale.GERMANY)
         Text("Start %.1f kg am %s · %d Einträge".format(Locale.GERMANY, start, Instant.ofEpochMilli(list.first().time).atZone(zone).format(fmt), list.size),
@@ -317,7 +330,9 @@ fun WeightChart(store: Store, list: List<Store.Weight>, tick: Int) {
     BoxWithConstraints(Modifier.fillMaxWidth().height(chartH)) {
         val wPx = constraints.maxWidth.toFloat()
         val hPx = constraints.maxHeight.toFloat()
-        val padL = 8f; val padR = 64f; val padV = 18f
+        val padL = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }
+        val padR = with(androidx.compose.ui.platform.LocalDensity.current) { 22.dp.toPx() }
+        val padV = 18f
         val t0 = list.first().time.toFloat(); val t1 = list.last().time.toFloat()
         fun x(t: Long) = padL + (if (t1 > t0) (t - t0) / (t1 - t0) else 1f) * (wPx - padL - padR)
         fun y(kg: Double) = padV + ((hi - kg) / (hi - lo)).toFloat() * (hPx - 2 * padV)
@@ -326,10 +341,9 @@ fun WeightChart(store: Store, list: List<Store.Weight>, tick: Int) {
                 val reached = list.last().kg <= f
                 val fy = y(f)
                 val col = if (reached) Color(0xFFF2A600) else Color(0xFFB0B5BC)
-                drawLine(col, Offset(0f, fy), Offset(size.width - 48.dp.toPx(), fy), 1.5.dp.toPx(),
+                drawLine(col, Offset(46.dp.toPx(), fy), Offset(size.width, fy), 1.5.dp.toPx(),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
-                val fx = size.width - 46.dp.toPx()
-                drawRoundRect(col, Offset(fx, fy - 10.dp.toPx()), androidx.compose.ui.geometry.Size(44.dp.toPx(), 20.dp.toPx()),
+                drawRoundRect(col, Offset(0f, fy - 10.dp.toPx()), androidx.compose.ui.geometry.Size(42.dp.toPx(), 20.dp.toPx()),
                     androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
             }
             if (list.size >= 2) {
@@ -356,9 +370,9 @@ fun WeightChart(store: Store, list: List<Store.Weight>, tick: Int) {
         }
         // Beschriftung der Fahnen
         flags.forEach { f ->
-            Text("%.0f".format(Locale.GERMANY, f), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White,
-                modifier = Modifier.offset(x = with(androidx.compose.ui.platform.LocalDensity.current) { (wPx).toDp() } - 46.dp,
-                    y = with(androidx.compose.ui.platform.LocalDensity.current) { y(f).toDp() } - 8.dp).width(44.dp),
+            Text("%.0f".format(Locale.GERMANY, f), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                modifier = Modifier.offset(x = 0.dp,
+                    y = with(androidx.compose.ui.platform.LocalDensity.current) { y(f).toDp() } - 7.dp).width(42.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
         // Profilbild am aktuellen Punkt
@@ -418,5 +432,50 @@ fun CaloriesCard(store: Store, walks: List<Walk>, tick: Int) {
         }
         Spacer(Modifier.height(8.dp))
         Text("Gerechnet aus Strecke, Schritten und deinem Gewicht. Nur ein Richtwert.", fontSize = 12.sp, color = Muted)
+    }
+}
+
+
+/** Lustige Vergleiche für die abgenommenen Kilo. */
+fun comparisons(kg: Double): List<List<String>> {
+    val k = max(0.0, kg)
+    fun f(v: Double) = if (v >= 10) "%.0f".format(Locale.GERMANY, v) else "%.1f".format(Locale.GERMANY, v)
+    return listOf(
+        listOf("Das sind", "${f(k / 0.25)} Päckchen Butter", "à 250 g"),
+        listOf("So viel wie", "${f(k / 13.0)} volle Wasserkästen", "à ca. 13 kg"),
+        listOf("So schwer wie", "${f(k / 3.5)} Neugeborene", "à ca. 3,5 kg"),
+        listOf("Das entspricht", "${f(k / 7.0)} Bowlingkugeln", "à ca. 7 kg"),
+        listOf("Oder", "${f(k / 1.0)} Tüten Milch", "à 1 Liter"),
+        listOf("So viel wie", "${f(k / 17.0)} volle Bierkästen", "à ca. 17 kg"),
+    )
+}
+
+/**
+ * Kachel, die sich beim Antippen umdreht wie eine Karte. Hinten stehen mehr Infos,
+ * und bei jedem neuen Umdrehen kommt die nächste Seite dran.
+ */
+@Composable
+fun FlipTile(modifier: Modifier, bg: Color, fg: Color, front: @Composable () -> Unit, back: (Int) -> List<String>) {
+    var flipped by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf(0) }
+    val rot by androidx.compose.animation.core.animateFloatAsState(if (flipped) 180f else 0f, androidx.compose.animation.core.tween(450), label = "flip")
+    Box(
+        modifier.graphicsLayer { rotationY = rot; cameraDistance = 14f * density }
+            .clickable { if (flipped) { flipped = false; page++ } else flipped = true },
+    ) {
+        if (rot <= 90f) front()
+        else Box(
+            Modifier.matchParentSize().graphicsLayer { rotationY = 180f }.clip(RoundedCornerShape(22.dp))
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(bg, Color.White, 0.3f), bg)))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Column {
+                back(page).forEachIndexed { i, line ->
+                    Text(line, fontSize = if (i == 1) 15.sp else 12.sp, lineHeight = if (i == 1) 17.sp else 14.sp,
+                        fontWeight = if (i == 1) FontWeight.ExtraBold else FontWeight.Medium, color = fg, maxLines = 2)
+                }
+            }
+        }
     }
 }

@@ -70,6 +70,11 @@ object Points {
     fun level(points: Int) = 1 + points / 500
     fun levelName(level: Int) = names[(level - 1).coerceIn(0, names.size - 1)]
     fun levelProgress(points: Int) = (points % 500) / 500f
+    /** Wie viele km bis zum nächsten Level (ohne Langstrecken-Bonus gerechnet) */
+    fun kmToNext(points: Int, running: Boolean = false): Int {
+        val need = 500 - points % 500
+        return kotlin.math.ceil(need / if (running) 15.0 else 10.0).toInt()
+    }
 }
 
 class Store(context: Context) {

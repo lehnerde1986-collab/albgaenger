@@ -366,6 +366,7 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                 }
                 Spacer(Modifier.height(8.dp))
                 GoogleBar(Points.levelProgress(points), store, tick)
+                Text("Noch ca. ${Points.kmToNext(points)} km bis Level ${level + 1}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = BlueDark)
                 Spacer(Modifier.height(8.dp))
                 progress.villages.forEach { (v, p) ->
                     Spacer(Modifier.height(6.dp))
@@ -624,6 +625,8 @@ fun MeTab(
             }
             AvatarBar(store, Points.levelProgress(points), Color.White, Color.White.copy(alpha = 0.3f), tick = tick)
             Text("Nächstes Level: ${Points.levelName(level + 1)}", fontSize = 14.sp, color = Color.White)
+            Text("Noch ca. ${Points.kmToNext(points)} km gehen (oder ${Points.kmToNext(points, true)} km joggen) bis Level ${level + 1}",
+                fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
         }
         Section("Statistik", Color(0xFF4285F4), "Punkte, Kinderwagen, Schritte, Kalorien") {
             Card {
