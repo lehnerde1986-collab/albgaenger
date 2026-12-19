@@ -155,6 +155,7 @@ fun App(store: Store, health: Health) {
     var profileTick by remember { mutableIntStateOf(0) }
     var showProfile by remember { mutableStateOf(false) }
     var showWeigh by remember { mutableStateOf(false) }
+    var openWalk by remember { mutableStateOf<String?>(null) }
     val locLauncher = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { res ->
         if (res.values.any { it }) {
             homeMsg = "Standort wird bestimmt …"
@@ -236,7 +237,8 @@ fun App(store: Store, health: Health) {
                     tick = profileTick, onWeigh = { showWeigh = true })
                 1 -> WalksTab(store, walks, connected, status, ::connect, ::sync,
                     onStroller = { id, v -> store.setStroller(id, v); reload() },
-                    onRoute = { id -> routeFor = id; routeLauncher.launch(id) })
+                    onRoute = { id -> routeFor = id; routeLauncher.launch(id) },
+                    onOpen = { openWalk = it })
                 2 -> BadgesTab(store, walks, progress, onChest = { key -> store.openChest(key); chestTick++ }, tick = profileTick)
                 else -> MeTab(store, walks, progress, connected, status, update, updateMsg, ::connect, ::sync,
                     onIcon = { v -> store.iconVariant = v; AppIcon.set(context, v) },
@@ -264,6 +266,11 @@ fun App(store: Store, health: Health) {
                 }
             }
             FloatingNav(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
+            walks.firstOrNull { it.id == openWalk }?.let { w ->
+                ActivityDetail(store, w, onClose = { openWalk = null },
+                    onStroller = { id, v -> store.setStroller(id, v); reload() },
+                    onRoute = { id -> routeFor = id; routeLauncher.launch(id) })
+            }
             if (dlProgress >= 0) UpdateProgress(dlProgress)
             if (showProfile) ProfileDialog(store, onDone = { showProfile = false; profileTick++ }, onDismiss = { showProfile = false; profileTick++ })
             if (showWeigh) WeightDialog(store, onDone = { showWeigh = false; profileTick++ }, onDismiss = { showWeigh = false })
@@ -488,7 +495,7 @@ fun StrollerArt(modifier: Modifier) {
 fun WalksTab(
     store: Store, walks: List<Walk>, connected: Boolean, status: String,
     connect: () -> Unit, sync: () -> Unit,
-    onStroller: (String, Int) -> Unit, onRoute: (String) -> Unit,
+    onStroller: (String, Int) -> Unit, onRoute: (String) -> Unit, onOpen: (String) -> Unit = {},
 ) {
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
@@ -496,7 +503,7 @@ fun WalksTab(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Text("Touren", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = TabTheme.all[1].dark)
+            Text("Aktivitäten", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = TabTheme.all[1].dark)
             if (status.isNotEmpty()) Text(status, fontSize = 14.sp, color = Muted)
             Spacer(Modifier.height(6.dp))
         }
@@ -519,7 +526,7 @@ fun WalksTab(
             }
         }
         items(walks, key = { it.id }) { w ->
-            Card {
+            Column(Modifier.clip(RoundedCornerShape(32.dp)).clickable { onOpen(w.id) }) { Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(40.dp).clip(CircleShape).background(if (w.running) OrangeTint else BlueTint),
@@ -537,11 +544,15 @@ fun WalksTab(
                         Text(dateLine(w) + " · %,d Schritte".format(Locale.GERMANY, w.steps) + (if (kcal > 0) " · ca. $kcal kcal" else ""), fontSize = 13.sp, color = Muted, maxLines = 2)
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(
-                        if (store.counts(w)) "+${Points.forWalk(w)}" else "Statistik",
-                        fontSize = if (store.counts(w)) 16.sp else 12.sp, fontWeight = FontWeight.Bold,
-                        color = if (store.counts(w)) GreenDark else Muted,
-                    )
+                    Column(horizontalAlignment = Alignment.End) {
+                        if (store.counts(w)) Text("+${Points.forWalk(w)}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = GreenDark)
+                        Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Track), contentAlignment = Alignment.Center) {
+                            Canvas(Modifier.size(11.dp)) {
+                                val p = Path().apply { moveTo(size.width * 0.3f, 0f); lineTo(size.width * 0.75f, size.height / 2); lineTo(size.width * 0.3f, size.height) }
+                                drawPath(p, Ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                            }
+                        }
+                    }
                 }
                 if (w.stroller == 1) {
                     Spacer(Modifier.height(6.dp))
@@ -557,7 +568,7 @@ fun WalksTab(
                         Text("Route für die Karte freigeben", color = Ink)
                     }
                 }
-            }
+            } }
         }
     }
 }
@@ -725,7 +736,7 @@ fun Card(bg: Color = Color.White, content: @Composable () -> Unit) {
 @Composable
 fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
     val items = listOf(
-        Triple("Karte", Icons.Filled.Place, 0), Triple("Touren", Icons.Filled.List, 1),
+        Triple("Karte", Icons.Filled.Place, 0), Triple("Aktivitäten", Icons.Filled.List, 1),
         Triple("Abzeichen", Icons.Filled.Star, 2), Triple("Ich", Icons.Filled.Person, 3),
     )
     Row(
@@ -760,11 +771,28 @@ fun Chip(content: @Composable () -> Unit) {
     ) { content() }
 }
 
+/**
+ * Kachel im Glanz-Look: weicher Farbverlauf, heller Lichtstreifen oben, feiner weißer Rand und leichter Schatten.
+ * Wird überall in der App verwendet, damit alles einheitlich aussieht.
+ */
 @Composable
 fun Tile(value: String, label: String, bg: Color, fg: Color, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(20.dp)).background(bg).padding(12.dp)) {
-        Text(value, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(label, fontSize = 13.sp, color = Color(0xFF3C4043), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val top = androidx.compose.ui.graphics.lerp(bg, Color.White, 0.45f)
+    val bottom = androidx.compose.ui.graphics.lerp(bg, fg, 0.12f)
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        modifier.shadow(6.dp, shape, ambientColor = fg.copy(alpha = 0.25f), spotColor = fg.copy(alpha = 0.25f))
+            .clip(shape)
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, bg, bottom)))
+            .border(1.dp, Color.White.copy(alpha = 0.7f), shape),
+    ) {
+        // Lichtstreifen oben für den Glanz
+        Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
+            0f to Color.White.copy(alpha = 0.55f), 0.45f to Color.White.copy(alpha = 0f))))
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
+            Text(value, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = androidx.compose.ui.graphics.lerp(fg, Ink, 0.45f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -1359,3 +1387,96 @@ fun addressOf(context: android.content.Context, p: Pair<Double, Double>): String
         listOfNotNull(a.postalCode, a.subLocality ?: a.locality).joinToString(" ").ifBlank { null },
     ).joinToString(", ").ifBlank { null }
 } catch (_: Exception) { null }
+
+
+// ---------------------------------------------------------------- Aktivität im Detail
+
+@Composable
+fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, onStroller: (String, Int) -> Unit, onRoute: (String) -> Unit) {
+    androidx.activity.compose.BackHandler { onClose() }
+    val route = remember(w.id, w.hasRoute) { store.route(w.id).map { GeoPoint(it.first, it.second) } }
+    val zone = ZoneId.systemDefault()
+    val st = Instant.ofEpochMilli(w.start).atZone(zone)
+    val en = Instant.ofEpochMilli(w.end).atZone(zone)
+    val mins = ((w.end - w.start) / 60000).toInt()
+    val accent = if (w.running) Orange else Color(0xFF4285F4)
+    Column(Modifier.fillMaxSize().background(Ground).verticalScroll(rememberScrollState())) {
+        Box(Modifier.fillMaxWidth().height(380.dp)) {
+            if (route.size > 1) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { c ->
+                        createMap(c).also { m ->
+                            m.overlays.add(RouteOverlay(route, if (w.running) android.graphics.Color.rgb(255, 122, 0) else android.graphics.Color.rgb(26, 115, 232), AvatarCache.get(store)))
+                            m.post { m.zoomToBoundingBox(BoundingBox.fromGeoPoints(route).increaseByScale(1.35f), false) }
+                        }
+                    },
+                )
+            } else {
+                Box(Modifier.fillMaxSize().background(Color(0xFFCDD3DB)), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+                        Text("Keine Route vorhanden", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+                        Text(if (w.routeNeedsConsent) "Samsung Health möchte, dass du die Route einmal freigibst." else "Für diese Aktivität hat Samsung Health keine GPS-Route geschickt.",
+                            fontSize = 14.sp, color = Color(0xFF3C4043), textAlign = TextAlign.Center)
+                        if (w.routeNeedsConsent) {
+                            Spacer(Modifier.height(10.dp))
+                            PrimaryButton("Route freigeben") { onRoute(w.id) }
+                        }
+                    }
+                }
+            }
+            Box(
+                Modifier.statusBarsPadding().padding(12.dp).size(44.dp).shadow(6.dp, CircleShape).clip(CircleShape).background(Color.White).clickable { onClose() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(Modifier.size(14.dp)) {
+                    val p = Path().apply { moveTo(size.width * 0.7f, 0f); lineTo(size.width * 0.25f, size.height / 2); lineTo(size.width * 0.7f, size.height) }
+                    drawPath(p, Ink, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+                }
+            }
+        }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(if (w.running) "Joggen" else "Spaziergang", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = if (w.running) OrangeDark else BlueDark)
+            Text(st.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", Locale.GERMANY)) + " · " +
+                st.format(DateTimeFormatter.ofPattern("HH:mm")) + "–" + en.format(DateTimeFormatter.ofPattern("HH:mm")) + " Uhr",
+                fontSize = 15.sp, color = Color(0xFF3C4043))
+            Card {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Tile("%.2f km".format(Locale.GERMANY, w.km), "Strecke", BlueTint, BlueDark, Modifier.weight(1f))
+                    Tile(if (mins >= 60) "%d:%02d h".format(mins / 60, mins % 60) else "$mins min", "Dauer", YellowTint, YellowDark, Modifier.weight(1f))
+                    Tile(paceText(w), "min/km", OrangeTint, OrangeDark, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Tile("%,d".format(Locale.GERMANY, w.steps), "Schritte", GreenTint, GreenDark, Modifier.weight(1f))
+                    Tile(if (w.avgHr > 0) "${w.avgHr}" else "–", "Puls Ø", RedTint, Red, Modifier.weight(1f))
+                    val kcal = Calories.forWalk(store, w)
+                    Tile(if (kcal > 0) "$kcal" else "–", "kcal ca.", Track, Ink, Modifier.weight(1f))
+                }
+            }
+            Card {
+                Text("Schritte im Detail", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Spacer(Modifier.height(6.dp))
+                Text("Uhr: %,d · Handy: %,d · abgeglichen: %,d".format(Locale.GERMANY, w.watchSteps, w.phoneSteps, w.mergedSteps), fontSize = 14.sp, color = Color(0xFF3C4043))
+                if (w.stroller == 1) Text("mit Kinderwagen, es zählen die Handy-Schritte", fontSize = 14.sp, color = YellowDark, fontWeight = FontWeight.SemiBold)
+                if (w.stroller == 0 && w.strollerSuspected) { Spacer(Modifier.height(10.dp)); StrollerQuestion(w, onStroller) }
+                if (w.stroller != 0) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { onStroller(w.id, if (w.stroller == 1) 2 else 1) }, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+                        Text(if (w.stroller == 1) "War doch ohne Kinderwagen" else "War doch mit Kinderwagen", color = Ink)
+                    }
+                }
+            }
+            Card(if (store.counts(w)) GreenTint else Color.White) {
+                if (store.counts(w)) {
+                    Text("+${Points.forWalk(w)} Punkte", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = GreenDark)
+                    Text("%.1f km × %d Punkte".format(Locale.GERMANY, w.km, if (w.running) 15 else 10) + if (w.km > 7) " + Langstrecken-Bonus" else "", fontSize = 13.sp, color = GreenDark)
+                } else {
+                    Text("Nur für die Statistik", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+                    Text("Diese Aktivität war vor deinem Spielstart. Sie zählt für Kilometer und Schritte, aber nicht für Punkte.", fontSize = 13.sp, color = Muted)
+                }
+            }
+            Spacer(Modifier.height(110.dp))
+        }
+    }
+}

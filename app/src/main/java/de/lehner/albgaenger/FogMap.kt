@@ -175,3 +175,32 @@ class FogOverlay(
         }
     }
 }
+
+
+/** Route einer einzelnen Aktivität: Linie, Startpunkt grün, Ende mit Profilbild. */
+class RouteOverlay(private val pts: List<GeoPoint>, private val color: Int, private val avatar: android.graphics.Bitmap?) : Overlay() {
+    private val pt = Point()
+    override fun draw(c: Canvas, map: MapView, shadow: Boolean) {
+        if (shadow || pts.size < 2) return
+        val d = map.context.resources.displayMetrics.density
+        val proj = map.projection
+        val p = Path()
+        pts.forEachIndexed { i, g -> proj.toPixels(g, pt); if (i == 0) p.moveTo(pt.x.toFloat(), pt.y.toFloat()) else p.lineTo(pt.x.toFloat(), pt.y.toFloat()) }
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 9f * d; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; this.color = Color.WHITE }
+        val fg = Paint(bg).apply { strokeWidth = 5f * d; this.color = this@RouteOverlay.color }
+        c.drawPath(p, bg); c.drawPath(p, fg)
+        proj.toPixels(pts.first(), pt)
+        c.drawCircle(pt.x.toFloat(), pt.y.toFloat(), 8f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.WHITE })
+        c.drawCircle(pt.x.toFloat(), pt.y.toFloat(), 5.5f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.rgb(52, 168, 83) })
+        proj.toPixels(pts.last(), pt)
+        val r = 15f * d; val cx = pt.x.toFloat(); val cy = pt.y.toFloat()
+        c.drawCircle(cx, cy, r + 3f * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.WHITE })
+        val a = avatar
+        if (a != null) {
+            val sh = android.graphics.BitmapShader(a, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+            val m = android.graphics.Matrix(); val k = 2 * r / a.width
+            m.setScale(k, k); m.postTranslate(cx - r, cy - r); sh.setLocalMatrix(m)
+            c.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = sh })
+        } else c.drawCircle(cx, cy, r * 0.6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = this@RouteOverlay.color })
+    }
+}
