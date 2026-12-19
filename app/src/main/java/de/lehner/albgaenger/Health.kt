@@ -133,15 +133,18 @@ class Health(private val context: Context, private val store: Store) {
             token = r.pageToken
         } while (!token.isNullOrEmpty())
         val map = java.util.TreeMap<String, Long>()
+        val days = java.util.TreeMap<String, Long>()
         perMinute.forEach { (minute, arr) ->
             val n = arr.max()
             if (n > 0) {
                 val day = Instant.ofEpochSecond(minute * 60).atZone(zone).toLocalDate()
                 val k = "%d-%02d".format(day.year, day.monthValue)
                 map[k] = (map[k] ?: 0L) + n
+                days[day.toString()] = (days[day.toString()] ?: 0L) + n
             }
         }
         store.monthlySteps = map
+        store.dailySteps = days
     }
 
     /** Schritte von heute, Minute für Minute abgeglichen. Läuft auch im Hintergrund fürs Widget. */

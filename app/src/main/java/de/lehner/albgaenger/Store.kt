@@ -114,6 +114,22 @@ class Store(context: Context) {
             prefs.edit().putString("monthlySteps", o.toString()).apply()
         }
 
+    /** Schritte pro Tag (JJJJ-MM-TT), Uhr und Handy minutengenau abgeglichen. */
+    var dailySteps: Map<String, Long>
+        get() {
+            val o = JSONObject(prefs.getString("dailySteps", "{}") ?: "{}")
+            return o.keys().asSequence().associateWith { o.getLong(it) }
+        }
+        set(v) {
+            val o = JSONObject()
+            v.forEach { (k, n) -> o.put(k, n) }
+            prefs.edit().putString("dailySteps", o.toString()).apply()
+        }
+
+    /** Schritte an einem Tag: heute live, sonst aus der Tagesliste. */
+    fun stepsOn(day: LocalDate): Long =
+        if (day == LocalDate.now()) maxOf(todaySteps, dailySteps[day.toString()] ?: 0L) else dailySteps[day.toString()] ?: 0L
+
     val home: Pair<Double, Double>?
         get() = if (prefs.contains("homeLat")) prefs.getString("homeLat", "0")!!.toDouble() to prefs.getString("homeLon", "0")!!.toDouble() else null
     val homeSet get() = prefs.contains("homeLat")

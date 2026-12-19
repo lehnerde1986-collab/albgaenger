@@ -239,7 +239,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false) {
         Box(Modifier.padding(top = pad.calculateTopPadding()).fillMaxSize()) {
             when (tab) {
                 0 -> MapTab(store, walks, progress, connected, ::connect, onStroller = { id, v -> store.setStroller(id, v); reload() },
-                    tick = profileTick, onWeigh = { showWeigh = true })
+                    tick = profileTick, onWeigh = { showWeigh = true }, onOpen = { openWalk = it })
                 1 -> WalksTab(store, walks, connected, status, ::connect, ::sync,
                     onStroller = { id, v -> store.setStroller(id, v); reload() },
                     onRoute = { id -> routeFor = id; routeLauncher.launch(id) },
@@ -287,7 +287,9 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false) {
 
 @Composable
 fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boolean, connect: () -> Unit, onStroller: (String, Int) -> Unit,
-           tick: Int, onWeigh: () -> Unit) {
+           tick: Int, onWeigh: () -> Unit, onOpen: (String) -> Unit = {}) {
+    var showStreak by remember { mutableStateOf(false) }
+    if (showStreak) StreakCalendar(store, walks, onOpen = { showStreak = false; onOpen(it) }, onDismiss = { showStreak = false })
     val points = progress.points
     val level = Points.level(points)
     val cells = progress.discovered.size
@@ -356,7 +358,7 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                     }
                 }
                 Row(
-                    Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xFFFCE8E6)).padding(horizontal = 16.dp, vertical = 10.dp),
+                    Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xFFFCE8E6)).clickable { showStreak = true }.padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Footprints(Modifier.size(20.dp))
@@ -406,7 +408,9 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                         verticalAlignment = Alignment.CenterVertically,
                     ) { Text("Wiegetag! Gewicht eintragen", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
                 }
-                LastWalkCard(store, last, onStroller)
+                Box(Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { onOpen(last.id) }) {
+                    LastWalkCard(store, last, onStroller)
+                }
             }
         }
     }

@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -175,12 +178,13 @@ fun PadSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { onDismiss() }.imePadding(), contentAlignment = Alignment.Center) {
             Column(
-                Modifier.padding(16.dp).widthIn(max = 360.dp).fillMaxWidth()
+                Modifier.padding(16.dp).widthIn(max = 360.dp).fillMaxWidth().heightIn(max = 760.dp)
                     .shadow(24.dp, RoundedCornerShape(32.dp))
                     .clip(RoundedCornerShape(32.dp))
                     .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFF7F8FA))))
                     .border(1.dp, Color.White, RoundedCornerShape(32.dp))
                     .clickable(remember { MutableInteractionSource() }, null) {}
+                    .verticalScroll(rememberScrollState())
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 content = content,
