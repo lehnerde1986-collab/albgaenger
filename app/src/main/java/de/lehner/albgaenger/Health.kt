@@ -367,11 +367,29 @@ class Health(private val context: Context, private val store: Store) {
     }
 
     /** Wird aufgerufen, wenn der Nutzer die Route eines einzelnen Spaziergangs freigegeben hat. */
+
+    /** Einmalig nachgetragene Strecken (aus Samsung-Health-Screenshots nachgezeichnet), Startzeit ± 5 Min. */
+    private val manualRoutes = listOf(
+        // Testrunde Erpfingen am Osterei-Museum, 19.12.2026 18:02
+        java.time.ZonedDateTime.of(2026, 12, 19, 18, 2, 0, 0, ZoneId.of("Europe/Berlin")).toInstant().toEpochMilli() to listOf(48.349896 to 9.198073, 48.349743 to 9.19826, 48.349601 to 9.198421, 48.349494 to 9.198716, 48.349469 to 9.19928, 48.349447 to 9.200084, 48.349412 to 9.200406, 48.349376 to 9.201211, 48.34969 to 9.201184, 48.350064 to 9.20113, 48.350189 to 9.200969, 48.350303 to 9.200835, 48.35026 to 9.200621, 48.350117 to 9.200084, 48.350064 to 9.19987, 48.350028 to 9.19928, 48.350011 to 9.198743, 48.349975 to 9.198368, 48.349904 to 9.198073, 48.349861 to 9.197617, 48.349832 to 9.197187, 48.349825 to 9.196866, 48.349886 to 9.196544, 48.349964 to 9.196222, 48.350035 to 9.195954, 48.3501 to 9.19575, 48.349975 to 9.195954, 48.349797 to 9.196222, 48.349601 to 9.19649, 48.349369 to 9.196758, 48.349084 to 9.197026, 48.348834 to 9.197241, 48.348727 to 9.197322, 48.34877 to 9.19767, 48.348823 to 9.198046, 48.348806 to 9.198287, 48.348941 to 9.198368, 48.349048 to 9.198437, 48.349226 to 9.198539, 48.349369 to 9.198625, 48.349476 to 9.1987, 48.349601 to 9.198421, 48.349743 to 9.19826, 48.349896 to 9.198073),
+    )
+
+    private fun applyManualRoutes() {
+        store.walks().forEach { w ->
+            if (w.hasRoute) return@forEach
+            manualRoutes.firstOrNull { kotlin.math.abs(it.first - w.start) < 5 * 60_000L }?.let { (_, pts) ->
+                store.saveRoute(w.id, pts)
+                store.upsert(w.copy(hasRoute = true, routeNeedsConsent = false))
+            }
+        }
+    }
+
     /**
      * Eigene GPS-Aufnahmen an die Spaziergänge aus Samsung Health hängen.
      * Passt keine Aktivität (auch nach 2 Stunden nicht), wird die Aufnahme ein eigener Spaziergang.
      */
     suspend fun attachTracks() {
+        applyManualRoutes()
         val now = System.currentTimeMillis()
         val pad = 2 * 60_000L
         Tracker.tracks(context).forEach { t ->

@@ -128,6 +128,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val store = Store(this).also { it.migrateGoal() }
         Tracker.register(this)
+        MapUi.mapOnly = false
         store.gameStart // Spielstart beim ersten Öffnen festhalten
         val health = Health(this, store)
         StepsWorker.schedule(this)
@@ -348,40 +349,44 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
             },
         )
 
-        Column(
-            Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 56.dp).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painterResource(AppIcon.logos[store.iconVariant]), "Albgänger",
-                        Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)),
-                    )
-                    val endPt = walks.firstOrNull { it.hasRoute }?.let { store.route(it.id).lastOrNull() }
-                    val village = endPt?.let { Places.nearestVillage(it.first, it.second) }
-                    if (village != null) {
-                        Spacer(Modifier.width(8.dp))
-                        Chip { Text("Sonnenbühl-" + village.name, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        androidx.compose.animation.AnimatedVisibility(!MapUi.mapOnly,
+            enter = androidx.compose.animation.slideInVertically { -it } + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut()) {
+            Column(
+                Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 56.dp).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painterResource(AppIcon.logos[store.iconVariant]), "Albgänger",
+                            Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)),
+                        )
+                        val endPt = walks.firstOrNull { it.hasRoute }?.let { store.route(it.id).lastOrNull() }
+                        val village = endPt?.let { Places.nearestVillage(it.first, it.second) }
+                        if (village != null) {
+                            Spacer(Modifier.width(8.dp))
+                            Chip { Text("Sonnenbühl-" + village.name, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
                     }
+                    ProgressPill(progress) { showStreak = true }
                 }
-                ProgressPill(progress) { showStreak = true }
-            }
-            Card(BlueTint) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                    Text("Level $level · ${Points.levelName(level)}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = BlueDark, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text("$points P", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = BlueDark)
-                }
-                Spacer(Modifier.height(8.dp))
-                GoogleBar(Points.levelProgress(points), store, tick)
-                Text("Noch ca. ${Points.kmToNext(points)} km bis Level ${level + 1}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = BlueDark)
-                Spacer(Modifier.height(8.dp))
-                progress.villages.forEach { (v, p) ->
+                Card(BlueTint) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                        Text("Level $level · ${Points.levelName(level)}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = BlueDark, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text("$points P", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = BlueDark)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    GoogleBar(Points.levelProgress(points), store, tick)
+                    Text("Noch ca. ${Points.kmToNext(points)} km bis Level ${level + 1}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = BlueDark)
+                    Spacer(Modifier.height(8.dp))
+                    progress.villages.forEach { (v, p) ->
+                        Spacer(Modifier.height(6.dp))
+                        VillageRow(v, p)
+                    }
                     Spacer(Modifier.height(6.dp))
-                    VillageRow(v, p)
+                    Text("Aus dem Nebel geholt: ${"%.2f".format(Locale.GERMANY, cells * 0.01)} km²", fontSize = 13.sp, color = BlueDark)
                 }
-                Spacer(Modifier.height(6.dp))
-                Text("Aus dem Nebel geholt: ${"%.2f".format(Locale.GERMANY, cells * 0.01)} km²", fontSize = 13.sp, color = BlueDark)
             }
         }
 
@@ -390,30 +395,40 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
             modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 12.dp, bottom = 92.dp),
         )
 
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 104.dp, start = 16.dp, end = 16.dp),
-        ) {
-            if (!connected && walks.isEmpty()) {
-                Card {
-                    Text("Los geht's", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
-                    Spacer(Modifier.height(4.dp))
-                    Text("Verbinde Albgänger mit Health Connect, dann kommen deine Spaziergänge von Uhr und Handy automatisch rein.", fontSize = 15.sp, color = Muted)
-                    Spacer(Modifier.height(12.dp))
-                    PrimaryButton("Mit Health Connect verbinden", connect)
-                }
-            } else if (last != null) {
-                TrackButton()
-                if (store.weighInDue && store.weights.isNotEmpty()) {
-                    Row(
-                        Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(999.dp)).background(Green).clickable { onWeigh() }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) { Text("Wiegetag! Gewicht eintragen", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
-                }
-                Box(Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { onOpen(last.id) }) {
-                    LastWalkCard(store, last, onStroller)
+        androidx.compose.animation.AnimatedVisibility(!MapUi.mapOnly, Modifier.align(Alignment.BottomCenter),
+            enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
+            Column(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 104.dp, start = 16.dp, end = 16.dp),
+            ) {
+                if (!connected && walks.isEmpty()) {
+                    Card {
+                        Text("Los geht's", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
+                        Spacer(Modifier.height(4.dp))
+                        Text("Verbinde Albgänger mit Health Connect, dann kommen deine Spaziergänge von Uhr und Handy automatisch rein.", fontSize = 15.sp, color = Muted)
+                        Spacer(Modifier.height(12.dp))
+                        PrimaryButton("Mit Health Connect verbinden", connect)
+                    }
+                } else if (last != null) {
+                    TrackButton()
+                    if (store.weighInDue && store.weights.isNotEmpty()) {
+                        Row(
+                            Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(999.dp)).background(Green).clickable { onWeigh() }
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) { Text("Wiegetag! Gewicht eintragen", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
+                    }
+                    Box(Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { onOpen(last.id) }) {
+                        LastWalkCard(store, last, onStroller)
+                    }
                 }
             }
+        }
+        // Schwebender Knopf: Kästen weg, nur noch Karte – und wieder zurück
+        Pressable({ MapUi.mapOnly = !MapUi.mapOnly }, Modifier.align(Alignment.CenterEnd).padding(end = 14.dp)
+            .gloss(if (MapUi.mapOnly) Blue else Color.White, Blue, radius = 999.dp)) {
+            Text(if (MapUi.mapOnly) "▦  Infos" else "🗺  Karte", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
+                color = if (MapUi.mapOnly) Color.White else BlueDark, modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp))
         }
     }
 }
@@ -1512,3 +1527,6 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, onStroller: (Stri
     }
 }
 
+
+/** Karte ohne Kästen? Beim Start der App immer aus. */
+object MapUi { var mapOnly by androidx.compose.runtime.mutableStateOf(false) }
