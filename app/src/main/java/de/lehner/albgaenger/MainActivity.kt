@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val store = Store(this)
+        val store = Store(this).also { it.migrateGoal() }
         store.gameStart // Spielstart beim ersten Öffnen festhalten
         val health = Health(this, store)
         StepsWorker.schedule(this)
@@ -278,8 +278,6 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false) {
             }
             if (dlProgress >= 0) UpdateProgress(dlProgress)
             if (showProfile) ProfileDialog(store, onDone = { showProfile = false; profileTick++ }, onDismiss = { showProfile = false; profileTick++ })
-            var goalTick by remember { mutableStateOf(0) }
-            if (store.goalRaisedFrom > 0 && goalTick >= 0) GoalRaisedDialog(store) { store.goalRaisedFrom = 0; goalTick++; WidgetDraw.updateAll(store.context) }
             if (showWeigh) WeightDialog(store, onDone = { showWeigh = false; profileTick++ }, onDismiss = { showWeigh = false })
         }
     }
@@ -1345,18 +1343,8 @@ fun GoalsCard(store: Store) {
         Text("Heute: %,d Schritte · %.1f km".format(Locale.GERMANY, store.todaySteps, store.todaySteps.toDouble() / perKm.coerceAtLeast(1)),
             fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
         Spacer(Modifier.height(12.dp))
-        val floor = store.goalFloor
-        val quick = (listOf(floor) + listOf(10000, 10500, 12000, 13500, 15000, 16000, 18000).filter { it > floor }).take(4)
-        StepperField("Tagesziel", goal, "Schritte, in 500er-Schritten", 500, floor..100000, quick, Blue,
+        StepperField("Tagesziel", goal, "Schritte, in 500er-Schritten", 500, 1000..100000, listOf(10000, 11000, 12000, 15000), Blue,
             onPad = { err = ""; pad = "goal" }) { goal = it; save() }
-        Spacer(Modifier.height(8.dp))
-        val avg = store.recentAverage()
-        Text(
-            "Ziel-Challenge: Schaffst du im Schnitt 30 % mehr als dein Ziel, steigt es jeden Montag automatisch. " +
-                "Unter %,d Schritte kannst du es nicht mehr setzen.".format(Locale.GERMANY, floor) +
-                (avg?.let { " Dein Schnitt der letzten 14 Tage: %,d.".format(Locale.GERMANY, it) } ?: ""),
-            fontSize = 12.sp, color = Muted,
-        )
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GlassField("Schritte pro km", "%,d".format(Locale.GERMANY, perKm), "", accent, Modifier.weight(1f)) { err = ""; pad = "km" }
@@ -1368,8 +1356,7 @@ fun GoalsCard(store: Store) {
     when (pad) {
         "goal" -> NumberPadDialog("Tagesziel", goal.toString(), "Schritte", Blue, error = err, onDismiss = { pad = "" }) { v ->
             val n = v.toIntOrNull()
-            if (n != null && n < store.goalFloor) err = "Runtersetzen geht nicht – mindestens %,d Schritte.".format(Locale.GERMANY, store.goalFloor)
-            else if (n == null || n > 100000) err = "Bitte höchstens 100.000 Schritte." else { goal = n; save(); pad = "" }
+            if (n == null || n !in 1000..100000) err = "Bitte zwischen 1.000 und 100.000 Schritte." else { goal = n; save(); pad = "" }
         }
         "km" -> NumberPadDialog("Schritte pro km", perKm.toString(), "Schritte", accent, maxLen = 4, error = err,
             hint = { r -> r.toIntOrNull()?.takeIf { it > 0 }?.let { "Schrittlänge etwa %d cm".format(100000 / it) } }, onDismiss = { pad = "" }) { v ->
@@ -1522,21 +1509,3 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, onStroller: (Stri
     }
 }
 
-
-/** Zeigt einmal an, dass die Ziel-Challenge das Tagesziel angehoben hat. */
-@Composable
-fun GoalRaisedDialog(store: Store, onDone: () -> Unit) {
-    PadSheet(onDone) {
-        Text("🏆", fontSize = 48.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
-        Text("Neues Tagesziel!", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.align(Alignment.CenterHorizontally))
-        Text(
-            "Du schaffst im Schnitt %,d Schritte am Tag – viel mehr als dein Ziel. Darum steigt es von %,d auf %,d Schritte."
-                .format(Locale.GERMANY, store.recentAverage() ?: store.dailyGoal, store.goalRaisedFrom, store.dailyGoal),
-            fontSize = 15.sp, color = Ink,
-        )
-        Text("Runtersetzen geht ab jetzt nicht mehr – nur noch rauf. Weiter so!", fontSize = 14.sp, color = Muted)
-        Pressable(onDone, Modifier.fillMaxWidth().gloss(Blue, Blue, radius = 999.dp).padding(vertical = 14.dp)) {
-            Text("Challenge angenommen", fontWeight = FontWeight.ExtraBold, color = Color.White)
-        }
-    }
-}

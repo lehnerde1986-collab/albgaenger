@@ -92,7 +92,6 @@ class Health(private val context: Context, private val store: Store) {
         } while (!token.isNullOrEmpty())
         store.dataVersion = 6
         try { syncMonthlySteps() } catch (_: Exception) { }
-        try { store.checkGoalChallenge() } catch (_: Exception) { }
         try { syncToday() } catch (_: Exception) { }
         if (oldest != Long.MAX_VALUE) store.oldestSeen = oldest
         try { store.historyGranted = granted().contains(HISTORY_PERMISSION) } catch (_: Exception) { }
@@ -136,11 +135,12 @@ class Health(private val context: Context, private val store: Store) {
         val end = minOf(day.plusDays(1).atStartOfDay(zone).toInstant(), Instant.now())
         val minutes = HashMap<Long, HashMap<String, Long>>()
         val perSource = HashMap<String, Long>()
+        val lastEnd = HashMap<String, Instant>()
         var token: String? = null
         do {
             val r = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(start, end), pageToken = token, pageSize = 5000))
             mergeByMinute(r.records, minutes)
-            r.records.forEach { val k = sourceKey(it); perSource[k] = (perSource[k] ?: 0L) + it.count }
+            r.records.forEach { val k = sourceKey(it); perSource[k] = (perSource[k] ?: 0L) + it.count; lastEnd[k] = maxOf(lastEnd[k] ?: Instant.EPOCH, it.endTime) }
             token = r.pageToken
         } while (!token.isNullOrEmpty())
         val hc = hcSteps(start, end)
@@ -149,7 +149,8 @@ class Health(private val context: Context, private val store: Store) {
         val named = perSource.entries.sortedByDescending { it.value }.map { (k, n) ->
             val (pkg, dev, model) = k.split("|").let { Triple(it[0], it.getOrElse(1) { "" }, it.getOrElse(2) { "" }) }
             val app = try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (_: Exception) { pkg }
-            "$app · $dev" + (if (model.isNotEmpty()) " ($model)" else "") to n
+            val until = lastEnd[k]?.atZone(zone)?.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) ?: "?"
+            "$app · $dev" + (if (model.isNotEmpty()) " ($model)" else "") + " · Daten bis $until" to n
         }
         return StepCheck(hc ?: total(minutes), all, named)
     }

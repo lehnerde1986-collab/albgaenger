@@ -200,44 +200,27 @@ class Store(val context: Context) {
         set(v) = prefs.edit().putString("lastReminderDay", v).apply()
 
     var dailyGoal: Int
-        get() = prefs.getInt("dailyGoal", 10500)
-        set(v) = prefs.edit().putInt("dailyGoal", v).apply()
-    /** Untergrenze fürs Tagesziel: von Hand darf es nicht darunter gesetzt werden (Ziel-Challenge). */
-    var goalFloor: Int
-        get() = prefs.getInt("goalFloor", 0).takeIf { it > 0 } ?: dailyGoal.also { goalFloor = it }
-        set(v) = prefs.edit().putInt("goalFloor", v).apply()
-    /** Wurde das Ziel gerade automatisch angehoben? Dann das alte Ziel, sonst 0. */
-    var goalRaisedFrom: Int
-        get() = prefs.getInt("goalRaisedFrom", 0)
-        set(v) = prefs.edit().putInt("goalRaisedFrom", v).apply()
-    var goalCheckDay: String
-        get() = prefs.getString("goalCheckDay", "") ?: ""
-        set(v) = prefs.edit().putString("goalCheckDay", v).apply()
+        get() = prefs.getInt("dailyGoal", 12000)
+        set(v) { prefs.edit().putInt("dailyGoal", v).apply(); goalHistory = goalHistory + (LocalDate.now().toString() to v) }
+    /** Tagesziel-Verlauf (ab Datum -> Ziel), damit alte Tage mit dem damaligen Ziel bewertet werden. */
+    private var goalHistory: Map<String, Int>
+        get() {
+            val o = JSONObject(prefs.getString("goalHistory", "{}") ?: "{}")
+            return o.keys().asSequence().associateWith { o.getInt(it) }
+        }
+        set(v) { val o = JSONObject(); v.forEach { (k, n) -> o.put(k, n) }; prefs.edit().putString("goalHistory", o.toString()).apply() }
 
-    /** Schnitt der letzten 14 abgeschlossenen Tage mit Schritten (mind. 10 Tage nötig), sonst null. */
-    fun recentAverage(): Int? {
-        val today = LocalDate.now()
-        val vals = (1..14).mapNotNull { dailySteps[today.minusDays(it.toLong()).toString()]?.takeIf { n -> n > 0 } }
-        return if (vals.size >= 10) (vals.sum() / vals.size).toInt() else null
+    /** Das Tagesziel, das an diesem Tag galt (vor dem ersten Eintrag: 10.500). */
+    fun goalOn(day: LocalDate): Int {
+        val d = day.toString()
+        return goalHistory.filterKeys { it <= d }.maxByOrNull { it.key }?.value ?: 10500
     }
 
-    /**
-     * Ziel-Challenge: einmal pro Woche (montags) prüfen. Liegt der Schnitt 30 % oder mehr über dem Ziel,
-     * steigt das Ziel auf 85 % vom Schnitt (auf 500 abgerundet). Das neue Ziel wird die neue Untergrenze.
-     */
-    fun checkGoalChallenge() {
-        val today = LocalDate.now()
-        val monday = today.with(java.time.DayOfWeek.MONDAY).toString()
-        if (goalCheckDay == monday) return
-        goalCheckDay = monday
-        val avg = recentAverage() ?: return
-        val goal = dailyGoal
-        if (avg < goal * 1.3) return
-        val next = ((avg * 0.85) / 500).toInt() * 500
-        if (next <= goal) return
-        goalRaisedFrom = goal
-        dailyGoal = next
-        goalFloor = next
+    /** Einmalig: Ziel fest auf 12.000 ab heute, alte Tage bleiben bei 10.500. */
+    fun migrateGoal() {
+        if (prefs.getBoolean("goalFix12", false)) return
+        goalHistory = mapOf(LocalDate.now().toString() to 12000)
+        prefs.edit().putInt("dailyGoal", 12000).putBoolean("goalFix12", true).apply()
     }
 
     var stepsPerKm: Int
@@ -303,9 +286,8 @@ class Store(val context: Context) {
     fun activeDays(list: List<Walk>): Set<LocalDate> {
         val zone = ZoneId.systemDefault()
         val days = mutableSetOf<LocalDate>()
-        val goal = dailyGoal
-        dailySteps.forEach { (d, n) -> if (n >= goal) try { days += LocalDate.parse(d) } catch (_: Exception) { } }
-        if (todaySteps >= goal) days += LocalDate.now(zone)
+        dailySteps.forEach { (d, n) -> try { val day = LocalDate.parse(d); if (n >= goalOn(day)) days += day } catch (_: Exception) { } }
+        if (todaySteps >= goalOn(LocalDate.now(zone))) days += LocalDate.now(zone)
         return days
     }
 

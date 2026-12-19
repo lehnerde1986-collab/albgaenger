@@ -32,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -185,16 +187,36 @@ private fun DayCell(day: LocalDate, active: Boolean, isToday: Boolean, sel: Bool
 @Composable
 private fun DayInfo(store: Store, day: LocalDate, list: List<Walk>, onOpen: (String) -> Unit) {
     val steps = store.stepsOn(day).takeIf { it > 0 } ?: list.sumOf { it.steps }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var showSrc by remember(day) { mutableStateOf(false) }
+    var src by remember(day) { mutableStateOf<Health.StepCheck?>(null) }
+    androidx.compose.runtime.LaunchedEffect(day, showSrc) {
+        if (showSrc && src == null) src = try { Health(context, store).checkDay(day) } catch (_: Exception) { null }
+    }
     val fmt = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY)
     Column(Modifier.fillMaxWidth().gloss(Color(0xFFF6F7F9), Ink, radius = 22.dp, elevation = 2.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(day.format(fmt), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Muted)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("%,d".format(Locale.GERMANY, steps), "Schritte", YellowTint, YellowDark, Modifier.weight(1f))
+            // Lange drücken zeigt, welche Quelle bis wann Daten geliefert hat (zur Fehlersuche)
+            Tile("%,d".format(Locale.GERMANY, steps), "Schritte", YellowTint, YellowDark,
+                Modifier.weight(1f).pointerInput(day) { detectTapGestures(onLongPress = { showSrc = !showSrc }) })
             Tile("%.1f km".format(Locale.GERMANY, list.sumOf { it.km }), if (list.size == 1) "1 Aktivität" else "${list.size} Aktivitäten", BlueTint, BlueDark, Modifier.weight(1f))
         }
+        if (showSrc) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(12.dp)) {
+            Text("Quellen in Health Connect", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            val c = src
+            if (c == null) Text("Wird gelesen …", fontSize = 12.sp, color = Muted)
+            else c.sources.forEach { (n, v) ->
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    Text(n, fontSize = 12.sp, color = Ink, modifier = Modifier.weight(1f))
+                    Text("%,d".format(Locale.GERMANY, v), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Ink)
+                }
+            }
+        }
         if (!day.isAfter(LocalDate.now())) {
-            val ok = steps >= store.dailyGoal
-            Text(if (ok) "Tagesziel von %,d Schritten erreicht ✓".format(Locale.GERMANY, store.dailyGoal) else "Tagesziel von %,d Schritten nicht erreicht".format(Locale.GERMANY, store.dailyGoal),
+            val g = store.goalOn(day)
+            val ok = steps >= g
+            Text(if (ok) "Tagesziel von %,d Schritten erreicht ✓".format(Locale.GERMANY, g) else "Tagesziel von %,d Schritten nicht erreicht".format(Locale.GERMANY, g),
                 fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (ok) GreenDark else Muted)
         }
         if (list.isEmpty()) Text(if (day.isAfter(LocalDate.now())) "Dieser Tag kommt noch." else "An diesem Tag kein Spaziergang aufgezeichnet.", fontSize = 13.sp, color = Muted)

@@ -50,7 +50,7 @@ class RingWidget : AppWidgetProvider() {
 /** Holt alle 30 Minuten die Schritte von heute und frischt die Widgets auf. */
 class StepsWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
-        val store = Store(applicationContext)
+        val store = Store(applicationContext).also { it.migrateGoal() }
         try { Health(applicationContext, store).syncToday() } catch (_: Exception) { }
         WidgetDraw.updateAll(applicationContext)
         try { WeighReminder.check(applicationContext, store) } catch (_: Exception) { }
