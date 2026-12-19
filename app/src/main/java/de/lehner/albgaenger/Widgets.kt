@@ -1,0 +1,245 @@
+package de.lehner.albgaenger
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.os.Bundle
+import android.widget.RemoteViews
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+
+/** Kompaktes Widget (4×2): Schrittring, Kilometer, Serie, Level. */
+class KombiWidgetSmall : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = ids.forEach { WidgetDraw.update(context, manager, it, false) }
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle) = WidgetDraw.update(context, manager, id, false)
+    override fun onEnabled(context: Context) = StepsWorker.schedule(context)
+}
+
+/** Großes Widget (4×4): wie das kompakte, dazu die Mini-Nebelkarte. */
+class KombiWidgetLarge : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = ids.forEach { WidgetDraw.update(context, manager, it, true) }
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle) = WidgetDraw.update(context, manager, id, true)
+    override fun onEnabled(context: Context) = StepsWorker.schedule(context)
+}
+
+/** Holt alle 30 Minuten die Schritte von heute und frischt die Widgets auf. */
+class StepsWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val store = Store(applicationContext)
+        try { Health(applicationContext, store).syncToday() } catch (_: Exception) { }
+        WidgetDraw.updateAll(applicationContext)
+        return Result.success()
+    }
+
+    companion object {
+        fun schedule(context: Context) {
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                "albgaenger-steps", ExistingPeriodicWorkPolicy.KEEP,
+                PeriodicWorkRequestBuilder<StepsWorker>(30, TimeUnit.MINUTES).build(),
+            )
+        }
+    }
+}
+
+object WidgetDraw {
+    private const val BLUE = 0xFF1A73E8.toInt()
+    private const val BLUE_DARK = 0xFF0A45B0.toInt()
+    private const val BLUE_TINT = 0xFFD3E2FF.toInt()
+    private const val RED_DARK = 0xFFB3261E.toInt()
+    private const val RED_TINT = 0xFFFCE8E6.toInt()
+
+    fun updateAll(context: Context) {
+        val m = AppWidgetManager.getInstance(context)
+        m.getAppWidgetIds(ComponentName(context, KombiWidgetSmall::class.java)).forEach { update(context, m, it, false) }
+        m.getAppWidgetIds(ComponentName(context, KombiWidgetLarge::class.java)).forEach { update(context, m, it, true) }
+    }
+
+    fun update(context: Context, manager: AppWidgetManager, id: Int, large: Boolean) {
+        val o = manager.getAppWidgetOptions(id)
+        val d = context.resources.displayMetrics.density
+        val wDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0).takeIf { it > 0 } ?: 340
+        val hDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0).takeIf { it > 0 } ?: if (large) 340 else 160
+        val scale = minOf(d, 2.5f) // Bitmap nicht zu groß werden lassen
+        val bmp = try { render(context, (wDp * scale).toInt().coerceAtLeast(200), (hDp * scale).toInt().coerceAtLeast(100), scale, large) } catch (_: Exception) { null }
+        val views = RemoteViews(context.packageName, R.layout.widget_image)
+        if (bmp != null) views.setImageViewBitmap(R.id.widget_img, bmp)
+        val open = PendingIntent.getActivity(
+            context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        views.setOnClickPendingIntent(R.id.widget_root, open)
+        manager.updateAppWidget(id, views)
+    }
+
+    private fun paint(color: Int, size: Float = 0f, bold: Boolean = false) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color; textSize = size
+        typeface = if (bold) Typeface.create(Typeface.DEFAULT, Typeface.BOLD) else Typeface.DEFAULT
+    }
+
+    fun render(context: Context, w: Int, h: Int, s: Float, large: Boolean): Bitmap {
+        val store = Store(context)
+        val walks = store.walks()
+        val progress = Progress(store, walks)
+        val steps = store.todaySteps
+        val goal = store.dailyGoal.coerceAtLeast(1)
+        val km = steps.toDouble() / store.stepsPerKm.coerceAtLeast(1)
+        val streak = store.streak(walks)
+        val points = progress.points
+        val level = Points.level(points)
+
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val pad = 16f * s
+        c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), 30f * s, 30f * s, paint(BLUE_TINT))
+
+        // ---- obere Zeile: Ring + Kilometer + Serie + Level
+        val topH = if (large) minOf(h * 0.48f, 170f * s) else h.toFloat()
+        val ringD = minOf(topH - 2 * pad, 120f * s)
+        val cx = pad + ringD / 2
+        val cy = topH / 2
+        val stroke = ringD * 0.1f
+        val ringR = ringD / 2 - stroke / 2
+        val ringRect = RectF(cx - ringR, cy - ringR, cx + ringR, cy + ringR)
+        c.drawArc(ringRect, 0f, 360f, false, paint(Color.WHITE).apply { style = Paint.Style.STROKE; strokeWidth = stroke })
+        val frac = (steps.toFloat() / goal).coerceIn(0f, 1f)
+        c.drawArc(ringRect, -90f, 360f * maxOf(frac, 0.01f), false,
+            paint(if (frac >= 1f) 0xFF34A853.toInt() else BLUE).apply { style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND })
+        val stepTxt = "%,d".format(Locale.GERMANY, steps)
+        val big = paint(BLUE_DARK, ringD * 0.2f, true).apply { textAlign = Paint.Align.CENTER }
+        while (big.measureText(stepTxt) > ringD * 0.72f) big.textSize *= 0.92f
+        c.drawText(stepTxt, cx, cy + big.textSize * 0.25f, big)
+        c.drawText("von " + "%,d".format(Locale.GERMANY, goal), cx, cy + big.textSize * 0.25f + ringD * 0.13f,
+            paint(BLUE_DARK, ringD * 0.095f).apply { textAlign = Paint.Align.CENTER })
+
+        val x0 = pad + ringD + 14f * s
+        val x1 = w - pad
+        val small = paint(BLUE_DARK, 12f * s, true)
+        c.drawText("Heute gelaufen", x0, cy - ringD * 0.28f, small)
+        val kmP = paint(BLUE_DARK, 30f * s, true)
+        c.drawText("%.1f km".format(Locale.GERMANY, km), x0, cy - ringD * 0.28f + 32f * s, kmP)
+
+        // Serie als Pille rechts oben
+        val sTxt = "$streak"
+        val sP = paint(RED_DARK, 13f * s, true)
+        val pillW = sP.measureText(sTxt) + 34f * s
+        val pr = RectF(x1 - pillW, cy - ringD * 0.5f, x1, cy - ringD * 0.5f + 26f * s)
+        c.drawRoundRect(pr, 13f * s, 13f * s, paint(RED_TINT))
+        footprints(c, pr.left + 8f * s, pr.top + 5f * s, 16f * s)
+        c.drawText(sTxt, pr.left + 26f * s, pr.top + 18f * s, sP)
+
+        // Level-Balken mit Profilbild
+        val ly = cy + ringD * 0.22f
+        val lvl = paint(BLUE_DARK, 11f * s, true)
+        c.drawText("Level $level · ${Points.levelName(level)}", x0, ly, lvl)
+        val pTxt = "${points % 500} / 500"
+        c.drawText(pTxt, x1 - lvl.measureText(pTxt), ly, lvl)
+        val by = ly + 16f * s
+        val bh = 9f * s
+        c.drawRoundRect(RectF(x0, by, x1, by + bh), bh, bh, paint(Color.WHITE))
+        val lf = Points.levelProgress(points)
+        c.drawRoundRect(RectF(x0, by, x0 + maxOf((x1 - x0) * lf, bh), by + bh), bh, bh, paint(BLUE))
+        val ar = 13f * s
+        avatar(c, store, (x0 + ar + (x1 - x0 - 2 * ar) * lf), by + bh / 2, ar, s)
+
+        if (large) miniMap(c, store, walks, progress, pad, topH, w - pad, h - pad, s)
+        return bmp
+    }
+
+    private fun footprints(c: Canvas, x: Float, y: Float, size: Float) {
+        val u = size / 20f
+        val r = paint(0xFFEA4335.toInt()); val ye = paint(0xFFFBBC05.toInt())
+        c.drawOval(RectF(x + 3.4f * u, y + 6.4f * u, x + 8.6f * u, y + 13.6f * u), r)
+        c.drawCircle(x + 6f * u, y + 15.5f * u, 1.5f * u, r)
+        c.drawOval(RectF(x + 11.4f * u, y + 2.4f * u, x + 16.6f * u, y + 9.6f * u), ye)
+        c.drawCircle(x + 14f * u, y + 11.5f * u, 1.5f * u, ye)
+    }
+
+    private fun avatar(c: Canvas, store: Store, x: Float, y: Float, r: Float, s: Float) {
+        c.drawCircle(x, y, r + 2.5f * s, paint(Color.WHITE))
+        val a = AvatarCache.get(store)
+        if (a != null) {
+            val sh = BitmapShader(a, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            val m = Matrix(); val k = 2 * r / a.width
+            m.setScale(k, k); m.postTranslate(x - r, y - r); sh.setLocalMatrix(m)
+            c.drawCircle(x, y, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = sh })
+        } else {
+            c.drawCircle(x, y, r, paint(BLUE_TINT))
+            val t = paint(BLUE_DARK, r, true).apply { textAlign = Paint.Align.CENTER }
+            c.drawText(store.profileName.take(1).ifBlank { "A" }.uppercase(), x, y + r * 0.35f, t)
+        }
+    }
+
+    private fun miniMap(c: Canvas, store: Store, walks: List<Walk>, progress: Progress, l: Float, t: Float, r: Float, b: Float, s: Float) {
+        val box = RectF(l, t, r, b)
+        val rad = 22f * s
+        c.save()
+        val clip = Path().apply { addRoundRect(box, rad, rad, Path.Direction.CW) }
+        c.clipPath(clip)
+        c.drawRect(box, paint(0xFFCDD3DB.toInt()))
+        val route = walks.firstOrNull { it.hasRoute }?.let { store.route(it.id) } ?: emptyList()
+        if (route.size > 1) {
+            val minLat = route.minOf { it.first }; val maxLat = route.maxOf { it.first }
+            val minLon = route.minOf { it.second }; val maxLon = route.maxOf { it.second }
+            val inner = RectF(box.left + 30f * s, box.top + 24f * s, box.right - 30f * s, box.bottom - 64f * s)
+            val sx = inner.width() / maxOf(maxLon - minLon, 1e-6).toFloat()
+            val sy = inner.height() / maxOf(maxLat - minLat, 1e-6).toFloat()
+            val k = minOf(sx, sy * 1.5f)
+            val ox = inner.centerX() - ((minLon + maxLon) / 2).toFloat() * k
+            val oy = inner.centerY() + ((minLat + maxLat) / 2).toFloat() * k / 1.5f
+            fun px(p: Pair<Double, Double>) = (ox + p.second.toFloat() * k) to (oy - p.first.toFloat() * k / 1.5f)
+            val path = Path()
+            route.forEachIndexed { i, p -> val (x, y) = px(p); if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
+            val wide = paint(0xFFF8FAFC.toInt()).apply { style = Paint.Style.STROKE; strokeWidth = 34f * s; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+            c.drawPath(path, wide)
+            val line = paint(BLUE).apply { style = Paint.Style.STROKE; strokeWidth = 4.5f * s; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+            c.drawPath(path, line)
+            val (ex, ey) = px(route.last())
+            avatar(c, store, ex, ey, 12f * s, s)
+        } else {
+            c.drawText("Noch keine Route", box.left + 16f * s, box.top + 30f * s, paint(0xFF5F6368.toInt(), 13f * s, true))
+        }
+        // Chips unten
+        val chipT = box.bottom - 52f * s
+        val v = progress.villages.maxByOrNull { it.second }
+        var cx = box.left + 10f * s
+        if (v != null) {
+            val pct = "${(v.second * 100).toInt()} %"
+            val p1 = paint(BLUE_DARK, 16f * s, true); val p2 = paint(0xFF3C4043.toInt(), 11f * s)
+            val cw = maxOf(p1.measureText(pct), p2.measureText(v.first.name)) + 22f * s
+            c.drawRoundRect(RectF(cx, chipT, cx + cw, chipT + 42f * s), 14f * s, 14f * s, paint(Color.WHITE))
+            c.drawText(pct, cx + 11f * s, chipT + 19f * s, p1)
+            c.drawText(v.first.name, cx + 11f * s, chipT + 34f * s, p2)
+            cx += cw + 8f * s
+        }
+        val home = homePoint(store, walks) ?: (48.385 to 9.19)
+        val next = Places.pois.filter { it.name !in progress.stamps && (it.kind != "secret" || progress.secretRevealed) }
+            .minByOrNull { haversine(home, it.lat to it.lon) }
+        if (next != null) {
+            val p1 = paint(0xFF1F1F1F.toInt(), 13f * s, true); val p2 = paint(0xFF3C4043.toInt(), 11f * s)
+            c.drawRoundRect(RectF(cx, chipT, box.right - 10f * s, chipT + 42f * s), 14f * s, 14f * s, paint(Color.WHITE))
+            var name = next.name
+            while (p1.measureText(name) > box.right - cx - 34f * s && name.length > 4) name = name.dropLast(2) + "…"
+            c.drawText(name, cx + 11f * s, chipT + 18f * s, p1)
+            c.drawText("nächster Stempel · ca. %.1f km".format(Locale.GERMANY, footKm(home, next)), cx + 11f * s, chipT + 34f * s, p2)
+        }
+        c.restore()
+    }
+}

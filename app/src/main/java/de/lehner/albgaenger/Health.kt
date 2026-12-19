@@ -26,6 +26,7 @@ class Health(private val context: Context, private val store: Store) {
     companion object {
         const val ROUTES_PERMISSION = "android.permission.health.READ_EXERCISE_ROUTES"
         const val HISTORY_PERMISSION = "android.permission.health.READ_HEALTH_DATA_HISTORY"
+        const val BACKGROUND_PERMISSION = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
 
         val PERMISSIONS = setOf(
             HealthPermission.getReadPermission(ExerciseSessionRecord::class),
@@ -34,6 +35,7 @@ class Health(private val context: Context, private val store: Store) {
             HealthPermission.getReadPermission(HeartRateRecord::class),
             ROUTES_PERMISSION,
             HISTORY_PERMISSION,
+            BACKGROUND_PERMISSION,
         )
         val REQUIRED = setOf(
             HealthPermission.getReadPermission(ExerciseSessionRecord::class),
@@ -89,6 +91,7 @@ class Health(private val context: Context, private val store: Store) {
         } while (!token.isNullOrEmpty())
         store.dataVersion = 3
         try { syncMonthlySteps() } catch (_: Exception) { }
+        try { syncToday() } catch (_: Exception) { }
         if (oldest != Long.MAX_VALUE) store.oldestSeen = oldest
         try { store.historyGranted = granted().contains(HISTORY_PERMISSION) } catch (_: Exception) { }
         return added
@@ -139,6 +142,20 @@ class Health(private val context: Context, private val store: Store) {
             }
         }
         store.monthlySteps = map
+    }
+
+    /** Schritte von heute, Minute für Minute abgeglichen. Läuft auch im Hintergrund fürs Widget. */
+    suspend fun syncToday() {
+        val zone = ZoneId.systemDefault()
+        val start = LocalDate.now(zone).atStartOfDay(zone).toInstant()
+        val minutes = HashMap<Long, LongArray>()
+        var token: String? = null
+        do {
+            val r = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(start, Instant.now()), pageToken = token))
+            mergeByMinute(r.records, minutes)
+            token = r.pageToken
+        } while (!token.isNullOrEmpty())
+        store.todaySteps = minutes.values.sumOf { it.max() }
     }
 
     private suspend fun readSession(s: ExerciseSessionRecord, running: Boolean, old: Walk?): Walk {

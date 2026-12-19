@@ -129,6 +129,7 @@ class MainActivity : ComponentActivity() {
         val store = Store(this)
         store.gameStart // Spielstart beim ersten Öffnen festhalten
         val health = Health(this, store)
+        StepsWorker.schedule(this)
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Blue, background = Ground, surface = Color.White)) {
                 App(store, health)
@@ -192,6 +193,7 @@ fun App(store: Store, health: Health) {
                 if (connected) {
                     val n = health.sync()
                     reload()
+                    WidgetDraw.updateAll(context)
                     status = if (n > 0) "$n neue Einheiten übernommen" else "Alles aktuell"
                 } else status = ""
             } catch (e: Exception) {
@@ -631,6 +633,9 @@ fun MeTab(
             Text("Gewicht", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
             WeightCard(store, tick, onWeigh)
         }
+
+        Text("Ziele", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+        GoalsCard(store)
 
         Text("Startpunkt", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
         Card {
@@ -1263,5 +1268,35 @@ fun QuestHistory(store: Store, walks: List<Walk>) {
                 }
             }
         }
+    }
+}
+
+
+/** Tagesziel und Schrittlänge, für Ring und Kilometer im Widget. */
+@Composable
+fun GoalsCard(store: Store) {
+    val context = LocalContext.current
+    var goal by remember { mutableStateOf(store.dailyGoal.toString()) }
+    var perKm by remember { mutableStateOf(store.stepsPerKm.toString()) }
+    var msg by remember { mutableStateOf("") }
+    Card {
+        Text("Heute: %,d Schritte · %.1f km".format(Locale.GERMANY, store.todaySteps, store.todaySteps.toDouble() / store.stepsPerKm.coerceAtLeast(1)),
+            fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.OutlinedTextField(goal, { goal = it.filter(Char::isDigit).take(6) }, label = { Text("Tagesziel Schritte") }, singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number), modifier = Modifier.weight(1f))
+            androidx.compose.material3.OutlinedTextField(perKm, { perKm = it.filter(Char::isDigit).take(4) }, label = { Text("Schritte pro km") }, singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number), modifier = Modifier.weight(1f))
+        }
+        if (msg.isNotEmpty()) Text(msg, fontSize = 13.sp, color = GreenDark)
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(onClick = {
+            goal.toIntOrNull()?.takeIf { it in 1000..100000 }?.let { store.dailyGoal = it }
+            perKm.toIntOrNull()?.takeIf { it in 500..3000 }?.let { store.stepsPerKm = it }
+            WidgetDraw.updateAll(context)
+            msg = "Gespeichert."
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Speichern", color = Ink) }
+        Text("Für das Widget: Startbildschirm lange drücken, „Widgets“, dann Albgänger.", fontSize = 12.sp, color = Muted)
     }
 }

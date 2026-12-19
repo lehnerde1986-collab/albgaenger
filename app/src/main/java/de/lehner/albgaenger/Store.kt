@@ -159,6 +159,17 @@ class Store(context: Context) {
     val weighInDue: Boolean
         get() = hasProfile && (weights.lastOrNull()?.let { System.currentTimeMillis() - it.time > 7L * 24 * 3600 * 1000 } ?: true)
 
+    var dailyGoal: Int
+        get() = prefs.getInt("dailyGoal", 10500)
+        set(v) = prefs.edit().putInt("dailyGoal", v).apply()
+    var stepsPerKm: Int
+        get() = prefs.getInt("stepsPerKm", 1275)
+        set(v) = prefs.edit().putInt("stepsPerKm", v).apply()
+    /** Schritte heute (Uhr und Handy minutengenau abgeglichen) */
+    var todaySteps: Long
+        get() = if (prefs.getString("todayDate", "") == LocalDate.now().toString()) prefs.getLong("todaySteps", 0) else 0
+        set(v) = prefs.edit().putLong("todaySteps", v).putString("todayDate", LocalDate.now().toString()).apply()
+
     var iconVariant: Int
         get() = prefs.getInt("icon", 0)
         set(v) = prefs.edit().putInt("icon", v).apply()
