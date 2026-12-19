@@ -64,7 +64,7 @@ class Health(private val context: Context, private val store: Store) {
         val from = LocalDate.of(2026, 10, 1).atStartOfDay(zone).toInstant()
         val to = Instant.now()
         val known = store.walks().associateBy { it.id }
-        val reread = store.dataVersion < 4
+        val reread = store.dataVersion < 5
         var oldest = Long.MAX_VALUE
         var added = 0
         var token: String? = null
@@ -89,7 +89,7 @@ class Health(private val context: Context, private val store: Store) {
             }
             token = resp.pageToken
         } while (!token.isNullOrEmpty())
-        store.dataVersion = 4
+        store.dataVersion = 5
         try { syncMonthlySteps() } catch (_: Exception) { }
         try { syncToday() } catch (_: Exception) { }
         if (oldest != Long.MAX_VALUE) store.oldestSeen = oldest
@@ -150,7 +150,7 @@ class Health(private val context: Context, private val store: Store) {
             val app = try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (_: Exception) { pkg }
             "$app · $dev" + (if (model.isNotEmpty()) " ($model)" else "") to n
         }
-        return StepCheck(total(minutes), hc, named)
+        return StepCheck(hc ?: total(minutes), total(minutes), named)
     }
 
     /**
@@ -158,6 +158,7 @@ class Health(private val context: Context, private val store: Store) {
      * Pro Tag werden Uhr und Handy verglichen und nur der höhere Wert gezählt, damit nichts doppelt kommt.
      */
     private suspend fun syncMonthlySteps() {
+        if (syncDailyByHealthConnect()) return
         val zone = ZoneId.systemDefault()
         val now = Instant.now()
         val start = LocalDate.of(LocalDate.now(zone).year - 1, 1, 1).atStartOfDay(zone).toInstant()
@@ -183,10 +184,44 @@ class Health(private val context: Context, private val store: Store) {
         store.dailySteps = days
     }
 
-    /** Schritte von heute, Minute für Minute abgeglichen. Läuft auch im Hintergrund fürs Widget. */
+    /** Schritte in einem Zeitraum so, wie Health Connect sie zusammenrechnet (gleicht doppelte Quellen selbst ab). */
+    private suspend fun hcSteps(start: Instant, end: Instant): Long? = try {
+        client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(start, end)))[StepsRecord.COUNT_TOTAL]
+    } catch (_: Exception) { null }
+
+    /**
+     * Tages- und Monatsschritte direkt von Health Connect, Tag für Tag.
+     * Das entspricht der Zählung in Samsung Health (Uhr und Handy werden dort schon zusammengeführt).
+     */
+    private suspend fun syncDailyByHealthConnect(): Boolean = try {
+        val zone = ZoneId.systemDefault()
+        val startDay = LocalDate.of(LocalDate.now(zone).year - 1, 1, 1)
+        val res = client.aggregateGroupByPeriod(
+            androidx.health.connect.client.request.AggregateGroupByPeriodRequest(
+                setOf(StepsRecord.COUNT_TOTAL),
+                TimeRangeFilter.between(startDay.atStartOfDay(), java.time.LocalDateTime.now()),
+                java.time.Period.ofDays(1),
+            ),
+        )
+        val map = java.util.TreeMap<String, Long>()
+        val days = java.util.TreeMap<String, Long>()
+        res.forEach { r ->
+            val n = r.result[StepsRecord.COUNT_TOTAL] ?: 0L
+            if (n > 0) {
+                val day = r.startTime.toLocalDate()
+                val k = "%d-%02d".format(day.year, day.monthValue)
+                map[k] = (map[k] ?: 0L) + n
+                days[day.toString()] = n
+            }
+        }
+        if (days.isEmpty()) false else { store.monthlySteps = map; store.dailySteps = days; true }
+    } catch (_: Exception) { false }
+
+    /** Schritte von heute (wie Samsung Health). Läuft auch im Hintergrund fürs Widget. */
     suspend fun syncToday() {
         val zone = ZoneId.systemDefault()
         val start = LocalDate.now(zone).atStartOfDay(zone).toInstant()
+        hcSteps(start, Instant.now())?.let { store.todaySteps = it; return }
         val minutes = HashMap<Long, HashMap<String, Long>>()
         var token: String? = null
         do {
@@ -221,7 +256,7 @@ class Health(private val context: Context, private val store: Store) {
             } while (!token.isNullOrEmpty())
         } catch (_: Exception) { }
         if (phone == 0L) phone = other
-        val merged = total(minutes)
+        val merged = hcSteps(s.startTime, s.endTime) ?: total(minutes)
 
         // Route
         var route: List<Pair<Double, Double>> = emptyList()

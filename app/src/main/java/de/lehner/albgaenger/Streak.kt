@@ -211,8 +211,8 @@ private fun DayInfo(store: Store, day: LocalDate, list: List<Walk>, onOpen: (Str
                     checkErr -> Text("Health Connect konnte nicht gelesen werden.", fontSize = 13.sp, color = Red)
                     c == null -> Text("Wird geprüft …", fontSize = 13.sp, color = Muted)
                     else -> {
-                        CheckLine("Albgänger (pro Minute abgeglichen)", c.merged, true)
-                        c.healthConnect?.let { CheckLine("Health Connect gesamt", it, false) }
+                        CheckLine("Albgänger (wie Samsung Health)", c.merged, true)
+                        c.healthConnect?.let { CheckLine("Zum Vergleich: Minute für Minute höchster Wert", it, false) }
                         Spacer(Modifier.height(4.dp))
                         Text("Einzelne Quellen", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
                         c.sources.forEach { (n, v) -> CheckLine(n, v, false) }
