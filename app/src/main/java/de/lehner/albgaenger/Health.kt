@@ -64,7 +64,7 @@ class Health(private val context: Context, private val store: Store) {
         val from = LocalDate.of(2026, 10, 1).atStartOfDay(zone).toInstant()
         val to = Instant.now()
         val known = store.walks().associateBy { it.id }
-        val reread = store.dataVersion < 3
+        val reread = store.dataVersion < 4
         var oldest = Long.MAX_VALUE
         var added = 0
         var token: String? = null
@@ -89,7 +89,7 @@ class Health(private val context: Context, private val store: Store) {
             }
             token = resp.pageToken
         } while (!token.isNullOrEmpty())
-        store.dataVersion = 3
+        store.dataVersion = 4
         try { syncMonthlySteps() } catch (_: Exception) { }
         try { syncToday() } catch (_: Exception) { }
         if (oldest != Long.MAX_VALUE) store.oldestSeen = oldest
@@ -98,13 +98,13 @@ class Health(private val context: Context, private val store: Store) {
     }
 
     /**
-     * Legt Schritte von Uhr und Handy Minute für Minute übereinander und nimmt pro Minute
-     * nur das Gerät mit mehr Schritten. So fehlt nichts, wenn das Handy im Auto liegt,
-     * und es wird trotzdem nichts doppelt gezählt.
+     * Legt Schritte Minute für Minute übereinander. Jede Quelle (App + Gerät) bekommt eine eigene Spur,
+     * pro Minute zählt nur die Spur mit den meisten Schritten. So fehlt nichts, wenn das Handy im Auto liegt,
+     * und es wird nichts doppelt gezählt – auch nicht, wenn mehrere Apps dieselben Schritte nach Health Connect schreiben.
      */
-    private fun mergeByMinute(records: List<StepsRecord>, into: HashMap<Long, LongArray>) {
+    private fun mergeByMinute(records: List<StepsRecord>, into: HashMap<Long, HashMap<String, Long>>) {
         records.forEach {
-            val idx = when (it.metadata.device?.type) { Device.TYPE_WATCH -> 0; Device.TYPE_PHONE -> 1; else -> 2 }
+            val key = sourceKey(it)
             val s = it.startTime.epochSecond / 60
             val e = maxOf(s + 1, (it.endTime.epochSecond + 59) / 60)
             val mins = e - s
@@ -112,9 +112,45 @@ class Health(private val context: Context, private val store: Store) {
             for (m in s until e) {
                 val part = if (m == e - 1) rest else it.count / mins
                 rest -= part
-                into.getOrPut(m) { LongArray(3) }[idx] += part
+                val slot = into.getOrPut(m) { HashMap() }
+                slot[key] = (slot[key] ?: 0L) + part
             }
         }
+    }
+
+    private fun sourceKey(r: StepsRecord): String {
+        val dev = when (r.metadata.device?.type) { Device.TYPE_WATCH -> "Uhr"; Device.TYPE_PHONE -> "Handy"; else -> "unbekannt" }
+        return r.metadata.dataOrigin.packageName + "|" + dev + "|" + (r.metadata.device?.model ?: "")
+    }
+
+    private fun total(minutes: HashMap<Long, HashMap<String, Long>>) = minutes.values.sumOf { it.values.max() }
+
+    /** Prüfung eines Tages: unsere Zählung, die Zählung von Health Connect und jede Quelle einzeln. */
+    data class StepCheck(val merged: Long, val healthConnect: Long?, val sources: List<Pair<String, Long>>)
+
+    suspend fun checkDay(day: LocalDate): StepCheck {
+        val zone = ZoneId.systemDefault()
+        val start = day.atStartOfDay(zone).toInstant()
+        val end = minOf(day.plusDays(1).atStartOfDay(zone).toInstant(), Instant.now())
+        val minutes = HashMap<Long, HashMap<String, Long>>()
+        val perSource = HashMap<String, Long>()
+        var token: String? = null
+        do {
+            val r = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(start, end), pageToken = token, pageSize = 5000))
+            mergeByMinute(r.records, minutes)
+            r.records.forEach { val k = sourceKey(it); perSource[k] = (perSource[k] ?: 0L) + it.count }
+            token = r.pageToken
+        } while (!token.isNullOrEmpty())
+        val hc = try {
+            client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(start, end)))[StepsRecord.COUNT_TOTAL]
+        } catch (_: Exception) { null }
+        val pm = context.packageManager
+        val named = perSource.entries.sortedByDescending { it.value }.map { (k, n) ->
+            val (pkg, dev, model) = k.split("|").let { Triple(it[0], it.getOrElse(1) { "" }, it.getOrElse(2) { "" }) }
+            val app = try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (_: Exception) { pkg }
+            "$app · $dev" + (if (model.isNotEmpty()) " ($model)" else "") to n
+        }
+        return StepCheck(total(minutes), hc, named)
     }
 
     /**
@@ -125,7 +161,7 @@ class Health(private val context: Context, private val store: Store) {
         val zone = ZoneId.systemDefault()
         val now = Instant.now()
         val start = LocalDate.of(LocalDate.now(zone).year - 1, 1, 1).atStartOfDay(zone).toInstant()
-        val perMinute = HashMap<Long, LongArray>()
+        val perMinute = HashMap<Long, HashMap<String, Long>>()
         var token: String? = null
         do {
             val r = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(start, now), pageToken = token, pageSize = 5000))
@@ -135,7 +171,7 @@ class Health(private val context: Context, private val store: Store) {
         val map = java.util.TreeMap<String, Long>()
         val days = java.util.TreeMap<String, Long>()
         perMinute.forEach { (minute, arr) ->
-            val n = arr.max()
+            val n = arr.values.max()
             if (n > 0) {
                 val day = Instant.ofEpochSecond(minute * 60).atZone(zone).toLocalDate()
                 val k = "%d-%02d".format(day.year, day.monthValue)
@@ -151,14 +187,14 @@ class Health(private val context: Context, private val store: Store) {
     suspend fun syncToday() {
         val zone = ZoneId.systemDefault()
         val start = LocalDate.now(zone).atStartOfDay(zone).toInstant()
-        val minutes = HashMap<Long, LongArray>()
+        val minutes = HashMap<Long, HashMap<String, Long>>()
         var token: String? = null
         do {
             val r = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(start, Instant.now()), pageToken = token))
             mergeByMinute(r.records, minutes)
             token = r.pageToken
         } while (!token.isNullOrEmpty())
-        store.todaySteps = minutes.values.sumOf { it.max() }
+        store.todaySteps = total(minutes)
     }
 
     private suspend fun readSession(s: ExerciseSessionRecord, running: Boolean, old: Walk?): Walk {
@@ -168,7 +204,7 @@ class Health(private val context: Context, private val store: Store) {
         var watch = 0L
         var phone = 0L
         var other = 0L
-        val minutes = HashMap<Long, LongArray>()
+        val minutes = HashMap<Long, HashMap<String, Long>>()
         try {
             var token: String? = null
             do {
@@ -185,7 +221,7 @@ class Health(private val context: Context, private val store: Store) {
             } while (!token.isNullOrEmpty())
         } catch (_: Exception) { }
         if (phone == 0L) phone = other
-        val merged = minutes.values.sumOf { it.max() }
+        val merged = total(minutes)
 
         // Route
         var route: List<Pair<Double, Double>> = emptyList()

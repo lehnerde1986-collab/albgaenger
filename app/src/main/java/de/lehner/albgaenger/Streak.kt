@@ -185,12 +185,40 @@ private fun DayCell(day: LocalDate, active: Boolean, isToday: Boolean, sel: Bool
 @Composable
 private fun DayInfo(store: Store, day: LocalDate, list: List<Walk>, onOpen: (String) -> Unit) {
     val steps = store.stepsOn(day).takeIf { it > 0 } ?: list.sumOf { it.steps }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var showCheck by remember(day) { mutableStateOf(false) }
+    var check by remember(day) { mutableStateOf<Health.StepCheck?>(null) }
+    var checkErr by remember(day) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(day, showCheck) {
+        if (showCheck && check == null) {
+            try { check = Health(context, store).checkDay(day) } catch (_: Exception) { checkErr = true }
+        }
+    }
     val fmt = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY)
     Column(Modifier.fillMaxWidth().gloss(Color(0xFFF6F7F9), Ink, radius = 22.dp, elevation = 2.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(day.format(fmt), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Muted)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("%,d".format(Locale.GERMANY, steps), "Schritte", YellowTint, YellowDark, Modifier.weight(1f))
+            Pressable({ showCheck = !showCheck }, Modifier.weight(1f)) {
+                Tile("%,d".format(Locale.GERMANY, steps), "Schritte · Herkunft ›", YellowTint, YellowDark, Modifier.fillMaxWidth())
+            }
             Tile("%.1f km".format(Locale.GERMANY, list.sumOf { it.km }), if (list.size == 1) "1 Aktivität" else "${list.size} Aktivitäten", BlueTint, BlueDark, Modifier.weight(1f))
+        }
+        if (showCheck) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Herkunft der Schritte", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                val c = check
+                when {
+                    checkErr -> Text("Health Connect konnte nicht gelesen werden.", fontSize = 13.sp, color = Red)
+                    c == null -> Text("Wird geprüft …", fontSize = 13.sp, color = Muted)
+                    else -> {
+                        CheckLine("Albgänger (pro Minute abgeglichen)", c.merged, true)
+                        c.healthConnect?.let { CheckLine("Health Connect gesamt", it, false) }
+                        Spacer(Modifier.height(4.dp))
+                        Text("Einzelne Quellen", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
+                        c.sources.forEach { (n, v) -> CheckLine(n, v, false) }
+                    }
+                }
+            }
         }
         if (list.isEmpty()) Text(if (day.isAfter(LocalDate.now())) "Dieser Tag kommt noch." else "An diesem Tag kein Spaziergang.", fontSize = 13.sp, color = Muted)
         list.sortedBy { it.start }.forEach { w ->
@@ -208,5 +236,13 @@ private fun DayInfo(store: Store, day: LocalDate, list: List<Walk>, onOpen: (Str
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CheckLine(label: String, n: Long, bold: Boolean) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 13.sp, color = Ink, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f), maxLines = 2)
+        Text("%,d".format(Locale.GERMANY, n), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (bold) YellowDark else Ink)
     }
 }
