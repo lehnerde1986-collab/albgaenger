@@ -79,7 +79,7 @@ object Points {
     }
 }
 
-class Store(context: Context) {
+class Store(val context: Context) {
     private val prefs = context.getSharedPreferences("albgaenger", Context.MODE_PRIVATE)
     private val routeDir = File(context.filesDir, "routes").apply { mkdirs() }
 
@@ -202,6 +202,44 @@ class Store(context: Context) {
     var dailyGoal: Int
         get() = prefs.getInt("dailyGoal", 10500)
         set(v) = prefs.edit().putInt("dailyGoal", v).apply()
+    /** Untergrenze fürs Tagesziel: von Hand darf es nicht darunter gesetzt werden (Ziel-Challenge). */
+    var goalFloor: Int
+        get() = prefs.getInt("goalFloor", 0).takeIf { it > 0 } ?: dailyGoal.also { goalFloor = it }
+        set(v) = prefs.edit().putInt("goalFloor", v).apply()
+    /** Wurde das Ziel gerade automatisch angehoben? Dann das alte Ziel, sonst 0. */
+    var goalRaisedFrom: Int
+        get() = prefs.getInt("goalRaisedFrom", 0)
+        set(v) = prefs.edit().putInt("goalRaisedFrom", v).apply()
+    var goalCheckDay: String
+        get() = prefs.getString("goalCheckDay", "") ?: ""
+        set(v) = prefs.edit().putString("goalCheckDay", v).apply()
+
+    /** Schnitt der letzten 14 abgeschlossenen Tage mit Schritten (mind. 10 Tage nötig), sonst null. */
+    fun recentAverage(): Int? {
+        val today = LocalDate.now()
+        val vals = (1..14).mapNotNull { dailySteps[today.minusDays(it.toLong()).toString()]?.takeIf { n -> n > 0 } }
+        return if (vals.size >= 10) (vals.sum() / vals.size).toInt() else null
+    }
+
+    /**
+     * Ziel-Challenge: einmal pro Woche (montags) prüfen. Liegt der Schnitt 30 % oder mehr über dem Ziel,
+     * steigt das Ziel auf 85 % vom Schnitt (auf 500 abgerundet). Das neue Ziel wird die neue Untergrenze.
+     */
+    fun checkGoalChallenge() {
+        val today = LocalDate.now()
+        val monday = today.with(java.time.DayOfWeek.MONDAY).toString()
+        if (goalCheckDay == monday) return
+        goalCheckDay = monday
+        val avg = recentAverage() ?: return
+        val goal = dailyGoal
+        if (avg < goal * 1.3) return
+        val next = ((avg * 0.85) / 500).toInt() * 500
+        if (next <= goal) return
+        goalRaisedFrom = goal
+        dailyGoal = next
+        goalFloor = next
+    }
+
     var stepsPerKm: Int
         get() = prefs.getInt("stepsPerKm", 1275)
         set(v) = prefs.edit().putInt("stepsPerKm", v).apply()
@@ -261,10 +299,10 @@ class Store(context: Context) {
     fun strollerKm(list: List<Walk>) = list.filter { counts(it) && it.stroller == 1 }.sumOf { it.km }
 
     /** Tage am Stück mit mindestens einem Spaziergang (heute oder gestern beginnend). */
-    /** Tage, die für die Serie zählen: Tagesziel an Schritten erreicht oder eine Aktivität aufgezeichnet. */
+    /** Tage, die für die Serie zählen: Tagesziel an Schritten erreicht (wie bei Samsung Health). */
     fun activeDays(list: List<Walk>): Set<LocalDate> {
         val zone = ZoneId.systemDefault()
-        val days = list.map { Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate() }.toMutableSet()
+        val days = mutableSetOf<LocalDate>()
         val goal = dailyGoal
         dailySteps.forEach { (d, n) -> if (n >= goal) try { days += LocalDate.parse(d) } catch (_: Exception) { } }
         if (todaySteps >= goal) days += LocalDate.now(zone)

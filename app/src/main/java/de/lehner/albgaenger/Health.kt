@@ -92,6 +92,7 @@ class Health(private val context: Context, private val store: Store) {
         } while (!token.isNullOrEmpty())
         store.dataVersion = 6
         try { syncMonthlySteps() } catch (_: Exception) { }
+        try { store.checkGoalChallenge() } catch (_: Exception) { }
         try { syncToday() } catch (_: Exception) { }
         if (oldest != Long.MAX_VALUE) store.oldestSeen = oldest
         try { store.historyGranted = granted().contains(HISTORY_PERMISSION) } catch (_: Exception) { }
