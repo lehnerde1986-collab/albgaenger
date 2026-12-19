@@ -43,6 +43,7 @@ import java.util.Locale
 
 private fun basePerms(): Array<String> = buildList {
     add(Manifest.permission.ACCESS_FINE_LOCATION); add(Manifest.permission.ACCESS_COARSE_LOCATION)
+    if (Build.VERSION.SDK_INT >= 29) add(Manifest.permission.ACTIVITY_RECOGNITION)
     if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
 }.toTypedArray()
 
@@ -52,10 +53,15 @@ object Live {
     var meters by mutableFloatStateOf(0f)
     var pts by mutableStateOf<List<Pair<Double, Double>>>(emptyList())
     var now by mutableLongStateOf(System.currentTimeMillis())
+    var steps by mutableIntStateOf(0)
+    var hr by mutableStateOf<Pair<Long, java.time.Instant>?>(null)
+    /** Großer Aufnahme-Bildschirm offen? */
+    var open by mutableStateOf(false)
 
     fun refresh(c: android.content.Context) {
         since = Tracker.runningSince(c)
         meters = Tracker.liveMeters(c)
+        steps = Tracker.liveSteps(c)
         now = System.currentTimeMillis()
         pts = if (since == 0L) emptyList() else try {
             java.io.File(Tracker.dir(c), "$since.part").takeIf { it.exists() }?.readText()?.split(";")?.mapNotNull {
@@ -69,7 +75,15 @@ object Live {
 @Composable
 fun LiveTicker() {
     val c = LocalContext.current
-    LaunchedEffect(Unit) { while (true) { Live.refresh(c); delay(1000) } }
+    LaunchedEffect(Unit) {
+        var n = 0
+        while (true) {
+            Live.refresh(c)
+            if (Live.since != 0L && n % 20 == 0) Live.hr = Health(c, Store(c)).latestHeartRate()
+            n++
+            delay(1000)
+        }
+    }
 }
 
 /** Oben links: „Los geht's“ mit Countdown, während der Aufnahme rote Pille mit Kilometern. */
@@ -80,7 +94,7 @@ fun TrackButton() {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (Tracker.hasFineLocation(c)) countdown = true
     }
-    if (countdown) Countdown { countdown = false; Tracker.start(c, manual = true); Live.since = System.currentTimeMillis() }
+    if (countdown) Countdown { countdown = false; Tracker.start(c, manual = true); Live.since = System.currentTimeMillis(); Live.open = true }
     if (Live.since == 0L) {
         Pressable({ if (Tracker.hasFineLocation(c)) countdown = true else launcher.launch(basePerms()) },
             Modifier.gloss(Green, Green, radius = 999.dp)) {
@@ -96,11 +110,12 @@ fun TrackButton() {
         val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "rec")
         val a by pulse.animateFloat(0.35f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700),
             androidx.compose.animation.core.RepeatMode.Reverse), label = "dot")
-        Row(Modifier.gloss(Color.White, Red, radius = 999.dp).padding(start = 14.dp, end = 16.dp, top = 11.dp, bottom = 11.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(11.dp).clip(CircleShape).background(Red.copy(alpha = a)))
-            Spacer(Modifier.width(8.dp))
-            Text("Aufnahme läuft", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Red)
+        Pressable({ Live.open = true }, Modifier.gloss(Color.White, Red, radius = 999.dp)) {
+            Row(Modifier.padding(start = 14.dp, end = 16.dp, top = 11.dp, bottom = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(11.dp).clip(CircleShape).background(Red.copy(alpha = a)))
+                Spacer(Modifier.width(8.dp))
+                Text("Aufnahme · %.2f km ›".format(Locale.GERMANY, Live.meters / 1000.0), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Red)
+            }
         }
     }
 }

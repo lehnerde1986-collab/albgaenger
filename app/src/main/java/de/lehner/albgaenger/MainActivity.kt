@@ -277,6 +277,13 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false) {
                 }
             }
             FloatingNav(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
+            LiveTicker()
+            androidx.compose.animation.AnimatedVisibility(Live.since != 0L && Live.open,
+                enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
+                androidx.activity.compose.BackHandler { Live.open = false }
+                LiveScreen(store, progress)
+            }
             walks.firstOrNull { it.id == openWalk }?.let { w ->
                 ActivityDetail(store, w, onClose = { openWalk = null },
                     onStroller = { id, v -> store.setStroller(id, v); reload() },
@@ -297,7 +304,6 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false) {
 fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boolean, connect: () -> Unit, onStroller: (String, Int) -> Unit,
            tick: Int, onWeigh: () -> Unit, onOpen: (String) -> Unit = {}) {
     var showStreak by remember { mutableStateOf(false) }
-    LiveTicker()
     if (showStreak) ProgressSheet(store, walks, progress, onOpen = { showStreak = false; onOpen(it) }, onDismiss = { showStreak = false })
     val points = progress.points
     val level = Points.level(points)

@@ -419,6 +419,13 @@ class Health(private val context: Context, private val store: Store) {
         }
     }
 
+    /** Letzter Pulswert der Uhr aus den letzten 15 Minuten (kommt mit etwas Verzögerung über Samsung Health). */
+    suspend fun latestHeartRate(): Pair<Long, Instant>? = try {
+        val now = Instant.now()
+        val r = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, TimeRangeFilter.between(now.minusSeconds(900), now)))
+        r.records.flatMap { it.samples }.maxByOrNull { it.time }?.let { it.beatsPerMinute to it.time }
+    } catch (_: Exception) { null }
+
     fun applyRoute(id: String, route: ExerciseRoute) {
         val pts = route.route.map { it.latitude to it.longitude }
         if (pts.isEmpty()) return

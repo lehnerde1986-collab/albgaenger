@@ -49,6 +49,7 @@ object Tracker {
     fun runningSince(c: Context) = prefs(c).getLong("since", 0L)
     fun liveMeters(c: Context) = prefs(c).getFloat("meters", 0f)
     fun isManual(c: Context) = prefs(c).getBoolean("manual", false)
+    fun liveSteps(c: Context) = prefs(c).getInt("steps", 0)
 
     fun dir(c: Context) = File(c.filesDir, "tracks").apply { mkdirs() }
 
@@ -124,7 +125,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, intent: Intent) = Tracker.register(c)
 }
 
-class TrackService : Service() {
+class TrackService : Service(), android.hardware.SensorEventListener {
     private val handler = Handler(Looper.getMainLooper())
     private var file: File? = null
     private var since = 0L
@@ -133,6 +134,7 @@ class TrackService : Service() {
     private var lastMoveAt = 0L
     private var manual = false
     private var stillAt = 0L
+    private var stepBase = -1f
 
     private val callback = object : LocationCallback() {
         override fun onLocationResult(res: LocationResult) {
@@ -160,6 +162,14 @@ class TrackService : Service() {
             else handler.postDelayed(this, 30_000L)
         }
     }
+
+    // Schritte vom Handy-Schrittzähler (Handy in der Tasche) – live während der Aufnahme
+    override fun onSensorChanged(e: android.hardware.SensorEvent) {
+        val v = e.values.firstOrNull() ?: return
+        if (stepBase < 0) stepBase = v
+        Tracker.prefs(this).edit().putInt("steps", (v - stepBase).toInt()).apply()
+    }
+    override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -190,10 +200,17 @@ class TrackService : Service() {
         val req = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 4000L).setMinUpdateDistanceMeters(5f).build()
         try { LocationServices.getFusedLocationProviderClient(this).requestLocationUpdates(req, callback, Looper.getMainLooper()) } catch (_: Exception) { }
         handler.postDelayed(watchdog, 30_000L)
+        stepBase = -1f
+        Tracker.prefs(this).edit().putInt("steps", 0).apply()
+        try {
+            val sm = getSystemService(android.hardware.SensorManager::class.java)
+            sm.getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER)?.let { sm.registerListener(this, it, android.hardware.SensorManager.SENSOR_DELAY_NORMAL) }
+        } catch (_: Exception) { }
     }
 
     private fun finish() {
         handler.removeCallbacks(watchdog)
+        try { getSystemService(android.hardware.SensorManager::class.java).unregisterListener(this) } catch (_: Exception) { }
         try { LocationServices.getFusedLocationProviderClient(this).removeLocationUpdates(callback) } catch (_: Exception) { }
         val f = file
         val dur = System.currentTimeMillis() - since
