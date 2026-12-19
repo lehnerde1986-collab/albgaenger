@@ -297,6 +297,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false) {
 fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boolean, connect: () -> Unit, onStroller: (String, Int) -> Unit,
            tick: Int, onWeigh: () -> Unit, onOpen: (String) -> Unit = {}) {
     var showStreak by remember { mutableStateOf(false) }
+    LiveTicker()
     if (showStreak) ProgressSheet(store, walks, progress, onOpen = { showStreak = false; onOpen(it) }, onDismiss = { showStreak = false })
     val points = progress.points
     val level = Points.level(points)
@@ -337,7 +338,8 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                     .map { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } }
                 overlay.fogColor = Tiers.all[store.round.coerceAtMost(Tiers.all.size - 1)].fog
                 val lastWithRoute = walks.firstOrNull { it.hasRoute }
-                overlay.latest = lastWithRoute?.let { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } } ?: emptyList()
+                overlay.latest = if (Live.since != 0L && Live.pts.size > 1) Live.pts.map { GeoPoint(it.first, it.second) }
+                    else lastWithRoute?.let { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } } ?: emptyList()
                 overlay.pois = Places.pois.filter { it.kind != "secret" || progress.secretRevealed }.map { it to (it.name in progress.stamps) }
                 overlay.avatar = if (tick >= 0) AvatarCache.get(store) else null
                 if (!centered && overlay.latest.size > 1) {
@@ -353,7 +355,7 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
             enter = androidx.compose.animation.slideInVertically { -it } + androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut()) {
             Column(
-                Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 56.dp).fillMaxWidth(),
+                Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 64.dp).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -410,8 +412,7 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                         PrimaryButton("Mit Health Connect verbinden", connect)
                     }
                 } else if (last != null) {
-                    TrackButton()
-                    if (store.weighInDue && store.weights.isNotEmpty()) {
+                        if (store.weighInDue && store.weights.isNotEmpty()) {
                         Row(
                             Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(999.dp)).background(Green).clickable { onWeigh() }
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -424,11 +425,14 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                 }
             }
         }
-        // Schwebender Knopf: Kästen weg, nur noch Karte – und wieder zurück
-        Pressable({ MapUi.mapOnly = !MapUi.mapOnly }, Modifier.align(Alignment.CenterEnd).padding(end = 14.dp)
-            .gloss(if (MapUi.mapOnly) Blue else Color.White, Blue, radius = 999.dp)) {
-            Text(if (MapUi.mapOnly) "▦  Infos" else "🗺  Karte", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
-                color = if (MapUi.mapOnly) Color.White else BlueDark, modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp))
+        // Oben im freien Bereich: Aufnahme starten und Karte an/aus – bleibt auch bei „nur Karte“ sichtbar
+        Row(
+            Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 6.dp).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TrackButton()
+            Spacer(Modifier.weight(1f))
+            MapToggle()
         }
     }
 }

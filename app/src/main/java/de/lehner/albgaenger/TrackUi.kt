@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -43,35 +46,155 @@ private fun basePerms(): Array<String> = buildList {
     if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
 }.toTypedArray()
 
-/** Knopf auf der Karte: „Los geht's“ startet die Aufnahme, während der Aufnahme Kilometer und „Stopp“. */
+/** Live-Daten der laufenden Aufnahme, alle 2 Sekunden aus dem Hintergrunddienst gelesen. */
+object Live {
+    var since by mutableLongStateOf(0L)
+    var meters by mutableFloatStateOf(0f)
+    var pts by mutableStateOf<List<Pair<Double, Double>>>(emptyList())
+    var now by mutableLongStateOf(System.currentTimeMillis())
+
+    fun refresh(c: android.content.Context) {
+        since = Tracker.runningSince(c)
+        meters = Tracker.liveMeters(c)
+        now = System.currentTimeMillis()
+        pts = if (since == 0L) emptyList() else try {
+            java.io.File(Tracker.dir(c), "$since.part").takeIf { it.exists() }?.readText()?.split(";")?.mapNotNull {
+                val p = it.split(","); if (p.size < 2) null else p[0].toDouble() to p[1].toDouble()
+            } ?: emptyList()
+        } catch (_: Exception) { emptyList() }
+    }
+}
+
+/** Läuft auf der Karte mit und hält die Live-Daten frisch. */
+@Composable
+fun LiveTicker() {
+    val c = LocalContext.current
+    LaunchedEffect(Unit) { while (true) { Live.refresh(c); delay(1000) } }
+}
+
+/** Oben links: „Los geht's“ mit Countdown, während der Aufnahme rote Pille mit Kilometern. */
 @Composable
 fun TrackButton() {
     val c = LocalContext.current
-    var since by remember { mutableLongStateOf(Tracker.runningSince(c)) }
-    var meters by remember { mutableFloatStateOf(Tracker.liveMeters(c)) }
-    LaunchedEffect(Unit) { while (true) { since = Tracker.runningSince(c); meters = Tracker.liveMeters(c); delay(2000) } }
+    var countdown by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (Tracker.hasFineLocation(c)) { Tracker.start(c, manual = true); since = System.currentTimeMillis() }
+        if (Tracker.hasFineLocation(c)) countdown = true
     }
-    if (since == 0L) {
-        Pressable({ if (Tracker.hasFineLocation(c)) { Tracker.start(c, manual = true); since = System.currentTimeMillis() } else launcher.launch(basePerms()) },
-            Modifier.padding(bottom = 8.dp).gloss(Green, Green, radius = 999.dp)) {
-            Row(Modifier.padding(horizontal = 18.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("▶", color = Color.White, fontSize = 14.sp)
+    if (countdown) Countdown { countdown = false; Tracker.start(c, manual = true); Live.since = System.currentTimeMillis() }
+    if (Live.since == 0L) {
+        Pressable({ if (Tracker.hasFineLocation(c)) countdown = true else launcher.launch(basePerms()) },
+            Modifier.gloss(Green, Green, radius = 999.dp)) {
+            Row(Modifier.padding(start = 12.dp, end = 18.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(26.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+                    Text("▶", color = Color.White, fontSize = 12.sp)
+                }
                 Spacer(Modifier.width(8.dp))
-                Text("Los geht's", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                Text("Los geht's", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
             }
         }
     } else {
-        Row(Modifier.padding(bottom = 8.dp).gloss(Color.White, Red, radius = 999.dp).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "rec")
+        val a by pulse.animateFloat(0.35f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700),
+            androidx.compose.animation.core.RepeatMode.Reverse), label = "dot")
+        Row(Modifier.gloss(Color.White, Red, radius = 999.dp).padding(start = 14.dp, end = 16.dp, top = 11.dp, bottom = 11.dp),
             verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(11.dp).clip(CircleShape).background(Red.copy(alpha = a)))
+            Spacer(Modifier.width(8.dp))
+            Text("Aufnahme läuft", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Red)
+        }
+    }
+}
+
+/** Großer Countdown 3 – 2 – 1 – Los!, mit Vibration bei jeder Zahl. */
+@Composable
+private fun Countdown(onDone: () -> Unit) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var n by remember { mutableIntStateOf(3) }
+    val scale = remember { androidx.compose.animation.core.Animatable(1.6f) }
+    LaunchedEffect(Unit) {
+        for (i in 3 downTo 0) {
+            n = i
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+            scale.snapTo(1.7f)
+            scale.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 300f))
+            delay(if (i == 0) 500 else 450)
+        }
+        onDone()
+    }
+    androidx.compose.ui.window.Dialog({}, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+        Box(Modifier.fillMaxSize().background(Color(0xCC0F1A37)), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(220.dp).androidx_scale(scale.value).clip(CircleShape)
+                    .background(androidx.compose.ui.graphics.Brush.radialGradient(if (n == 0) listOf(Color(0xFF7BE495), Green) else listOf(Color(0xFF5B93FF), Blue))),
+                    contentAlignment = Alignment.Center) {
+                    Text(if (n == 0) "Los!" else "$n", color = Color.White, fontSize = if (n == 0) 64.sp else 110.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                Spacer(Modifier.padding(top = 24.dp))
+                Text(if (n == 0) "Aufnahme läuft – viel Spaß!" else "Gleich geht's los …", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+private fun Modifier.androidx_scale(f: Float) = this.scale(f)
+
+/** Live-Karte unten während der Aufnahme: Zeit, Strecke, Tempo und Stopp. */
+@Composable
+fun LiveCard() {
+    val c = LocalContext.current
+    val secs = ((Live.now - Live.since) / 1000).coerceAtLeast(0)
+    val km = Live.meters / 1000.0
+    val pace = if (km > 0.05) (secs / km).toInt() else 0
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(Red))
             Spacer(Modifier.width(8.dp))
-            Text("Aufnahme · %.2f km".format(Locale.GERMANY, meters / 1000.0), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Ink)
-            Spacer(Modifier.width(10.dp))
-            Pressable({ Tracker.stop(c); since = 0L }, Modifier.gloss(Red, Red, radius = 999.dp)) {
-                Text("Stopp", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+            Text("Aufnahme läuft", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Red, modifier = Modifier.weight(1f))
+            Pressable({ Tracker.stop(c); Live.since = 0L }, Modifier.gloss(Red, Red, radius = 999.dp)) {
+                Text("Stopp", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
             }
+        }
+        Spacer(Modifier.padding(top = 10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Tile("%d:%02d".format(secs / 60, secs % 60), "Zeit", YellowTint, YellowDark, Modifier.weight(1f))
+            Tile("%.2f km".format(Locale.GERMANY, km), "Strecke", BlueTint, BlueDark, Modifier.weight(1f))
+            Tile(if (pace > 0) "%d:%02d".format(pace / 60, pace % 60) else "–", "min/km", OrangeTint, OrangeDark, Modifier.weight(1f))
+        }
+        Spacer(Modifier.padding(top = 6.dp))
+        Text("Läuft im Hintergrund weiter, auch wenn die App zu ist.", fontSize = 12.sp, color = Muted)
+    }
+}
+
+/** Oben rechts: Karte an/aus mit kleinem Kartensymbol. */
+@Composable
+fun MapToggle() {
+    val on = MapUi.mapOnly
+    Pressable({ MapUi.mapOnly = !MapUi.mapOnly }, Modifier.gloss(if (on) Blue else Color.White, Blue, radius = 999.dp)) {
+        Row(Modifier.padding(start = 12.dp, end = 16.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.Canvas(Modifier.size(26.dp)) {
+                val w = size.width; val h = size.height
+                val col = if (on) Color.White else Blue
+                if (!on) {
+                    // gefaltete Karte mit Pin
+                    val p = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(w * 0.08f, h * 0.22f); lineTo(w * 0.36f, h * 0.12f); lineTo(w * 0.64f, h * 0.22f); lineTo(w * 0.92f, h * 0.12f)
+                        lineTo(w * 0.92f, h * 0.80f); lineTo(w * 0.64f, h * 0.90f); lineTo(w * 0.36f, h * 0.80f); lineTo(w * 0.08f, h * 0.90f); close()
+                    }
+                    drawPath(p, col.copy(alpha = 0.18f))
+                    drawPath(p, col, style = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.07f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                    drawLine(col, androidx.compose.ui.geometry.Offset(w * 0.36f, h * 0.12f), androidx.compose.ui.geometry.Offset(w * 0.36f, h * 0.80f), w * 0.05f)
+                    drawLine(col, androidx.compose.ui.geometry.Offset(w * 0.64f, h * 0.22f), androidx.compose.ui.geometry.Offset(w * 0.64f, h * 0.90f), w * 0.05f)
+                    drawCircle(Red, w * 0.13f, androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.45f))
+                    drawCircle(Color.White, w * 0.05f, androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.45f))
+                } else {
+                    // Kästen-Symbol: zwei Karten übereinander
+                    val r = androidx.compose.ui.geometry.CornerRadius(w * 0.12f)
+                    drawRoundRect(col, androidx.compose.ui.geometry.Offset(w * 0.1f, h * 0.12f), androidx.compose.ui.geometry.Size(w * 0.8f, h * 0.34f), r)
+                    drawRoundRect(col.copy(alpha = 0.7f), androidx.compose.ui.geometry.Offset(w * 0.1f, h * 0.56f), androidx.compose.ui.geometry.Size(w * 0.8f, h * 0.32f), r)
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(if (on) "Infos zeigen" else "Nur Karte", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = if (on) Color.White else BlueDark)
         }
     }
 }
