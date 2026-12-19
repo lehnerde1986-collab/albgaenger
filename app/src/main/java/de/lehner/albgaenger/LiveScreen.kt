@@ -87,15 +87,29 @@ fun LiveScreen(store: Store, progress: Progress) {
                         factory = { ctx -> createMap(ctx).also { it.controller.setZoom(17.0) } },
                         update = { m ->
                             m.overlays.clear()
-                            val pts = Live.pts.map { GeoPoint(it.first, it.second) }
+                            var pts = Live.pts.map { GeoPoint(it.first, it.second) }
+                            val here = Live.fix?.let { GeoPoint(it.first, it.second) }
+                            if (pts.size < 2 && here != null) pts = listOf(here, here)   // Avatar schon vor dem ersten Meter zeigen
                             if (pts.size > 1) m.overlays.add(RouteOverlay(pts, android.graphics.Color.rgb(26, 115, 232), AvatarCache.get(store)))
-                            pts.lastOrNull()?.let { m.controller.setCenter(it) }
+                            (here ?: pts.lastOrNull())?.let { m.controller.setCenter(it) }
                             m.invalidate()
                         },
                         modifier = Modifier.fillMaxSize(),
                     )
-                    if (Live.pts.size < 2) Text("Warte auf GPS …", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Muted,
-                        modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(999.dp)).background(Color.White).padding(horizontal = 14.dp, vertical = 8.dp))
+                    // GPS-Status oben auf der Karte
+                    val ok = Live.acc in 0f..30f
+                    val fixAge = Live.acc >= 0f
+                    Row(Modifier.align(Alignment.TopStart).padding(10.dp).clip(RoundedCornerShape(999.dp)).background(Color.White)
+                        .padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(9.dp).clip(CircleShape).background(if (ok) Green else if (fixAge) Color(0xFFF2A600) else Muted))
+                        Text(
+                            when {
+                                ok -> "  GPS bereit · ±%d m".format(Live.acc.toInt())
+                                fixAge -> "  GPS wird genauer · ±%d m".format(Live.acc.toInt())
+                                else -> "  GPS wird gesucht …"
+                            }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Ink,
+                        )
+                    }
                 }
                 // Dauer groß
                 Card {

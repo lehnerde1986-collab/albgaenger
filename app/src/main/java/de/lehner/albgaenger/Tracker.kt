@@ -50,6 +50,11 @@ object Tracker {
     fun liveMeters(c: Context) = prefs(c).getFloat("meters", 0f)
     fun isManual(c: Context) = prefs(c).getBoolean("manual", false)
     fun liveSteps(c: Context) = prefs(c).getInt("steps", 0)
+    /** Genauigkeit des letzten GPS-Fixes in Metern, -1 = noch keiner. */
+    fun gpsAccuracy(c: Context) = prefs(c).getFloat("acc", -1f)
+    fun gpsFix(c: Context): Pair<Double, Double>? = prefs(c).getString("fix", null)?.split(",")?.let {
+        try { it[0].toDouble() to it[1].toDouble() } catch (_: Exception) { null }
+    }
 
     fun dir(c: Context) = File(c.filesDir, "tracks").apply { mkdirs() }
 
@@ -139,7 +144,10 @@ class TrackService : Service(), android.hardware.SensorEventListener {
     private val callback = object : LocationCallback() {
         override fun onLocationResult(res: LocationResult) {
             res.locations.forEach { l ->
-                if (l.accuracy > 35f) return@forEach
+                // Jeder Fix zählt fürs „GPS bereit“-Signal, auch wenn er (noch) ungenau ist
+                Tracker.prefs(this@TrackService).edit().putFloat("acc", l.accuracy).putLong("fixAt", System.currentTimeMillis())
+                    .putString("fix", "%.6f,%.6f".format(java.util.Locale.US, l.latitude, l.longitude)).apply()
+                if (l.accuracy > (if (last == null) 50f else 30f)) return@forEach
                 val p = l.latitude to l.longitude
                 val prev = last
                 val d = if (prev == null) 0.0 else haversine(prev, p)
@@ -197,8 +205,19 @@ class TrackService : Service(), android.hardware.SensorEventListener {
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) else startForeground(NOTE_ID, n)
         } catch (_: Exception) { stopSelf(); Tracker.prefs(this).edit().putLong("since", 0L).apply(); return }
-        val req = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 4000L).setMinUpdateDistanceMeters(5f).build()
-        try { LocationServices.getFusedLocationProviderClient(this).requestLocationUpdates(req, callback, Looper.getMainLooper()) } catch (_: Exception) { }
+        Tracker.prefs(this).edit().remove("fix").putFloat("acc", -1f).apply()
+        // Schneller erster Fix: jede Sekunde fragen, nicht auf „besonders genau“ warten
+        val req = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000L)
+            .setMinUpdateIntervalMillis(1000L).setWaitForAccurateLocation(false).setMaxUpdateDelayMillis(0L).build()
+        val fused = LocationServices.getFusedLocationProviderClient(this)
+        try { fused.requestLocationUpdates(req, callback, Looper.getMainLooper()) } catch (_: Exception) { }
+        // Letzte bekannte Position sofort für die Karte (wird nicht als Strecke gezählt)
+        try {
+            fused.lastLocation.addOnSuccessListener { l ->
+                if (l != null && Tracker.prefs(this).getString("fix", null) == null)
+                    Tracker.prefs(this).edit().putString("fix", "%.6f,%.6f".format(java.util.Locale.US, l.latitude, l.longitude)).apply()
+            }
+        } catch (_: Exception) { }
         handler.postDelayed(watchdog, 30_000L)
         stepBase = -1f
         Tracker.prefs(this).edit().putInt("steps", 0).apply()

@@ -54,6 +54,8 @@ object Live {
     var pts by mutableStateOf<List<Pair<Double, Double>>>(emptyList())
     var now by mutableLongStateOf(System.currentTimeMillis())
     var steps by mutableIntStateOf(0)
+    var acc by mutableFloatStateOf(-1f)
+    var fix by mutableStateOf<Pair<Double, Double>?>(null)
     var hr by mutableStateOf<Pair<Long, java.time.Instant>?>(null)
     /** Großer Aufnahme-Bildschirm offen? */
     var open by mutableStateOf(false)
@@ -62,6 +64,8 @@ object Live {
         since = Tracker.runningSince(c)
         meters = Tracker.liveMeters(c)
         steps = Tracker.liveSteps(c)
+        acc = Tracker.gpsAccuracy(c)
+        fix = Tracker.gpsFix(c)
         now = System.currentTimeMillis()
         pts = if (since == 0L) emptyList() else try {
             java.io.File(Tracker.dir(c), "$since.part").takeIf { it.exists() }?.readText()?.split(";")?.mapNotNull {
@@ -94,7 +98,9 @@ fun TrackButton() {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (Tracker.hasFineLocation(c)) countdown = true
     }
-    if (countdown) Countdown { countdown = false; Tracker.start(c, manual = true); Live.since = System.currentTimeMillis(); Live.open = true }
+    // GPS schon während des Countdowns einschalten, damit es beim „Los!“ meist schon bereit ist
+    LaunchedEffect(countdown) { if (countdown) Tracker.start(c, manual = true) }
+    if (countdown) Countdown { countdown = false; Live.since = maxOf(Live.since, Tracker.runningSince(c), 1L); Live.open = true }
     if (Live.since == 0L) {
         Pressable({ if (Tracker.hasFineLocation(c)) countdown = true else launcher.launch(basePerms()) },
             Modifier.gloss(Green, Green, radius = 999.dp)) {
