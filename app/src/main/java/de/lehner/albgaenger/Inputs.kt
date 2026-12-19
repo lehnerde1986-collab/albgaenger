@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -176,7 +177,7 @@ private fun FlowChips(items: List<Int>, sel: Int, accent: Color, onPick: (Int) -
 @Composable
 fun PadSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { onDismiss() }.imePadding(), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { onDismiss() }.systemBarsPadding().imePadding(), contentAlignment = Alignment.Center) {
             Column(
                 Modifier.padding(16.dp).widthIn(max = 360.dp).fillMaxWidth().heightIn(max = 760.dp)
                     .shadow(24.dp, RoundedCornerShape(32.dp))
@@ -185,7 +186,7 @@ fun PadSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit)
                     .border(1.dp, Color.White, RoundedCornerShape(32.dp))
                     .clickable(remember { MutableInteractionSource() }, null) {}
                     .verticalScroll(rememberScrollState())
-                    .padding(18.dp),
+                    .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 30.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 content = content,
             )

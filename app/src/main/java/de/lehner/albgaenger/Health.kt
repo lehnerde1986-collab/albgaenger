@@ -65,7 +65,7 @@ class Health(private val context: Context, private val store: Store) {
         val from = LocalDate.of(2026, 10, 1).atStartOfDay(zone).toInstant()
         val to = Instant.now()
         val known = store.walks().associateBy { it.id }
-        val reread = store.dataVersion < 6
+        val reread = store.dataVersion < 7
         var oldest = Long.MAX_VALUE
         var added = 0
         var token: String? = null
@@ -90,7 +90,7 @@ class Health(private val context: Context, private val store: Store) {
             }
             token = resp.pageToken
         } while (!token.isNullOrEmpty())
-        store.dataVersion = 6
+        store.dataVersion = 7
         try { syncMonthlySteps() } catch (_: Exception) { }
         try { syncToday() } catch (_: Exception) { }
         if (oldest != Long.MAX_VALUE) store.oldestSeen = oldest
@@ -132,7 +132,7 @@ class Health(private val context: Context, private val store: Store) {
     suspend fun checkDay(day: LocalDate): StepCheck {
         val zone = ZoneId.systemDefault()
         val start = day.atStartOfDay(zone).toInstant()
-        val end = minOf(day.plusDays(1).atStartOfDay(zone).toInstant(), Instant.now())
+        val end = day.plusDays(1).atStartOfDay(zone).toInstant()
         val minutes = HashMap<Long, HashMap<String, Long>>()
         val perSource = HashMap<String, Long>()
         val lastEnd = HashMap<String, Instant>()
@@ -205,6 +205,25 @@ class Health(private val context: Context, private val store: Store) {
         maxOf(sh, perOrigin.values.maxOrNull() ?: 0L)
     } catch (_: Exception) { null }
 
+    /**
+     * Schritte während einer Aktivität. Tages-Sammeleinträge (z. B. Samsung Health 0:00–23:59) werden übersprungen,
+     * weil man daraus nicht ablesen kann, wann die Schritte gemacht wurden. Pro Quelle summiert, die stärkste zählt.
+     */
+    private suspend fun sessionSteps(start: Instant, end: Instant): Long? = try {
+        val perOrigin = HashMap<String, Long>()
+        var token: String? = null
+        do {
+            val r = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(start, end), pageToken = token, pageSize = 5000))
+            r.records.forEach {
+                if (java.time.Duration.between(it.startTime, it.endTime).toMinutes() > 180) return@forEach
+                val k = it.metadata.dataOrigin.packageName
+                perOrigin[k] = (perOrigin[k] ?: 0L) + it.count
+            }
+            token = r.pageToken
+        } while (!token.isNullOrEmpty())
+        perOrigin.values.maxOrNull()?.takeIf { it > 0 }
+    } catch (_: Exception) { null }
+
     /** Alle Quellen einfach zusammengezählt – nur zum Vergleich in der Prüfansicht. */
     private suspend fun hcStepsAll(start: Instant, end: Instant): Long? = try {
         client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(start, end)))[StepsRecord.COUNT_TOTAL]
@@ -220,7 +239,7 @@ class Health(private val context: Context, private val store: Store) {
         val res = client.aggregateGroupByPeriod(
             androidx.health.connect.client.request.AggregateGroupByPeriodRequest(
                 setOf(StepsRecord.COUNT_TOTAL),
-                TimeRangeFilter.between(startDay.atStartOfDay(), java.time.LocalDateTime.now()),
+                TimeRangeFilter.between(startDay.atStartOfDay(), LocalDate.now(zone).plusDays(1).atStartOfDay()),
                 java.time.Period.ofDays(1),
                 dataOriginFilter = setOf(androidx.health.connect.client.records.metadata.DataOrigin(SAMSUNG)),
             ),
@@ -232,7 +251,7 @@ class Health(private val context: Context, private val store: Store) {
         var token: String? = null
         do {
             val r = client.readRecords(ReadRecordsRequest(StepsRecord::class,
-                TimeRangeFilter.between(startDay.atStartOfDay(zone).toInstant(), Instant.now()), pageToken = token, pageSize = 5000))
+                TimeRangeFilter.between(startDay.atStartOfDay(zone).toInstant(), LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant()), pageToken = token, pageSize = 5000))
             r.records.forEach {
                 if (it.metadata.dataOrigin.packageName == SAMSUNG) return@forEach
                 val d = it.startTime.atZone(zone).toLocalDate().toString()
@@ -251,7 +270,7 @@ class Health(private val context: Context, private val store: Store) {
     suspend fun syncToday() {
         val zone = ZoneId.systemDefault()
         val start = LocalDate.now(zone).atStartOfDay(zone).toInstant()
-        hcSteps(start, Instant.now())?.let { store.todaySteps = it; return }
+        hcSteps(start, LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant())?.let { store.todaySteps = it; return }
         val minutes = HashMap<Long, HashMap<String, Long>>()
         var token: String? = null
         do {
@@ -286,7 +305,7 @@ class Health(private val context: Context, private val store: Store) {
             } while (!token.isNullOrEmpty())
         } catch (_: Exception) { }
         if (phone == 0L) phone = other
-        val merged = hcSteps(s.startTime, s.endTime) ?: total(minutes)
+        val merged = sessionSteps(s.startTime, s.endTime) ?: total(minutes)
 
         // Route
         var route: List<Pair<Double, Double>> = emptyList()
