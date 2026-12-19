@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val store = Store(this).also { it.migrateGoal() }
+        Tracker.register(this)
         store.gameStart // Spielstart beim ersten Öffnen festhalten
         val health = Health(this, store)
         StepsWorker.schedule(this)
@@ -401,6 +402,7 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                     PrimaryButton("Mit Health Connect verbinden", connect)
                 }
             } else if (last != null) {
+                TrackButton()
                 if (store.weighInDue && store.weights.isNotEmpty()) {
                     Row(
                         Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(999.dp)).background(Green).clickable { onWeigh() }
@@ -658,6 +660,7 @@ fun MeTab(
 
         Section("Ziele & Erinnerung", Color(0xFFF2A600), "Tagesziel %,d Schritte · Wiegen sonntags %02d:%02d Uhr".format(Locale.GERMANY, store.dailyGoal, store.reminderHour, store.reminderMinute)) { GoalsCard(store) }
 
+        Section("Strecke aufzeichnen", Green, if (Tracker.autoEnabled(LocalContext.current)) "automatisch an" else "nur per Knopf") { TrackSettings() }
         Section("Startpunkt", Red, if (store.homeSet) "gesetzt" else "noch nicht gesetzt") {
             Card {
                 val home = homePoint(store, walks)

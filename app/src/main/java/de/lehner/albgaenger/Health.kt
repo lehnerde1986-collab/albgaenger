@@ -93,6 +93,7 @@ class Health(private val context: Context, private val store: Store) {
         store.dataVersion = 7
         try { syncMonthlySteps() } catch (_: Exception) { }
         try { syncToday() } catch (_: Exception) { }
+        try { attachTracks() } catch (_: Exception) { }
         if (oldest != Long.MAX_VALUE) store.oldestSeen = oldest
         try { store.historyGranted = granted().contains(HISTORY_PERMISSION) } catch (_: Exception) { }
         return added
@@ -360,12 +361,46 @@ class Health(private val context: Context, private val store: Store) {
             phoneSteps = phone,
             mergedSteps = merged,
             stroller = old?.stroller ?: 0,
-            hasRoute = route.isNotEmpty(),
+            hasRoute = route.isNotEmpty() || store.route(s.metadata.id).size > 1,
             routeNeedsConsent = needsConsent && route.isEmpty(),
         )
     }
 
     /** Wird aufgerufen, wenn der Nutzer die Route eines einzelnen Spaziergangs freigegeben hat. */
+    /**
+     * Eigene GPS-Aufnahmen an die Spaziergänge aus Samsung Health hängen.
+     * Passt keine Aktivität (auch nach 2 Stunden nicht), wird die Aufnahme ein eigener Spaziergang.
+     */
+    suspend fun attachTracks() {
+        val now = System.currentTimeMillis()
+        val pad = 2 * 60_000L
+        Tracker.tracks(context).forEach { t ->
+            val walks = store.walks()
+            val match = walks.filter { it.start - pad < t.end && it.end + pad > t.start }
+                .maxByOrNull { minOf(it.end, t.end) - maxOf(it.start, t.start) }
+            if (match != null) {
+                if (!match.hasRoute) {
+                    val pts = t.pts.filter { it.third in (match.start - pad)..(match.end + pad) }.map { it.first to it.second }
+                    if (pts.size > 1) {
+                        store.saveRoute(match.id, pts)
+                        store.upsert(match.copy(hasRoute = true, routeNeedsConsent = false, distanceM = if (match.distanceM > 0) match.distanceM else routeLength(pts)))
+                    }
+                }
+                t.file.renameTo(java.io.File(t.file.parentFile, t.file.nameWithoutExtension + ".done"))
+            } else if (now - t.end > 2 * 3_600_000L) {
+                val pts = t.pts.map { it.first to it.second }
+                val dist = routeLength(pts)
+                val secs = ((t.end - t.start) / 1000).coerceAtLeast(1)
+                val id = "albg-${t.start}"
+                store.saveRoute(id, pts)
+                val steps = try { sessionSteps(Instant.ofEpochMilli(t.start), Instant.ofEpochMilli(t.end)) ?: 0L } catch (_: Exception) { 0L }
+                store.upsert(Walk(id, t.start, t.end, running = dist / secs > 2.2, distanceM = dist, watchSteps = 0, phoneSteps = 0,
+                    stroller = 0, hasRoute = true, routeNeedsConsent = false, mergedSteps = steps))
+                t.file.renameTo(java.io.File(t.file.parentFile, t.file.nameWithoutExtension + ".done"))
+            }
+        }
+    }
+
     fun applyRoute(id: String, route: ExerciseRoute) {
         val pts = route.route.map { it.latitude to it.longitude }
         if (pts.isEmpty()) return

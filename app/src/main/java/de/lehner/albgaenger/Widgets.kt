@@ -52,12 +52,18 @@ class StepsWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
     override suspend fun doWork(): Result {
         val store = Store(applicationContext).also { it.migrateGoal() }
         try { Health(applicationContext, store).syncToday() } catch (_: Exception) { }
+        try { Health(applicationContext, store).attachTracks() } catch (_: Exception) { }
+        Tracker.register(applicationContext)
         WidgetDraw.updateAll(applicationContext)
         try { WeighReminder.check(applicationContext, store) } catch (_: Exception) { }
         return Result.success()
     }
 
     companion object {
+        fun runNow(context: Context) {
+            WorkManager.getInstance(context).enqueue(androidx.work.OneTimeWorkRequestBuilder<StepsWorker>().build())
+        }
+
         fun schedule(context: Context) {
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 "albgaenger-steps", ExistingPeriodicWorkPolicy.KEEP,

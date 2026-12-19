@@ -1,0 +1,244 @@
+package de.lehner.albgaenger
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.ActivityRecognition
+import com.google.android.gms.location.ActivityTransition
+import com.google.android.gms.location.ActivityTransitionRequest
+import com.google.android.gms.location.ActivityTransitionResult
+import com.google.android.gms.location.DetectedActivity
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import java.io.File
+
+/**
+ * Eigene GPS-Aufzeichnung, weil Samsung Health seine Strecken nicht an andere Apps weitergibt.
+ *
+ * Automatisch: Android meldet „läuft/geht los“ (Bewegungserkennung, stromsparend). Dann startet die Aufzeichnung.
+ * Meldet Android „steht wieder“, endet sie nach 3 Minuten ohne neue Bewegung (kurzes Stehenbleiben schadet nicht).
+ * Aufnahmen unter 3 Minuten oder 300 m werden verworfen.
+ * Per Knopf: „Los geht's“ startet, „Stopp“ beendet.
+ * Die Punkte landen in files/tracks/<start>.txt und werden beim Abgleich an den Spaziergang aus Samsung Health gehängt.
+ */
+object Tracker {
+    const val MIN_MS = 3 * 60_000L
+    const val MIN_M = 300.0
+    private const val PREFS = "tracker"
+
+    fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    fun autoEnabled(c: Context) = prefs(c).getBoolean("auto", false)
+    fun setAuto(c: Context, on: Boolean) { prefs(c).edit().putBoolean("auto", on).apply(); if (on) register(c) else unregister(c) }
+    fun runningSince(c: Context) = prefs(c).getLong("since", 0L)
+    fun liveMeters(c: Context) = prefs(c).getFloat("meters", 0f)
+    fun isManual(c: Context) = prefs(c).getBoolean("manual", false)
+
+    fun dir(c: Context) = File(c.filesDir, "tracks").apply { mkdirs() }
+
+    fun hasActivityPermission(c: Context) = Build.VERSION.SDK_INT < 29 ||
+        ContextCompat.checkSelfPermission(c, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+    fun hasFineLocation(c: Context) = ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    fun hasBackgroundLocation(c: Context) = Build.VERSION.SDK_INT < 29 ||
+        ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun pending(c: Context) = PendingIntent.getBroadcast(
+        c, 7, Intent(c, MoveReceiver::class.java).setAction(MoveReceiver.ACTION),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+    )
+
+    /** Bewegungserkennung anmelden (nach Neustart und App-Update erneut nötig). */
+    @SuppressLint("MissingPermission")
+    fun register(c: Context) {
+        if (!autoEnabled(c) || !hasActivityPermission(c)) return
+        val types = listOf(DetectedActivity.WALKING, DetectedActivity.RUNNING, DetectedActivity.ON_FOOT)
+        val list = types.flatMap { t ->
+            listOf(ActivityTransition.ACTIVITY_TRANSITION_ENTER, ActivityTransition.ACTIVITY_TRANSITION_EXIT).map {
+                ActivityTransition.Builder().setActivityType(t).setActivityTransition(it).build()
+            }
+        }
+        try { ActivityRecognition.getClient(c).requestActivityTransitionUpdates(ActivityTransitionRequest(list), pending(c)) } catch (_: Exception) { }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun unregister(c: Context) {
+        try { ActivityRecognition.getClient(c).removeActivityTransitionUpdates(pending(c)) } catch (_: Exception) { }
+    }
+
+    fun start(c: Context, manual: Boolean) {
+        if (!hasFineLocation(c)) return
+        val i = Intent(c, TrackService::class.java).setAction(if (manual) TrackService.START_MANUAL else TrackService.START_AUTO)
+        try { ContextCompat.startForegroundService(c, i) } catch (_: Exception) { }
+    }
+
+    fun stop(c: Context) {
+        try { c.startService(Intent(c, TrackService::class.java).setAction(TrackService.STOP)) } catch (_: Exception) { }
+    }
+
+    fun stillSoon(c: Context) {
+        if (runningSince(c) == 0L) return
+        try { c.startService(Intent(c, TrackService::class.java).setAction(TrackService.STILL)) } catch (_: Exception) { }
+    }
+
+    /** Eine gespeicherte Aufnahme: Zeitpunkte und Punkte. */
+    data class Track(val file: File, val start: Long, val end: Long, val pts: List<Triple<Double, Double, Long>>)
+
+    fun tracks(c: Context): List<Track> = dir(c).listFiles { f -> f.name.endsWith(".txt") }.orEmpty().mapNotNull { f ->
+        val pts = f.readText().split(";").mapNotNull {
+            val p = it.split(","); if (p.size < 3) null else try { Triple(p[0].toDouble(), p[1].toDouble(), p[2].toLong()) } catch (_: Exception) { null }
+        }
+        if (pts.size < 2) null else Track(f, pts.first().third, pts.last().third, pts)
+    }
+}
+
+/** Empfängt „geht los / steht wieder“ von der Bewegungserkennung. */
+class MoveReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, intent: Intent) {
+        if (!ActivityTransitionResult.hasResult(intent)) return
+        val r = ActivityTransitionResult.extractResult(intent) ?: return
+        val last = r.transitionEvents.lastOrNull() ?: return
+        if (last.transitionType == ActivityTransition.ACTIVITY_TRANSITION_ENTER) Tracker.start(c, manual = false)
+        else Tracker.stillSoon(c)
+    }
+    companion object { const val ACTION = "de.lehner.albgaenger.MOVE" }
+}
+
+/** Nach Neustart oder Update die Bewegungserkennung wieder anmelden. */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, intent: Intent) = Tracker.register(c)
+}
+
+class TrackService : Service() {
+    private val handler = Handler(Looper.getMainLooper())
+    private var file: File? = null
+    private var since = 0L
+    private var meters = 0.0
+    private var last: Pair<Double, Double>? = null
+    private var lastMoveAt = 0L
+    private var manual = false
+    private var stillAt = 0L
+
+    private val callback = object : LocationCallback() {
+        override fun onLocationResult(res: LocationResult) {
+            res.locations.forEach { l ->
+                if (l.accuracy > 35f) return@forEach
+                val p = l.latitude to l.longitude
+                val prev = last
+                val d = if (prev == null) 0.0 else haversine(prev, p)
+                if (prev != null && d < 5.0) return@forEach        // Zittern im Stand ignorieren
+                if (prev != null) { meters += d; lastMoveAt = System.currentTimeMillis(); stillAt = 0L }
+                last = p
+                file?.appendText("%.6f,%.6f,%d;".format(java.util.Locale.US, p.first, p.second, l.time))
+            }
+            Tracker.prefs(this@TrackService).edit().putFloat("meters", meters.toFloat()).apply()
+            notifyNow()
+        }
+    }
+
+    private val watchdog = object : Runnable {
+        override fun run() {
+            val now = System.currentTimeMillis()
+            val idle = now - maxOf(lastMoveAt, since)
+            // Auto: 3 Min. nach „steht wieder“ oder 5 Min. ohne Bewegung beenden. Knopf: nach 30 Min. Stillstand.
+            if ((!manual && stillAt > 0 && now - stillAt > Tracker.MIN_MS) || (!manual && idle > 5 * 60_000L) || (manual && idle > 30 * 60_000L)) finish()
+            else handler.postDelayed(this, 30_000L)
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            STOP -> { finish(); return START_NOT_STICKY }
+            STILL -> { if (!manual) stillAt = System.currentTimeMillis(); return START_STICKY }
+            START_MANUAL, START_AUTO -> {
+                if (since != 0L) { if (intent.action == START_MANUAL) manual = true; stillAt = 0L; return START_STICKY }
+                manual = intent.action == START_MANUAL
+                begin()
+            }
+        }
+        return START_STICKY
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun begin() {
+        since = System.currentTimeMillis()
+        lastMoveAt = since
+        meters = 0.0
+        file = File(Tracker.dir(this), "$since.part")
+        Tracker.prefs(this).edit().putLong("since", since).putFloat("meters", 0f).putBoolean("manual", manual).apply()
+        val n = note()
+        try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) else startForeground(NOTE_ID, n)
+        } catch (_: Exception) { stopSelf(); Tracker.prefs(this).edit().putLong("since", 0L).apply(); return }
+        val req = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 4000L).setMinUpdateDistanceMeters(5f).build()
+        try { LocationServices.getFusedLocationProviderClient(this).requestLocationUpdates(req, callback, Looper.getMainLooper()) } catch (_: Exception) { }
+        handler.postDelayed(watchdog, 30_000L)
+    }
+
+    private fun finish() {
+        handler.removeCallbacks(watchdog)
+        try { LocationServices.getFusedLocationProviderClient(this).removeLocationUpdates(callback) } catch (_: Exception) { }
+        val f = file
+        val dur = System.currentTimeMillis() - since
+        if (f != null && f.exists()) {
+            if (dur >= Tracker.MIN_MS && meters >= Tracker.MIN_M) f.renameTo(File(f.parentFile, "$since.txt")) else f.delete()
+        }
+        file = null
+        since = 0L
+        Tracker.prefs(this).edit().putLong("since", 0L).putFloat("meters", 0f).apply()
+        StepsWorker.runNow(this)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(watchdog)
+        super.onDestroy()
+    }
+
+    private fun note(): android.app.Notification {
+        val nm = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null)
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Strecke aufzeichnen", NotificationManager.IMPORTANCE_LOW))
+        val open = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val stop = PendingIntent.getService(this, 2, Intent(this, TrackService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
+        return NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_fg_v0)
+            .setContentTitle("Albgänger zeichnet deinen Weg auf")
+            .setContentText("%.2f km".format(java.util.Locale.GERMANY, meters / 1000.0))
+            .setOngoing(true).setOnlyAlertOnce(true)
+            .setContentIntent(open)
+            .addAction(0, "Stopp", stop)
+            .build()
+    }
+
+    private fun notifyNow() {
+        try { getSystemService(NotificationManager::class.java).notify(NOTE_ID, note()) } catch (_: Exception) { }
+    }
+
+    companion object {
+        const val START_AUTO = "start_auto"
+        const val START_MANUAL = "start_manual"
+        const val STOP = "stop"
+        const val STILL = "still"
+        private const val CHANNEL = "aufzeichnung"
+        private const val NOTE_ID = 42
+    }
+}
