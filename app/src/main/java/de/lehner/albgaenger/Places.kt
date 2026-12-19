@@ -127,7 +127,7 @@ class Progress(private val store: Store, private val walks: List<Walk>, chestTic
             val inRound = walks.filter { store.counts(it) && it.end >= a && it.end < b }
             val stampCount = if (a == from) stamps.size else Progress(store, inRound, from = a, withPoints = false).stamps.size
             Math.round((inRound.sumOf { Points.forWalk(it) } + stampCount * Places.STAMP_POINTS) * mult).toInt()
-        } + questPoints
+        } + questPoints + Training.points(store.context)
     }
 
     // ---------------------------------------------------------------- Gesamtfortschritt der Runde
@@ -177,6 +177,7 @@ class Progress(private val store: Store, private val walks: List<Walk>, chestTic
     data class Badge(val name: String, val hint: String, val earned: Boolean, val color: Long, val icon: String)
 
     fun badges(): List<Badge> {
+        val trainings = Training.sessions(store.context).count { !it.test }
         val streak = maxStreak()
         val km = game.sumOf { it.km }
         val all4 = Places.villages.all { v -> villages.any { it.first.name == v.name } }
@@ -198,6 +199,10 @@ class Progress(private val store: Store, private val walks: List<Walk>, chestTic
             Badge("Kinderwagen-Profi", "10 Touren mit Kinderwagen", game.count { it.stroller == 1 } >= 10, 0xFFFBBC05, "stroller"),
             Badge("Rund um Sonnenbühl", "Alle 4 Verbindungen zwischen den Orten laufen (${linksDone.size}/4)", linksDone.size == Places.links.size, 0xFF34A853, "route"),
             Badge("5 km gejoggt", "Einen Lauf über 5 km", game.any { it.running && it.km >= 5 }, 0xFFFF7A00, "run"),
+            Badge("Erstes Training", "Ein Krafttraining machen", trainings >= 1, 0xFFEA4335, "flame"),
+            Badge("Echter Liegestütz", "Liegestütze auf Stufe „Normal“", Training.level(store.context, "push") >= 3, 0xFF4285F4, "run"),
+            Badge("1 Minute Plank", "Plank-Stufe „Unterarm · 60 s“", Training.level(store.context, "plank") >= 3, 0xFFEA4335, "flame"),
+            Badge("10 Trainings", "Zehnmal Krafttraining", trainings >= 10, 0xFF34A853, "flame"),
         )
         return list
     }

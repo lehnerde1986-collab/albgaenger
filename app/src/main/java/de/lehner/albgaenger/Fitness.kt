@@ -87,7 +87,7 @@ private class FitCalc(val store: Store, walks: List<Walk>) {
 }
 
 @Composable
-fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit) {
+fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivities: () -> Unit = {}) {
     val c = LocalContext.current
     val f = remember(walks) { FitCalc(store, walks) }
     var hrDaily by remember { mutableStateOf<Map<LocalDate, Long>>(emptyMap()) }
@@ -106,7 +106,12 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Fitness", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Statistik", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
+                Pressable(onActivities, Modifier.gloss(Color.White, Ink, radius = 999.dp)) {
+                    Text("Aktivitäten ›", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+                }
+            }
             RingsCard(f)
             MinutesCard(f)
             HistoryCard(f)
@@ -485,3 +490,7 @@ private fun BodyCard(f: FitCalc, sleep: Map<LocalDate, Long>?, connect: () -> Un
         }
     }
 }
+
+/** Die Ringe für die Startseite „Heute“. */
+@Composable
+fun TodayRings(store: Store) { RingsCard(remember { FitCalc(store, store.walks()) }) }

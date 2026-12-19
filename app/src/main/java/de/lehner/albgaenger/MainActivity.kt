@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -134,23 +135,24 @@ class MainActivity : ComponentActivity() {
         val health = Health(this, store)
         StepsWorker.schedule(this)
         val openWeigh = intent?.getBooleanExtra("weigh", false) == true
+        val openTraining = intent?.getBooleanExtra("training", false) == true
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 5)
         }
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Blue, background = Ground, surface = Color.White)) {
-                App(store, health, openWeigh)
+                App(store, health, openWeigh, openTraining)
             }
         }
     }
 }
 
 @Composable
-fun App(store: Store, health: Health, openWeigh: Boolean = false) {
+fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by remember { mutableIntStateOf(if (openTraining) 6 else 5) }
     var walks by remember { mutableStateOf(store.walks()) }
     var connected by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
@@ -246,12 +248,14 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false) {
         Box(Modifier.padding(top = pad.calculateTopPadding()).fillMaxSize()) {
             when (tab) {
                 0 -> MapTab(store, walks, progress, connected, ::connect, onStroller = { id, v -> store.setStroller(id, v); reload() },
-                    tick = profileTick, onWeigh = { showWeigh = true }, onOpen = { openWalk = it })
+                    tick = profileTick, onWeigh = { showWeigh = true }, onOpen = { openWalk = it }, onBadges = { tab = 2 })
                 1 -> WalksTab(store, walks, connected, status, ::connect, ::sync,
                     onStroller = { id, v -> store.setStroller(id, v); reload() },
                     onRoute = { id -> routeFor = id; routeLauncher.launch(id) },
                     onOpen = { openWalk = it })
-                4 -> FitnessTab(store, walks, ::connect)
+                4 -> FitnessTab(store, walks, ::connect, onActivities = { tab = 1 })
+                5 -> TodayTab(store, progress, onWalk = { tab = 0 })
+                6 -> TrainingTab(store)
                 2 -> BadgesTab(store, walks, progress, onChest = { key -> store.openChest(key); chestTick++ }, tick = profileTick)
                 else -> MeTab(store, walks, progress, connected, status, update, updateMsg, ::connect, ::sync,
                     onIcon = { v -> store.iconVariant = v; AppIcon.set(context, v) },
@@ -286,6 +290,11 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false) {
                 androidx.activity.compose.BackHandler { Live.open = false }
                 LiveScreen(store, progress)
             }
+            androidx.compose.animation.AnimatedVisibility(TrainingRun.open,
+                enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
+                TrainingRunner(store)
+            }
             walks.firstOrNull { it.id == openWalk }?.let { w ->
                 ActivityDetail(store, w, onClose = { openWalk = null },
                     onStroller = { id, v -> store.setStroller(id, v); reload() },
@@ -304,7 +313,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false) {
 
 @Composable
 fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boolean, connect: () -> Unit, onStroller: (String, Int) -> Unit,
-           tick: Int, onWeigh: () -> Unit, onOpen: (String) -> Unit = {}) {
+           tick: Int, onWeigh: () -> Unit, onOpen: (String) -> Unit = {}, onBadges: () -> Unit = {}) {
     var showStreak by remember { mutableStateOf(false) }
     if (showStreak) ProgressSheet(store, walks, progress, onOpen = { showStreak = false; onOpen(it) }, onDismiss = { showStreak = false })
     val points = progress.points
@@ -440,6 +449,10 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
         ) {
             TrackButton()
             Spacer(Modifier.weight(1f))
+            Pressable({ onBadges() }, Modifier.size(46.dp).gloss(Color.White, Color(0xFFF2A600), radius = 23.dp)) {
+                Icon(Icons.Filled.Star, "Abzeichen", tint = Color(0xFFF2A600), modifier = Modifier.size(24.dp))
+            }
+            Spacer(Modifier.width(8.dp))
             MapToggle()
         }
     }
@@ -778,10 +791,12 @@ fun Card(bg: Color = Color.White, content: @Composable () -> Unit) {
 @Composable
 fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
     val items = listOf(
-        Triple("Karte", Icons.Filled.Place, 0), Triple("Aktivitäten", Icons.Filled.List, 1),
-        Triple("Fitness", Icons.Filled.Favorite, 4),
-        Triple("Abzeichen", Icons.Filled.Star, 2), Triple("Ich", Icons.Filled.Person, 3),
+        Triple("Heute", Icons.Filled.Home, 5), Triple("Karte", Icons.Filled.Place, 0),
+        Triple("Training", Icons.Filled.Star, 6), Triple("Statistik", Icons.Filled.Favorite, 4),
+        Triple("Ich", Icons.Filled.Person, 3),
     )
+    // Abzeichen gehören zur Karte, Aktivitäten zur Statistik
+    val sel = when (tab) { 2 -> 0; 1 -> 4; else -> tab }
     Row(
         modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp).fillMaxWidth().height(72.dp)
             .shadow(14.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp)).background(Color.White).padding(horizontal = 8.dp),
@@ -789,9 +804,9 @@ fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
     ) {
         items.forEach { (label, icon, i) ->
             val t = TabTheme.all[i]
-            Box(Modifier.weight(if (tab == i) 1.6f else 1f).fillMaxHeight().clip(RoundedCornerShape(999.dp)).clickable { onTab(i) },
+            Box(Modifier.weight(if (sel == i) 1.6f else 1f).fillMaxHeight().clip(RoundedCornerShape(999.dp)).clickable { onTab(i) },
                 contentAlignment = Alignment.Center) {
-                if (tab == i) {
+                if (sel == i) {
                     Row(
                         Modifier.clip(RoundedCornerShape(999.dp)).then(
                             if (i == 4) Modifier.background(Ink) else Modifier.background(t.strong),
@@ -799,11 +814,13 @@ fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (i == 4) Box(Modifier.size(26.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) { PulseRing(22.dp) }
+                        else if (i == 6) Dumbbell(22.dp, Color.White)
                         else Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
                     }
                 } else if (i == 4) PulseRing(28.dp)
+                else if (i == 6) Dumbbell(28.dp, t.strong)
                 else Icon(icon, label, tint = t.strong, modifier = Modifier.size(26.dp))
             }
         }
@@ -1097,6 +1114,8 @@ data class TabTheme(val strong: Color, val dark: Color, val soft: Color, val bg:
             TabTheme(Color(0xFFF2A600), Color(0xFF8A5A00), Color(0xFFFCEBB8), Color(0xFFFEF6E0)),
             TabTheme(Green, GreenDark, Color(0xFFCFEBD8), Color(0xFFEAF6EE)),
             TabTheme(Color(0xFFEA4335), Ink, Color(0xFFDCE8FD), Ground),
+            TabTheme(Color(0xFFF2A600), Color(0xFF8A5A00), Color(0xFFFCEBB8), Ground),   // Heute
+            TabTheme(Color(0xFFEA4335), Color(0xFFB3261E), Color(0xFFFADBD7), Ground),   // Training
         )
     }
 }
@@ -1567,5 +1586,19 @@ fun PulseRing(size: androidx.compose.ui.unit.Dp) {
         pts.forEachIndexed { i, (x, y) -> if (i == 0) p.moveTo(x * u, y * u) else p.lineTo(x * u, y * u) }
         drawPath(p, Ink, style = androidx.compose.ui.graphics.drawscope.Stroke(1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round,
             join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    }
+}
+
+/** Hantel-Symbol für den Reiter Training. */
+@Composable
+fun Dumbbell(size: androidx.compose.ui.unit.Dp, color: Color) {
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val u = this.size.width / 24f
+        val r = androidx.compose.ui.geometry.CornerRadius(1.2f * u)
+        drawRoundRect(color, androidx.compose.ui.geometry.Offset(2f * u, 8f * u), androidx.compose.ui.geometry.Size(3.2f * u, 8f * u), r)
+        drawRoundRect(color, androidx.compose.ui.geometry.Offset(5.6f * u, 5.5f * u), androidx.compose.ui.geometry.Size(3.4f * u, 13f * u), r)
+        drawRoundRect(color, androidx.compose.ui.geometry.Offset(9f * u, 10.6f * u), androidx.compose.ui.geometry.Size(6f * u, 2.8f * u), r)
+        drawRoundRect(color, androidx.compose.ui.geometry.Offset(15f * u, 5.5f * u), androidx.compose.ui.geometry.Size(3.4f * u, 13f * u), r)
+        drawRoundRect(color, androidx.compose.ui.geometry.Offset(18.8f * u, 8f * u), androidx.compose.ui.geometry.Size(3.2f * u, 8f * u), r)
     }
 }

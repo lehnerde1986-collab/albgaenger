@@ -23,7 +23,7 @@ object Quests {
 
     private class Def(val id: Int, val title: String, val target: Double, val fmt: (Double, Double) -> String, val calc: (Ctx) -> Double)
 
-    private class Ctx(val week: List<Walk>, val newCells: Int, val villagesHit: Int, val zone: ZoneId)
+    private class Ctx(val week: List<Walk>, val newCells: Int, val villagesHit: Int, val zone: ZoneId, val trainings: Int = 0, val levelUps: Int = 0)
 
     private fun km(v: Double, t: Double) = "%.1f von %.0f km".format(Locale.GERMANY, min(v, t), t)
     private fun count(v: Double, t: Double) = "${min(v, t).toInt()} von ${t.toInt()}"
@@ -52,6 +52,8 @@ object Quests {
             for (d in days) { run = if (prev != null && prev.plusDays(1) == d) run + 1 else 1; best = maxOf(best, run); prev = d }
             best.toDouble()
         },
+        Def(10, "2 Krafttrainings machen", 2.0, ::count) { c -> c.trainings.toDouble() },
+        Def(11, "Im Training eine Stufe aufsteigen", 1.0, ::count) { c -> c.levelUps.toDouble() },
     )
 
     fun weekStart(date: LocalDate): LocalDate = date.with(DayOfWeek.MONDAY)
@@ -67,6 +69,7 @@ object Quests {
             if (out.size == 3) break
             if (d.id == 0 && out.any { it.id == 3 }) continue
             if (d.id == 3 && out.any { it.id == 0 }) continue
+            if (d.id >= 10 && out.any { it.id >= 10 }) continue
             out.add(d)
         }
         return out
@@ -88,7 +91,8 @@ object Quests {
                 Places.villages.forEach { v -> if (haversine(p, v.lat to v.lon) <= v.radiusM) villages.add(v.name) }
             }
         }
-        val ctx = Ctx(week, inWeek.count { it !in before }, villages.size, zone)
+        val tw = Training.sessions(store.context).filter { !it.test && it.start in from until to }
+        val ctx = Ctx(week, inWeek.count { it !in before }, villages.size, zone, tw.size, tw.sumOf { it.levelUps.size })
         return pick(monday).map { d -> val v = d.calc(ctx); State(d.title, v, d.target, d.fmt(v, d.target)) }
     }
 

@@ -275,6 +275,6 @@ class TrackService : Service(), android.hardware.SensorEventListener {
         const val STOP = "stop"
         const val STILL = "still"
         private const val CHANNEL = "aufzeichnung"
-        private const val NOTE_ID = 42
+        private const val NOTE_ID = 43
     }
 }

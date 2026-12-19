@@ -1,0 +1,525 @@
+package de.lehner.albgaenger
+
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+
+/** Startet das Training von überall (Heute, Training, Erinnerung). */
+object TrainingRun {
+    var open by mutableStateOf(false)
+    var test by mutableStateOf(false)
+    var exercises by mutableStateOf(listOf<String>())
+    var tick by mutableIntStateOf(0)        // nach jedem gespeicherten Training hochzählen
+    fun start(ids: List<String>, test: Boolean) { exercises = ids; this.test = test; open = true }
+}
+
+/** Einmal angestoßen: auf der Karte den Spaziergang-Countdown starten. */
+object WalkStart { var requested by mutableStateOf(false) }
+
+// ---------------------------------------------------------------- Reiter „Heute“
+@Composable
+fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit) {
+    val c = LocalContext.current
+    val now = java.time.LocalDateTime.now()
+    val hello = when (now.hour) { in 5..10 -> "Guten Morgen"; in 11..17 -> "Hallo"; else -> "Guten Abend" }
+    val name = store.profileName.ifBlank { "" }
+    val sug = remember(TrainingRun.tick) { Training.suggest(c, store) }
+    var sleep by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(Unit) { sleep = Health(c, store).sleepNights(2)?.let { it[LocalDate.now()] ?: it[LocalDate.now().minusDays(1)] } }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 110.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY)), fontSize = 15.sp, color = Muted)
+            Text(if (name.isNotEmpty()) "$hello, $name" else hello, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            TodayRings(store)
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Brush.verticalGradient(listOf(Color.White, Color(0xFFF3F6FF))))
+                    .border(1.5.dp, Color(0xFFDCE8FD), RoundedCornerShape(32.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("💡", fontSize = 20.sp)
+                    Text("  Vorschlag für heute", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                }
+                Text(sug.text, fontSize = 15.sp, color = Ink, modifier = Modifier.padding(vertical = 10.dp))
+                if (sug.exercises.isNotEmpty()) BigButton(if (!Training.tested(c)) "▶  Einstufungstest starten" else "▶  Training starten", Color(0xFF4285F4)) {
+                    TrainingRun.start(sug.exercises, test = !Training.tested(c))
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Tile(sleep?.let { "${it / 60} h %02d".format(it % 60) } ?: "–", "Schlaf letzte Nacht", Color(0xFFE5DEFA), Color(0xFF4A2C82), Modifier.weight(1f))
+                Tile("${(progress.percent * 100).toInt()} %", "Sonnenbühl entdeckt", GreenTint, GreenDark, Modifier.weight(1f))
+            }
+            BigButton("▶  Los geht's – Spaziergang", Color(0xFF34A853)) { WalkStart.requested = true; onWalk() }
+        }
+    }
+}
+
+@Composable
+fun BigButton(text: String, color: Color, onClick: () -> Unit) {
+    Pressable(onClick, Modifier.fillMaxWidth().gloss(color, color, radius = 999.dp)) {
+        Text(text, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, modifier = Modifier.padding(vertical = 15.dp))
+    }
+}
+
+// ---------------------------------------------------------------- Reiter „Training“
+@Composable
+fun TrainingTab(store: Store) {
+    val c = LocalContext.current
+    var tick by remember { mutableIntStateOf(0) }
+    val t = tick + TrainingRun.tick
+    val sessions = remember(t) { Training.sessions(c) }
+    val trained = remember(t) { Training.daysTrained(c) }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 110.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Training", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            Card {
+                val week = trained.count { it >= LocalDate.now().with(DayOfWeek.MONDAY) }
+                Row { Text("Diese Woche", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
+                    Text(if (week == 1) "1 Training" else "$week Trainings", fontSize = 14.sp, color = Muted) }
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    val mon = LocalDate.now().with(DayOfWeek.MONDAY)
+                    (0 until 7).forEach { i ->
+                        val d = mon.plusDays(i.toLong()); val done = d in trained; val today = d == LocalDate.now()
+                        Box(Modifier.size(38.dp).clip(CircleShape).background(if (done) Color(0xFF4285F4) else Track)
+                            .then(if (today && !done) Modifier.border(2.dp, Color(0xFF4285F4), CircleShape) else Modifier), contentAlignment = Alignment.Center) {
+                            Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.GERMANY).take(2), fontSize = 13.sp,
+                                fontWeight = if (done || today) FontWeight.ExtraBold else FontWeight.Normal, color = if (done) Color.White else if (today) Color(0xFF4285F4) else Ink)
+                        }
+                    }
+                }
+            }
+            if (!Training.tested(c)) Card(Color(0xFFFFF6DC)) {
+                Text("🎯  Einstufungstest", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                Text("Einmal pro Übung so viele saubere Wiederholungen wie möglich (beim Plank so lange wie möglich). Danach weiß die App, auf welcher Stufe du startest. Dauert etwa 6 Minuten.",
+                    fontSize = 14.sp, color = Ink, modifier = Modifier.padding(vertical = 8.dp))
+                BigButton("▶  Test starten", Color(0xFFF2A600)) { TrainingRun.start(Training.exercises.map { it.id }, test = true) }
+            }
+            Training.exercises.forEach { e -> ExerciseCard(e) { tick++ } }
+            BigButton("▶  Training starten · ca. ${Training.exercises.size * 4} Min.", Color(0xFF4285F4)) {
+                TrainingRun.start(Training.exercises.map { it.id }, test = !Training.tested(c))
+            }
+            if (Training.tested(c)) Text("Einstufungstest wiederholen", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = BlueDark,
+                modifier = Modifier.clickable { TrainingRun.start(Training.exercises.map { it.id }, test = true) }.padding(4.dp))
+            if (sessions.any { !it.test }) {
+                Text("Letzte Trainings", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 6.dp))
+                sessions.filter { !it.test }.takeLast(6).reversed().forEach { s ->
+                    Card {
+                        val d = Instant.ofEpochMilli(s.start).atZone(ZoneId.systemDefault())
+                        Text(d.format(DateTimeFormatter.ofPattern("EEEE, d. MMM · HH:mm", Locale.GERMANY)), fontSize = 13.sp, color = Muted)
+                        s.results.forEach { r ->
+                            val e = Training.ex(r.exercise)
+                            Text("${e.icon} ${e.name} · ${e.levels[r.level].name}: " + r.values.joinToString(" / ") { if (e.timed) "$it s" else "$it" } + if (r.success) "  ✓" else "",
+                                fontSize = 14.sp, color = Ink, modifier = Modifier.padding(top = 3.dp))
+                        }
+                        s.levelUps.forEach { Text("🎉 Neue Stufe – $it", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = GreenDark, modifier = Modifier.padding(top = 3.dp)) }
+                    }
+                }
+            }
+            Text("Bei Schmerzen in Gelenken oder Rücken aufhören und eine Stufe leichter machen.", fontSize = 12.sp, color = Muted)
+        }
+    }
+}
+
+@Composable
+private fun ExerciseCard(e: Training.Exercise, onChange: () -> Unit) {
+    val c = LocalContext.current
+    var lvl by remember { mutableIntStateOf(Training.level(c, e.id)) }
+    val ok = Training.okCount(c, e.id)
+    val col = Color(e.color)
+    LaunchedEffect(TrainingRun.tick) { lvl = Training.level(c, e.id) }
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(col.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) { Text(e.icon, fontSize = 24.sp) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(e.name, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                Text("Stufe ${lvl + 1} von ${e.levels.size} · ${e.levels[lvl].name}", fontSize = 13.sp, color = Muted)
+            }
+            Text("${Training.SETS} × ${e.levels[lvl].target}${if (e.timed) " s" else ""}", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.lerp(col, Ink, 0.15f))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            e.levels.indices.forEach { i -> Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(8.dp)).background(if (i <= lvl) col else Track)) }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (lvl == e.levels.size - 1) "Höchste Stufe erreicht 💪" else if (ok == 1) "Noch 1 gutes Training bis zur nächsten Stufe" else "Noch 2 gute Trainings bis zur nächsten Stufe",
+                fontSize = 12.sp, color = Muted, modifier = Modifier.weight(1f))
+            if (lvl > 0) Text("‹ leichter", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = BlueDark,
+                modifier = Modifier.clickable { Training.setLevel(c, e.id, lvl - 1); lvl--; onChange() }.padding(horizontal = 6.dp, vertical = 4.dp))
+            if (lvl < e.levels.size - 1) Text("schwerer ›", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = BlueDark,
+                modifier = Modifier.clickable { Training.setLevel(c, e.id, lvl + 1); lvl++; onChange() }.padding(horizontal = 6.dp, vertical = 4.dp))
+        }
+        Text(e.levels[lvl].tip, fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+// ---------------------------------------------------------------- Training läuft
+private enum class Phase { COUNT, WORK, PAUSE, DONE }
+
+@Composable
+fun TrainingRunner(store: Store) {
+    val c = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val test = TrainingRun.test
+    val ids = TrainingRun.exercises
+    val sets = if (test) 1 else Training.SETS
+    // Ablauf: jede Übung mit ihren Sätzen
+    val steps = remember { ids.flatMap { id -> (0 until sets).map { id to it } } }
+    val levels = remember { ids.associateWith { if (test) Training.ex(it).testLevel else Training.level(c, it) } }
+    val values = remember { mutableStateListOf<Int>() }
+    var idx by remember { mutableIntStateOf(0) }
+    var phase by remember { mutableStateOf(Phase.COUNT) }
+    var count by remember { mutableIntStateOf(3) }
+    var reps by remember { mutableIntStateOf(0) }
+    var secs by remember { mutableIntStateOf(0) }
+    var pause by remember { mutableIntStateOf(Training.PAUSE_S) }
+    var running by remember { mutableStateOf(false) }
+    var ups by remember { mutableStateOf(listOf<String>()) }
+    val started = remember { System.currentTimeMillis() }
+    var confirmQuit by remember { mutableStateOf(false) }
+
+    val (exId, setNo) = steps.getOrElse(idx) { steps.last() }
+    val e = Training.ex(exId)
+    val lvl = levels[exId] ?: 0
+    val target = e.levels[lvl].target
+
+    fun finishAll() {
+        val results = ids.map { id ->
+            val ex = Training.ex(id); val l = levels[id] ?: 0
+            val v = steps.indices.filter { steps[it].first == id }.map { values.getOrElse(it) { 0 } }
+            Training.SetResult(id, l, v, !test && v.size == sets && v.all { it >= ex.levels[l].target })
+        }
+        ups = Training.save(c, started, results, test)
+        TrainingRun.tick++
+        phase = Phase.DONE
+    }
+    fun record(v: Int) {
+        values.add(v)
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (idx >= steps.size - 1) finishAll() else { pause = if (test) 45 else Training.PAUSE_S; phase = Phase.PAUSE }
+    }
+    fun next() { idx++; reps = 0; secs = if (Training.ex(steps[idx].first).timed && !test) Training.ex(steps[idx].first).levels[levels[steps[idx].first] ?: 0].target else 0; running = false; phase = Phase.COUNT; count = 3 }
+
+    // Countdown vor jedem Satz
+    LaunchedEffect(phase, idx) {
+        if (phase == Phase.COUNT) {
+            if (idx == 0) secs = if (e.timed && !test) target else 0
+            for (i in 3 downTo 1) { count = i; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); delay(900) }
+            phase = Phase.WORK; running = e.timed
+        }
+    }
+    // Timer für Plank (runter beim Training, hoch beim Test)
+    LaunchedEffect(phase, running, idx) {
+        while (phase == Phase.WORK && running && e.timed) {
+            delay(1000)
+            if (test) secs++ else {
+                secs--
+                if (secs <= 0) { running = false; record(target); break }
+            }
+        }
+    }
+    // Pause
+    LaunchedEffect(phase, idx) {
+        while (phase == Phase.PAUSE && pause > 0) { delay(1000); pause-- }
+        if (phase == Phase.PAUSE && pause <= 0) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); next() }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.White).clickable(remember { MutableInteractionSource() }, null) {}) {
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                // Kopf
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("✕", fontSize = 22.sp, color = Muted, modifier = Modifier.clickable { if (phase == Phase.DONE) TrainingRun.open = false else confirmQuit = true }.padding(8.dp))
+                    Text(if (phase == Phase.DONE) "Geschafft" else (if (test) "Test · " else "") + "${e.name} · Satz ${setNo + 1} von $sets",
+                        fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                    Spacer(Modifier.width(38.dp))
+                }
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    steps.indices.forEach { i -> Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(6.dp)).background(if (i < idx || phase == Phase.DONE || (i == idx && phase == Phase.PAUSE)) Color(e.color) else Track)) }
+                }
+                when (phase) {
+                    Phase.COUNT -> {
+                        Figure(e.id, lvl, Modifier.fillMaxWidth().height(220.dp))
+                        Text(e.levels[lvl].name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Muted, modifier = Modifier.padding(top = 14.dp))
+                        Text("$count", fontSize = 120.sp, fontWeight = FontWeight.ExtraBold, color = Color(e.color))
+                        Text("Gleich geht's los …", fontSize = 16.sp, color = Muted)
+                        Text(e.levels[lvl].tip, fontSize = 14.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
+                    }
+                    Phase.WORK -> {
+                        Figure(e.id, lvl, Modifier.fillMaxWidth().height(220.dp))
+                        Text((if (test) "Teststufe · " else "Stufe ${lvl + 1} · ") + e.levels[lvl].name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Muted, modifier = Modifier.padding(top = 14.dp))
+                        if (!e.timed) {
+                            Text("$reps", fontSize = 120.sp, fontWeight = FontWeight.ExtraBold, color = Color(e.color),
+                                modifier = Modifier.clickable(remember { MutableInteractionSource() }, null) { reps++; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) })
+                            Text(if (test) "so viele wie sauber gehen" else "von $target Wiederholungen · Zahl antippen zum Zählen", fontSize = 15.sp, color = Muted)
+                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 16.dp)) {
+                                CircleKey("−", Color(0xFFF1F3F4), Ink) { if (reps > 0) reps-- }
+                                CircleKey("+", Color(e.color), Color.White) { reps++; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                            }
+                            Spacer(Modifier.height(18.dp))
+                            BigButton(if (test) "Fertig ✓" else "Satz geschafft ✓", Color(0xFF34A853)) { record(reps) }
+                        } else {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(top = 10.dp)) {
+                                val f = if (test) (secs % 60) / 60f else secs / target.toFloat()
+                                RingTimer(f, Color(e.color))
+                                Text(if (secs >= 60) "%d:%02d".format(secs / 60, secs % 60) else "$secs", fontSize = 64.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                            }
+                            Text(if (test) "So lange halten, wie es sauber geht" else "Sekunden halten", fontSize = 15.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
+                            Spacer(Modifier.height(18.dp))
+                            BigButton(if (test) "Stopp ✓" else "Vorzeitig beenden", if (test) Color(0xFF34A853) else Color(0xFF9AA0A6)) {
+                                running = false; record(if (test) secs else target - secs)
+                            }
+                        }
+                        Text(e.levels[lvl].tip, fontSize = 13.sp, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
+                    }
+                    Phase.PAUSE -> {
+                        Text("PAUSE", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Muted, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 20.dp))
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(top = 14.dp)) {
+                            RingTimer(pause / (if (test) 45f else Training.PAUSE_S.toFloat()), Color(0xFF34A853))
+                            Text("%d:%02d".format(pause / 60, pause % 60), fontSize = 58.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                        }
+                        val (nId, nSet) = steps[idx + 1]
+                        val ne = Training.ex(nId); val nl = levels[nId] ?: 0
+                        Text("Als Nächstes: ${ne.name}" + (if (test) "" else " · Satz ${nSet + 1} · ${ne.levels[nl].target}${if (ne.timed) " s" else " ×"}"),
+                            fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(top = 14.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 16.dp)) {
+                            Pressable({ pause += 15 }, Modifier.gloss(Color(0xFFF1F3F4), Ink, radius = 999.dp)) {
+                                Text("+15 s", fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                            }
+                            Pressable({ next() }, Modifier.gloss(Color(0xFF4285F4), Color(0xFF4285F4), radius = 999.dp)) {
+                                Text("Weiter", fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.padding(horizontal = 26.dp, vertical = 12.dp))
+                            }
+                        }
+                    }
+                    Phase.DONE -> Summary(test, ids, levels, steps, values, ups, started)
+                }
+            }
+        }
+    }
+    if (confirmQuit) PadSheet({ confirmQuit = false }) {
+        Text("Training abbrechen?", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        Text("Bisher geschaffte Sätze werden nicht gespeichert.", fontSize = 14.sp, color = Muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pressable({ confirmQuit = false }, Modifier.weight(1f).gloss(Color(0xFFF1F3F4), Ink, radius = 999.dp)) {
+                Text("Weitermachen", fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(vertical = 14.dp))
+            }
+            Pressable({ confirmQuit = false; TrainingRun.open = false }, Modifier.weight(1f).gloss(Red, Red, radius = 999.dp)) {
+                Text("Abbrechen", fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.padding(vertical = 14.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Summary(test: Boolean, ids: List<String>, levels: Map<String, Int>, steps: List<Pair<String, Int>>, values: List<Int>, ups: List<String>, started: Long) {
+    val c = LocalContext.current
+    val mins = ((System.currentTimeMillis() - started) / 60000).coerceAtLeast(1)
+    Text("🎉", fontSize = 64.sp, modifier = Modifier.padding(top = 20.dp))
+    Text(if (test) "Test geschafft!" else "Training geschafft!", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+    Spacer(Modifier.height(14.dp))
+    if (test) {
+        ids.forEach { id ->
+            val e = Training.ex(id); val l = Training.level(c, id)
+            Card(Color(0xFFF6F7F9)) {
+                Text("${e.icon}  ${e.name}", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                Text("Du startest mit Stufe ${l + 1}: ${e.levels[l].name} · ${Training.SETS} × ${e.levels[l].target}${if (e.timed) " s" else ""}", fontSize = 14.sp, color = Ink)
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    } else {
+        if (ups.isNotEmpty()) Card(Color(0xFFFFF2C8)) {
+            Text("Neue Stufe!", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            ups.forEach { Text("⬆️  $it", fontSize = 15.sp, color = Ink, modifier = Modifier.padding(top = 3.dp)) }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Tile("+${Training.POINTS + ups.size * Training.LEVEL_UP_POINTS}", "Punkte", YellowTint, YellowDark, Modifier.weight(1f))
+            Tile("$mins Min.", "Dauer", BlueTint, BlueDark, Modifier.weight(1f))
+            Tile("${steps.indices.filter { !Training.ex(steps[it].first).timed }.sumOf { values.getOrElse(it) { 0 } }}", "Wdh. gesamt", GreenTint, GreenDark, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        ids.forEach { id ->
+            val e = Training.ex(id); val l = levels[id] ?: 0
+            val v = steps.indices.filter { steps[it].first == id }.map { values.getOrElse(it) { 0 } }
+            val ok = v.all { it >= e.levels[l].target }
+            Text("${e.icon} ${e.name}: " + v.joinToString(" / ") { if (e.timed) "$it s" else "$it" } + if (ok) "  ✓ alle geschafft" else "",
+                fontSize = 15.sp, color = Ink, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp))
+        }
+    }
+    Spacer(Modifier.height(18.dp))
+    BigButton("Fertig", Color(0xFF4285F4)) { TrainingRun.open = false }
+}
+
+@Composable
+private fun CircleKey(t: String, bg: Color, fg: Color, onClick: () -> Unit) {
+    Pressable(onClick, Modifier.size(72.dp).gloss(bg, if (bg == Color(0xFFF1F3F4)) Ink else bg, radius = 36.dp)) {
+        Text(t, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = fg)
+    }
+}
+
+@Composable
+private fun RingTimer(f: Float, col: Color) {
+    Canvas(Modifier.size(220.dp)) {
+        val sw = 18.dp.toPx(); val inset = sw / 2
+        val box = Size(size.width - sw, size.height - sw)
+        drawArc(Track, 0f, 360f, false, Offset(inset, inset), box, style = Stroke(sw))
+        drawArc(col, -90f, 360f * f.coerceIn(0.005f, 1f), false, Offset(inset, inset), box, style = Stroke(sw, cap = StrokeCap.Round))
+    }
+}
+
+// ---------------------------------------------------------------- Übungsbild (bewegte Strichfigur)
+@Composable
+fun Figure(id: String, level: Int, modifier: Modifier) {
+    val anim = rememberInfiniteTransition(label = "fig")
+    val k by anim.animateFloat(0f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "k")
+    val col = Color(Training.ex(id).color)
+    Box(modifier.clip(RoundedCornerShape(28.dp)).background(col.copy(alpha = 0.08f))) {
+        Canvas(Modifier.fillMaxSize().padding(16.dp)) {
+            val w = size.width; val h = size.height
+            val floor = h * 0.92f
+            drawLine(Color(0xFFDADCE0), Offset(0f, floor), Offset(w, floor), 3.dp.toPx())
+            val sw = 9.dp.toPx()
+            fun limb(a: Offset, b: Offset) = drawLine(col, a, b, sw, cap = StrokeCap.Round)
+            fun head(p: Offset) = drawCircle(col, 15.dp.toPx(), p)
+            when (id) {
+                "push" -> pushFigure(level, k, w, h, floor, ::limb, ::head)
+                "plank" -> plankFigure(level, k, w, h, floor, ::limb, ::head)
+                else -> squatFigure(level, k, w, h, floor, ::limb, ::head)
+            }
+        }
+    }
+}
+
+private fun DrawScope.pushFigure(level: Int, k: Float, w: Float, h: Float, floor: Float, limb: (Offset, Offset) -> Unit, head: (Offset) -> Unit) {
+    val feet = Offset(w * 0.18f, floor)
+    when (level) {
+        0 -> { // Wand
+            drawRect(Color(0xFFBDC1C6), Offset(w * 0.78f, 0f), Size(w * 0.05f, floor))
+            val hand = Offset(w * 0.77f, h * 0.38f)
+            val shoulder = Offset(w * (0.62f + 0.06f * k), h * 0.34f)
+            limb(feet.copy(x = w * 0.4f), shoulder); limb(shoulder, Offset((shoulder.x + hand.x) / 2, h * (0.42f - 0.04f * k))); limb(Offset((shoulder.x + hand.x) / 2, h * (0.42f - 0.04f * k)), hand)
+            head(Offset(shoulder.x + 14f, shoulder.y - 34f))
+        }
+        1 -> { // Tischkante
+            drawRect(Color(0xFFBDC1C6), Offset(w * 0.68f, h * 0.46f), Size(w * 0.3f, 10f))
+            drawRect(Color(0xFFBDC1C6), Offset(w * 0.7f, h * 0.46f), Size(10f, floor - h * 0.46f))
+            drawRect(Color(0xFFBDC1C6), Offset(w * 0.94f, h * 0.46f), Size(10f, floor - h * 0.46f))
+            val hand = Offset(w * 0.72f, h * 0.46f)
+            val shoulder = Offset(w * (0.62f + 0.03f * k), h * (0.34f + 0.1f * k))
+            limb(feet, shoulder); limb(shoulder, hand)
+            head(Offset(shoulder.x + 22f, shoulder.y - 22f))
+        }
+        else -> { // Boden (Knie bei Stufe 3)
+            val y = floor - h * (0.32f - 0.18f * k)
+            val shoulder = Offset(w * 0.7f, y)
+            val hand = Offset(w * 0.72f, floor)
+            val start = if (level == 2) Offset(w * 0.32f, floor) else feet
+            if (level == 2) limb(Offset(w * 0.14f, floor - 30f), start)
+            limb(start, shoulder); limb(shoulder, Offset(w * 0.68f, (y + floor) / 2)); limb(Offset(w * 0.68f, (y + floor) / 2), hand)
+            if (level == 5) limb(shoulder, Offset(w * 0.92f, floor))
+            head(Offset(shoulder.x + 30f, shoulder.y - 10f))
+        }
+    }
+}
+
+private fun DrawScope.plankFigure(level: Int, k: Float, w: Float, h: Float, floor: Float, limb: (Offset, Offset) -> Unit, head: (Offset) -> Unit) {
+    val elbow = Offset(w * 0.72f, floor); val shoulder = Offset(w * 0.72f, floor - h * 0.26f)
+    val hand = Offset(w * 0.86f, floor)
+    limb(elbow, shoulder); limb(elbow, hand)
+    val back = if (level == 0) Offset(w * 0.36f, floor) else Offset(w * 0.12f, floor)
+    if (level == 0) limb(Offset(w * 0.16f, floor - 28f), back)
+    limb(back, shoulder)
+    if (level == 5) limb(Offset(w * 0.3f, floor - h * 0.17f), Offset(w * 0.08f, floor - h * (0.17f + 0.15f * k)))
+    head(Offset(shoulder.x + 30f, shoulder.y - 8f))
+    // Sekunden-Puls: kleine Glanzpunkte über dem Rücken
+    drawCircle(Color.White.copy(alpha = 0.6f * k), 6f, Offset((back.x + shoulder.x) / 2, (back.y + shoulder.y) / 2 - 24f))
+}
+
+private fun DrawScope.squatFigure(level: Int, k: Float, w: Float, h: Float, floor: Float, limb: (Offset, Offset) -> Unit, head: (Offset) -> Unit) {
+    if (level <= 1) {
+        val seat = if (level == 0) floor - h * 0.42f else floor - h * 0.34f
+        drawRect(Color(0xFFBDC1C6), Offset(w * 0.22f, seat), Size(w * 0.2f, 10f))
+        drawRect(Color(0xFFBDC1C6), Offset(w * 0.22f, seat - h * 0.3f), Size(10f, h * 0.3f))
+        drawRect(Color(0xFFBDC1C6), Offset(w * 0.24f, seat), Size(8f, floor - seat))
+        drawRect(Color(0xFFBDC1C6), Offset(w * 0.39f, seat), Size(8f, floor - seat))
+    }
+    val depth = when (level) { 0 -> 0.2f; 1 -> 0.26f; 2 -> 0.28f; 3 -> 0.36f; else -> 0.3f }
+    val jump = if (level == 5) -h * 0.12f * (1 - k) else 0f
+    val hip = Offset(w * (0.4f + 0.05f * k), floor - h * (0.62f - depth * k) + jump)
+    val knee = Offset(w * 0.58f, floor - h * 0.3f + jump * 0.5f)
+    val foot = Offset(w * 0.52f, floor + jump * 0.2f)
+    limb(foot, knee); limb(knee, hip)
+    val shoulder = Offset(hip.x + w * 0.06f * k, hip.y - h * 0.3f)
+    limb(hip, shoulder); limb(shoulder, Offset(shoulder.x + w * 0.18f, shoulder.y + h * 0.06f))
+    if (level == 4) { limb(hip, Offset(w * 0.24f, floor - h * 0.12f)); limb(Offset(w * 0.24f, floor - h * 0.12f), Offset(w * 0.16f, floor)) }
+    head(Offset(shoulder.x + 6f, shoulder.y - 34f))
+}

@@ -100,6 +100,10 @@ fun TrackButton() {
     }
     // GPS schon während des Countdowns einschalten, damit es beim „Los!“ meist schon bereit ist
     LaunchedEffect(countdown) { if (countdown) Tracker.start(c, manual = true) }
+    // Spaziergang von der Startseite „Heute“ angestoßen
+    LaunchedEffect(WalkStart.requested) {
+        if (WalkStart.requested) { WalkStart.requested = false; if (Live.since == 0L) { if (Tracker.hasFineLocation(c)) countdown = true else launcher.launch(basePerms()) } }
+    }
     if (countdown) Countdown { countdown = false; Live.since = maxOf(Live.since, Tracker.runningSince(c), 1L); Live.open = true }
     if (Live.since == 0L) {
         Pressable({ if (Tracker.hasFineLocation(c)) countdown = true else launcher.launch(basePerms()) },
