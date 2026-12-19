@@ -652,7 +652,7 @@ fun MeTab(
             WeightCard(store, tick, onWeigh)
         }
 
-        Section("Ziele & Erinnerung", Color(0xFFF2A600), "Tagesziel %,d Schritte · Wiegen sonntags %d Uhr".format(Locale.GERMANY, store.dailyGoal, store.reminderHour)) { GoalsCard(store) }
+        Section("Ziele & Erinnerung", Color(0xFFF2A600), "Tagesziel %,d Schritte · Wiegen sonntags %02d:%02d Uhr".format(Locale.GERMANY, store.dailyGoal, store.reminderHour, store.reminderMinute)) { GoalsCard(store) }
 
         Section("Startpunkt", Red, if (store.homeSet) "gesetzt" else "noch nicht gesetzt") {
             Card {
@@ -1320,37 +1320,48 @@ fun QuestHistory(store: Store, walks: List<Walk>) {
 }
 
 
-/** Tagesziel und Schrittlänge, für Ring und Kilometer im Widget. */
+/** Tagesziel, Schrittlänge und Wiege-Erinnerung – mit Glanz-Feldern und eigenen Tastenfeldern. Speichert sofort. */
 @Composable
 fun GoalsCard(store: Store) {
     val context = LocalContext.current
-    var goal by remember { mutableStateOf(store.dailyGoal.toString()) }
-    var perKm by remember { mutableStateOf(store.stepsPerKm.toString()) }
-    var hour by remember { mutableStateOf(store.reminderHour.toString()) }
-    var msg by remember { mutableStateOf("") }
+    val accent = Color(0xFFF2A600)
+    var goal by remember { mutableStateOf(store.dailyGoal) }
+    var perKm by remember { mutableStateOf(store.stepsPerKm) }
+    var hour by remember { mutableStateOf(store.reminderHour) }
+    var minute by remember { mutableStateOf(store.reminderMinute) }
+    var pad by remember { mutableStateOf("") }
+    var err by remember { mutableStateOf("") }
+    fun save() {
+        store.dailyGoal = goal; store.stepsPerKm = perKm; store.reminderHour = hour; store.reminderMinute = minute
+        WidgetDraw.updateAll(context)
+    }
     Card {
-        Text("Heute: %,d Schritte · %.1f km".format(Locale.GERMANY, store.todaySteps, store.todaySteps.toDouble() / store.stepsPerKm.coerceAtLeast(1)),
+        Text("Heute: %,d Schritte · %.1f km".format(Locale.GERMANY, store.todaySteps, store.todaySteps.toDouble() / perKm.coerceAtLeast(1)),
             fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.OutlinedTextField(goal, { goal = it.filter(Char::isDigit).take(6) }, label = { Text("Tagesziel Schritte") }, singleLine = true,
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number), modifier = Modifier.weight(1f))
-            androidx.compose.material3.OutlinedTextField(perKm, { perKm = it.filter(Char::isDigit).take(4) }, label = { Text("Schritte pro km") }, singleLine = true,
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number), modifier = Modifier.weight(1f))
+        Spacer(Modifier.height(12.dp))
+        StepperField("Tagesziel", goal, "Schritte, in 500er-Schritten", 500, 1000..100000, listOf(8000, 10000, 10500, 12000), Blue,
+            onPad = { err = ""; pad = "goal" }) { goal = it; save() }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlassField("Schritte pro km", "%,d".format(Locale.GERMANY, perKm), "", accent, Modifier.weight(1f)) { err = ""; pad = "km" }
+            GlassField("Wiegen sonntags", "%02d:%02d".format(hour, minute), "Uhr", accent, Modifier.weight(1f)) { pad = "time" }
         }
-        Spacer(Modifier.height(8.dp))
-        androidx.compose.material3.OutlinedTextField(hour, { hour = it.filter(Char::isDigit).take(2) }, label = { Text("Wiege-Erinnerung sonntags um (Uhr)") }, singleLine = true,
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-        if (msg.isNotEmpty()) Text(msg, fontSize = 13.sp, color = GreenDark)
         Spacer(Modifier.height(10.dp))
-        OutlinedButton(onClick = {
-            hour.toIntOrNull()?.takeIf { it in 0..23 }?.let { store.reminderHour = it }
-            goal.toIntOrNull()?.takeIf { it in 1000..100000 }?.let { store.dailyGoal = it }
-            perKm.toIntOrNull()?.takeIf { it in 500..3000 }?.let { store.stepsPerKm = it }
-            WidgetDraw.updateAll(context)
-            msg = "Gespeichert."
-        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Speichern", color = Ink) }
-        Text("Für das Widget: Startbildschirm lange drücken, „Widgets“, dann Albgänger.", fontSize = 12.sp, color = Muted)
+        Text("Änderungen werden sofort gespeichert. Für das Widget: Startbildschirm lange drücken, „Widgets“, dann Albgänger.", fontSize = 12.sp, color = Muted)
+    }
+    when (pad) {
+        "goal" -> NumberPadDialog("Tagesziel", goal.toString(), "Schritte", Blue, error = err, onDismiss = { pad = "" }) { v ->
+            val n = v.toIntOrNull()
+            if (n == null || n !in 1000..100000) err = "Bitte zwischen 1.000 und 100.000 Schritte." else { goal = n; save(); pad = "" }
+        }
+        "km" -> NumberPadDialog("Schritte pro km", perKm.toString(), "Schritte", accent, maxLen = 4, error = err,
+            hint = { r -> r.toIntOrNull()?.takeIf { it > 0 }?.let { "Schrittlänge etwa %d cm".format(100000 / it) } }, onDismiss = { pad = "" }) { v ->
+            val n = v.toIntOrNull()
+            if (n == null || n !in 500..3000) err = "Bitte zwischen 500 und 3.000." else { perKm = n; save(); pad = "" }
+        }
+        "time" -> TimePadDialog("Wiege-Erinnerung sonntags um", hour, minute, accent, onDismiss = { pad = "" }) { h, m ->
+            hour = h; minute = m; save(); pad = ""
+        }
     }
 }
 

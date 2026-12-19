@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -128,10 +129,14 @@ fun AvatarBar(store: Store, fraction: Float, fill: Color, track: Color, height: 
 
 private fun num(s: String) = s.trim().replace(',', '.').toDoubleOrNull()
 
+private fun kgText(v: Double?) = v?.let { "%.1f".format(Locale.GERMANY, it) } ?: ""
+
+/** Profil im Glanz-Look: Felder antippen öffnet das eigene Zahlenfeld, nur der Name nutzt die Tastatur. */
 @Composable
 fun ProfileDialog(store: Store, onDone: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val first = store.weights.isEmpty()
+    val accent = Green
     var name by remember { mutableStateOf(store.profileName) }
     var birth by remember {
         mutableStateOf(try { java.time.LocalDate.parse(store.profileBirth).format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) } catch (_: Exception) { "" })
@@ -141,87 +146,103 @@ fun ProfileDialog(store: Store, onDone: () -> Unit, onDismiss: () -> Unit) {
     var now by remember { mutableStateOf("") }
     var photoTick by remember { mutableStateOf(0) }
     var err by remember { mutableStateOf("") }
+    var pad by remember { mutableStateOf("") }
+    var padErr by remember { mutableStateOf("") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) { if (savePhoto(context, uri, store)) photoTick++ else err = "Bild konnte nicht geladen werden." }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (store.hasProfile) "Profil bearbeiten" else "Profil anlegen") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.clickable { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                        Avatar(store, 72.dp, ring = Blue, tick = photoTick)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Text("Tipp aufs Bild, um ein Foto auszuwählen.", fontSize = 14.sp, color = Muted)
+    PadSheet(onDismiss) {
+        Text(if (store.hasProfile) "Profil bearbeiten" else "Profil anlegen", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.clickable { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                    Avatar(store, 72.dp, ring = accent, tick = photoTick)
                 }
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(birth, { birth = it.filter { c -> c.isDigit() || c == '.' }.take(10) }, label = { Text("Geburtsdatum") },
-                        placeholder = { Text("TT.MM.JJJJ") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1.3f))
-                    OutlinedTextField(height, { height = it.filter(Char::isDigit) }, label = { Text("Größe (cm)") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
-                }
-                if (first) {
-                    Text("Gewicht", fontWeight = FontWeight.SemiBold, color = Ink)
-                    OutlinedTextField(start, { start = it }, label = { Text("Startgewicht (kg)") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(now, { now = it }, label = { Text("Gewicht heute (kg)") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-                }
-                if (err.isNotEmpty()) Text(err, color = Red, fontSize = 13.sp)
+                Spacer(Modifier.width(12.dp))
+                Text("Tipp aufs Bild, um ein Foto auszuwählen.", fontSize = 14.sp, color = Muted)
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                if (name.isBlank()) { err = "Bitte einen Namen eingeben."; return@TextButton }
-                val s = num(start); val n = num(now)
-                if (first && s == null) { err = "Bitte das Startgewicht eingeben."; return@TextButton }
-                store.profileName = name.trim()
-                val bd = try { java.time.LocalDate.parse(birth.trim(), DateTimeFormatter.ofPattern("d.M.yyyy")) } catch (_: Exception) { null }
-                if (birth.isNotBlank() && (bd == null || bd.isAfter(java.time.LocalDate.now()))) { err = "Bitte das Geburtsdatum so eingeben: 31.08.1986"; return@TextButton }
-                if (bd == null) { err = "Bitte das Geburtsdatum eingeben."; return@TextButton }
-                store.profileBirth = bd.toString()
-                store.profileHeight = height.toIntOrNull() ?: 0
-                if (first && s != null) {
-                    val startTime = if (store.oldestSeen > 0) store.oldestSeen else System.currentTimeMillis() - 86_400_000L
-                    store.addWeight(s, startTime)
-                    if (n != null) store.addWeight(n)
+            GlassTextField("Name", name, accent, { name = it })
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlassField("Geburtsdatum", birth, "", accent, Modifier.weight(1.3f), placeholder = "TT.MM.JJJJ") { padErr = ""; pad = "birth" }
+                GlassField("Größe", height, "cm", accent, Modifier.weight(1f)) { padErr = ""; pad = "height" }
+            }
+            if (first) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GlassField("Startgewicht", start, "kg", accent, Modifier.weight(1f)) { padErr = ""; pad = "start" }
+                    GlassField("Gewicht heute", now, "kg", accent, Modifier.weight(1f)) { padErr = ""; pad = "now" }
                 }
-                onDone()
-            }) { Text("Speichern") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
-    )
+            }
+            if (err.isNotEmpty()) Text(err, color = Red, fontSize = 13.sp)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.weight(1f))
+            Pressable(onDismiss, Modifier.gloss(Color(0xFFF1F3F4), Ink, radius = 999.dp, elevation = 1.dp).padding(horizontal = 18.dp, vertical = 12.dp)) {
+                Text("Abbrechen", fontWeight = FontWeight.Bold, color = Ink)
+            }
+            Pressable({
+                val s = num(start); val n = num(now)
+                val bd = try { java.time.LocalDate.parse(birth.trim(), DateTimeFormatter.ofPattern("d.M.yyyy")) } catch (_: Exception) { null }
+                when {
+                    name.isBlank() -> err = "Bitte einen Namen eingeben."
+                    first && s == null -> err = "Bitte das Startgewicht eingeben."
+                    bd == null || bd.isAfter(java.time.LocalDate.now()) -> err = "Bitte das Geburtsdatum eingeben, z. B. 31.08.1986"
+                    else -> {
+                        store.profileName = name.trim()
+                        store.profileBirth = bd.toString()
+                        store.profileHeight = height.toIntOrNull() ?: 0
+                        if (first && s != null) {
+                            val startTime = if (store.oldestSeen > 0) store.oldestSeen else System.currentTimeMillis() - 86_400_000L
+                            store.addWeight(s, startTime)
+                            if (n != null) store.addWeight(n)
+                        }
+                        onDone()
+                    }
+                }
+            }, Modifier.gloss(accent, accent, radius = 999.dp).padding(horizontal = 22.dp, vertical = 12.dp)) {
+                Text("Speichern", fontWeight = FontWeight.ExtraBold, color = Color.White)
+            }
+        }
+    }
+    when (pad) {
+        "birth" -> NumberPadDialog("Geburtsdatum", birth, "", accent, mode = PadMode.DATE, error = padErr, onDismiss = { pad = "" }) { v ->
+            val bd = try { java.time.LocalDate.parse(v, DateTimeFormatter.ofPattern("d.M.yyyy")) } catch (_: Exception) { null }
+            if (bd == null || bd.isAfter(java.time.LocalDate.now())) padErr = "Bitte so eingeben: 31081986" else { birth = v; pad = "" }
+        }
+        "height" -> NumberPadDialog("Größe", height, "cm", accent, maxLen = 3, error = padErr, onDismiss = { pad = "" }) { v ->
+            val n = v.toIntOrNull(); if (n == null || n !in 100..250) padErr = "Bitte in cm, z. B. 185" else { height = n.toString(); pad = "" }
+        }
+        "start", "now" -> NumberPadDialog(if (pad == "start") "Startgewicht" else "Gewicht heute", if (pad == "start") start else now, "kg", accent,
+            mode = PadMode.DECIMAL, maxLen = 5, error = padErr, onDismiss = { pad = "" }) { v ->
+            val n = num(v); if (n == null || n < 30 || n > 300) padErr = "Bitte in kg, z. B. 120,1" else {
+                if (pad == "start") start = kgText(n) else now = kgText(n); pad = ""
+            }
+        }
+    }
 }
 
+/** Wiegetag: direkt das eigene Zahlenfeld, darüber gleich die Veränderung zur letzten Messung. */
 @Composable
 fun WeightDialog(store: Store, onDone: () -> Unit, onDismiss: () -> Unit) {
-    var kg by remember { mutableStateOf("") }
     var err by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Wiegetag") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Wie viel wiegst du heute?", color = Ink)
-                OutlinedTextField(kg, { kg = it }, label = { Text("Gewicht (kg)") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-                if (err.isNotEmpty()) Text(err, color = Red, fontSize = 13.sp)
+    val last = store.weights.lastOrNull()?.kg
+    NumberPadDialog(
+        "Wiegetag – wie viel wiegst du heute?", "", "kg", Green, mode = PadMode.DECIMAL, maxLen = 5, error = err,
+        hint = { r ->
+            val v = num(r)
+            if (v == null || last == null || v < 30) null else {
+                val d = v - last
+                when {
+                    d < -0.05 -> "%.1f kg zur letzten Messung – stark!".format(Locale.GERMANY, d)
+                    d > 0.05 -> "+%.1f kg zur letzten Messung".format(Locale.GERMANY, d)
+                    else -> "Gleich wie bei der letzten Messung"
+                }
             }
         },
-        confirmButton = {
-            TextButton(onClick = {
-                val v = num(kg)
-                if (v == null || v < 30 || v > 300) { err = "Bitte ein Gewicht in kg eingeben, z. B. 120,1"; return@TextButton }
-                store.addWeight(v)
-                onDone()
-            }) { Text("Speichern") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Später") } },
-    )
+        onDismiss = onDismiss,
+    ) { v ->
+        val n = num(v)
+        if (n == null || n < 30 || n > 300) err = "Bitte ein Gewicht in kg eingeben, z. B. 120,1" else { store.addWeight(n); onDone() }
+    }
 }
 
 // ---------------------------------------------------------------- Gewicht & Kalorien

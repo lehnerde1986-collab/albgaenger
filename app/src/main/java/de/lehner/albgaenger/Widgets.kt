@@ -253,7 +253,7 @@ object WeighReminder {
     fun check(context: Context, store: Store) {
         val now = java.time.LocalDateTime.now()
         if (now.dayOfWeek != java.time.DayOfWeek.SUNDAY) return
-        if (now.hour < store.reminderHour) return
+        if (now.hour * 60 + now.minute < store.reminderHour * 60 + store.reminderMinute) return
         val day = now.toLocalDate().toString()
         if (store.lastReminderDay == day || !store.weighInDue) return
         if (android.os.Build.VERSION.SDK_INT >= 33 &&

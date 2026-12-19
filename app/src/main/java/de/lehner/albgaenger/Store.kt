@@ -174,6 +174,9 @@ class Store(context: Context) {
     var reminderHour: Int
         get() = prefs.getInt("reminderHour", 9)
         set(v) = prefs.edit().putInt("reminderHour", v).apply()
+    var reminderMinute: Int
+        get() = prefs.getInt("reminderMinute", 0)
+        set(v) = prefs.edit().putInt("reminderMinute", v).apply()
     var lastReminderDay: String
         get() = prefs.getString("lastReminderDay", "") ?: ""
         set(v) = prefs.edit().putString("lastReminderDay", v).apply()
