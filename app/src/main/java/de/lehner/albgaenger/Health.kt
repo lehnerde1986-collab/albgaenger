@@ -192,16 +192,15 @@ class Health(private val context: Context, private val store: Store) {
     private suspend fun hcSteps(start: Instant, end: Instant): Long? = try {
         val sh = client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(start, end),
             dataOriginFilter = setOf(androidx.health.connect.client.records.metadata.DataOrigin(SAMSUNG))))[StepsRecord.COUNT_TOTAL] ?: 0L
-        if (sh > 0) sh else {
-            val perOrigin = HashMap<String, Long>()
-            var token: String? = null
-            do {
-                val r = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(start, end), pageToken = token, pageSize = 5000))
-                r.records.forEach { val k = it.metadata.dataOrigin.packageName; perOrigin[k] = (perOrigin[k] ?: 0L) + it.count }
-                token = r.pageToken
-            } while (!token.isNullOrEmpty())
-            perOrigin.values.maxOrNull() ?: 0L
-        }
+        // Samsung Health schreibt manchmal mit Verzögerung – dann zählt die stärkste andere Quelle, nie die Summe.
+        val perOrigin = HashMap<String, Long>()
+        var token: String? = null
+        do {
+            val r = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(start, end), pageToken = token, pageSize = 5000))
+            r.records.forEach { val k = it.metadata.dataOrigin.packageName; if (k != SAMSUNG) perOrigin[k] = (perOrigin[k] ?: 0L) + it.count }
+            token = r.pageToken
+        } while (!token.isNullOrEmpty())
+        maxOf(sh, perOrigin.values.maxOrNull() ?: 0L)
     } catch (_: Exception) { null }
 
     /** Alle Quellen einfach zusammengezählt – nur zum Vergleich in der Prüfansicht. */
@@ -240,7 +239,7 @@ class Health(private val context: Context, private val store: Store) {
             }
             token = r.pageToken
         } while (!token.isNullOrEmpty())
-        perDayOrigin.forEach { (d, m) -> if (d !in days) m.values.maxOrNull()?.takeIf { it > 0 }?.let { days[d] = it } }
+        perDayOrigin.forEach { (d, m) -> val other = m.values.maxOrNull() ?: 0L; if (other > (days[d] ?: 0L)) days[d] = other }
         val map = java.util.TreeMap<String, Long>()
         days.forEach { (d, n) -> val k = d.substring(0, 7); map[k] = (map[k] ?: 0L) + n }
         if (days.isEmpty()) false else { store.monthlySteps = map; store.dailySteps = days; true }

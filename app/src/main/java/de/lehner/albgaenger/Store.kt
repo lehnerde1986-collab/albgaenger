@@ -261,9 +261,19 @@ class Store(context: Context) {
     fun strollerKm(list: List<Walk>) = list.filter { counts(it) && it.stroller == 1 }.sumOf { it.km }
 
     /** Tage am Stück mit mindestens einem Spaziergang (heute oder gestern beginnend). */
+    /** Tage, die für die Serie zählen: Tagesziel an Schritten erreicht oder eine Aktivität aufgezeichnet. */
+    fun activeDays(list: List<Walk>): Set<LocalDate> {
+        val zone = ZoneId.systemDefault()
+        val days = list.map { Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate() }.toMutableSet()
+        val goal = dailyGoal
+        dailySteps.forEach { (d, n) -> if (n >= goal) try { days += LocalDate.parse(d) } catch (_: Exception) { } }
+        if (todaySteps >= goal) days += LocalDate.now(zone)
+        return days
+    }
+
     fun streak(list: List<Walk>): Int {
         val zone = ZoneId.systemDefault()
-        val days = list.map { Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate() }.toSet()
+        val days = activeDays(list)
         var d = LocalDate.now(zone)
         if (d !in days) d = d.minusDays(1)
         var n = 0

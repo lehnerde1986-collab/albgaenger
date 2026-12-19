@@ -59,7 +59,7 @@ fun StreakCalendar(store: Store, walks: List<Walk>, onOpen: (String) -> Unit, on
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val byDay = remember(walks) { walks.groupBy { Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate() } }
-    val active = byDay.keys
+    val active = remember(walks) { store.activeDays(walks) }
     val streak = store.streak(walks)
     val streakDays = remember(walks) {
         val set = HashSet<LocalDate>()
@@ -116,7 +116,7 @@ fun StreakCalendar(store: Store, walks: List<Walk>, onOpen: (String) -> Unit, on
         DayInfo(store, selected, byDay[selected].orEmpty(), onOpen)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(Color(0xFFFF8A65), StreakRed))))
-            Text("  unterwegs     ", fontSize = 12.sp, color = Muted)
+            Text("  Ziel erreicht     ", fontSize = 12.sp, color = Muted)
             Box(Modifier.width(22.dp).height(10.dp).clip(RoundedCornerShape(5.dp)).background(StreakTint))
             Text("  aktuelle Serie", fontSize = 12.sp, color = Muted)
         }
@@ -192,7 +192,12 @@ private fun DayInfo(store: Store, day: LocalDate, list: List<Walk>, onOpen: (Str
             Tile("%,d".format(Locale.GERMANY, steps), "Schritte", YellowTint, YellowDark, Modifier.weight(1f))
             Tile("%.1f km".format(Locale.GERMANY, list.sumOf { it.km }), if (list.size == 1) "1 Aktivität" else "${list.size} Aktivitäten", BlueTint, BlueDark, Modifier.weight(1f))
         }
-        if (list.isEmpty()) Text(if (day.isAfter(LocalDate.now())) "Dieser Tag kommt noch." else "An diesem Tag kein Spaziergang.", fontSize = 13.sp, color = Muted)
+        if (!day.isAfter(LocalDate.now())) {
+            val ok = steps >= store.dailyGoal
+            Text(if (ok) "Tagesziel von %,d Schritten erreicht ✓".format(Locale.GERMANY, store.dailyGoal) else "Tagesziel von %,d Schritten nicht erreicht".format(Locale.GERMANY, store.dailyGoal),
+                fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (ok) GreenDark else Muted)
+        }
+        if (list.isEmpty()) Text(if (day.isAfter(LocalDate.now())) "Dieser Tag kommt noch." else "An diesem Tag kein Spaziergang aufgezeichnet.", fontSize = 13.sp, color = Muted)
         list.sortedBy { it.start }.forEach { w ->
             Pressable({ onOpen(w.id) }, Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(horizontal = 12.dp, vertical = 10.dp),
