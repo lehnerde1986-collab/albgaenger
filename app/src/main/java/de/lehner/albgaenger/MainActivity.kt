@@ -794,16 +794,17 @@ fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
                 if (tab == i) {
                     Row(
                         Modifier.clip(RoundedCornerShape(999.dp)).then(
-                            if (i == 4) Modifier.background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF4285F4), Color(0xFFEA4335), Color(0xFFFBBC05), Color(0xFF34A853))))
-                            else Modifier.background(t.strong),
+                            if (i == 4) Modifier.background(Ink) else Modifier.background(t.strong),
                         ).padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                        if (i == 4) Box(Modifier.size(26.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) { PulseRing(22.dp) }
+                        else Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
                     }
-                } else Icon(icon, label, tint = t.strong, modifier = Modifier.size(26.dp))
+                } else if (i == 4) PulseRing(28.dp)
+                else Icon(icon, label, tint = t.strong, modifier = Modifier.size(26.dp))
             }
         }
     }
@@ -1547,3 +1548,24 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, onStroller: (Stri
 
 /** Karte ohne Kästen? Beim Start der App immer aus. */
 object MapUi { var mapOnly by androidx.compose.runtime.mutableStateOf(false) }
+
+/** Fitness-Symbol: Ring in den vier Google-Farben mit Herzschlag-Linie. */
+@Composable
+fun PulseRing(size: androidx.compose.ui.unit.Dp) {
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val u = this.size.width / 24f
+        val sw = 2.6f * u
+        val r = 10f * u
+        val tl = androidx.compose.ui.geometry.Offset(12f * u - r, 12f * u - r)
+        val sz = androidx.compose.ui.geometry.Size(2 * r, 2 * r)
+        listOf(0xFF4285F4, 0xFFEA4335, 0xFFFBBC05, 0xFF34A853).forEachIndexed { i, c ->
+            drawArc(Color(c), -90f + 8f + i * 90f, 74f, false, tl, sz,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        }
+        val pts = listOf(5f to 12.5f, 8.5f to 12.5f, 10f to 9f, 12f to 15.5f, 14f to 10.5f, 15.3f to 12.5f, 19f to 12.5f)
+        val p = androidx.compose.ui.graphics.Path()
+        pts.forEachIndexed { i, (x, y) -> if (i == 0) p.moveTo(x * u, y * u) else p.lineTo(x * u, y * u) }
+        drawPath(p, Ink, style = androidx.compose.ui.graphics.drawscope.Stroke(1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    }
+}
