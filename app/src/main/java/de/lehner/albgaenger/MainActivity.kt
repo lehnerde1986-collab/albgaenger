@@ -130,16 +130,21 @@ class MainActivity : ComponentActivity() {
         store.gameStart // Spielstart beim ersten Öffnen festhalten
         val health = Health(this, store)
         StepsWorker.schedule(this)
+        val openWeigh = intent?.getBooleanExtra("weigh", false) == true
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 5)
+        }
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Blue, background = Ground, surface = Color.White)) {
-                App(store, health)
+                App(store, health, openWeigh)
             }
         }
     }
 }
 
 @Composable
-fun App(store: Store, health: Health) {
+fun App(store: Store, health: Health, openWeigh: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var tab by remember { mutableIntStateOf(0) }
@@ -154,7 +159,7 @@ fun App(store: Store, health: Health) {
     var homeMsg by remember { mutableStateOf("") }
     var profileTick by remember { mutableIntStateOf(0) }
     var showProfile by remember { mutableStateOf(false) }
-    var showWeigh by remember { mutableStateOf(false) }
+    var showWeigh by remember { mutableStateOf(openWeigh && store.hasProfile) }
     var openWalk by remember { mutableStateOf<String?>(null) }
     val locLauncher = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { res ->
         if (res.values.any { it }) {
@@ -647,7 +652,7 @@ fun MeTab(
             WeightCard(store, tick, onWeigh)
         }
 
-        Section("Ziele", Color(0xFFF2A600), "Tagesziel %,d Schritte".format(Locale.GERMANY, store.dailyGoal)) { GoalsCard(store) }
+        Section("Ziele & Erinnerung", Color(0xFFF2A600), "Tagesziel %,d Schritte · Wiegen sonntags %d Uhr".format(Locale.GERMANY, store.dailyGoal, store.reminderHour)) { GoalsCard(store) }
 
         Section("Startpunkt", Red, if (store.homeSet) "gesetzt" else "noch nicht gesetzt") {
             Card {
@@ -1321,6 +1326,7 @@ fun GoalsCard(store: Store) {
     val context = LocalContext.current
     var goal by remember { mutableStateOf(store.dailyGoal.toString()) }
     var perKm by remember { mutableStateOf(store.stepsPerKm.toString()) }
+    var hour by remember { mutableStateOf(store.reminderHour.toString()) }
     var msg by remember { mutableStateOf("") }
     Card {
         Text("Heute: %,d Schritte · %.1f km".format(Locale.GERMANY, store.todaySteps, store.todaySteps.toDouble() / store.stepsPerKm.coerceAtLeast(1)),
@@ -1332,9 +1338,13 @@ fun GoalsCard(store: Store) {
             androidx.compose.material3.OutlinedTextField(perKm, { perKm = it.filter(Char::isDigit).take(4) }, label = { Text("Schritte pro km") }, singleLine = true,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number), modifier = Modifier.weight(1f))
         }
+        Spacer(Modifier.height(8.dp))
+        androidx.compose.material3.OutlinedTextField(hour, { hour = it.filter(Char::isDigit).take(2) }, label = { Text("Wiege-Erinnerung sonntags um (Uhr)") }, singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number), modifier = Modifier.fillMaxWidth())
         if (msg.isNotEmpty()) Text(msg, fontSize = 13.sp, color = GreenDark)
         Spacer(Modifier.height(10.dp))
         OutlinedButton(onClick = {
+            hour.toIntOrNull()?.takeIf { it in 0..23 }?.let { store.reminderHour = it }
             goal.toIntOrNull()?.takeIf { it in 1000..100000 }?.let { store.dailyGoal = it }
             perKm.toIntOrNull()?.takeIf { it in 500..3000 }?.let { store.stepsPerKm = it }
             WidgetDraw.updateAll(context)

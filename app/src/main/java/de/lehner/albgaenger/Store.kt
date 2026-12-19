@@ -161,8 +161,22 @@ class Store(context: Context) {
         if (w.isEmpty()) return null
         return (w.lastOrNull { it.time <= time } ?: w.first()).kg
     }
+    /** Wiegetag ist jeden Sonntag: fällig, wenn seit dem letzten Sonntag noch nichts eingetragen wurde. */
     val weighInDue: Boolean
-        get() = hasProfile && (weights.lastOrNull()?.let { System.currentTimeMillis() - it.time > 7L * 24 * 3600 * 1000 } ?: true)
+        get() {
+            if (!hasProfile) return false
+            val zone = ZoneId.systemDefault()
+            val today = LocalDate.now(zone)
+            val sunday = today.minusDays((today.dayOfWeek.value % 7).toLong())
+            val from = sunday.atStartOfDay(zone).toInstant().toEpochMilli()
+            return weights.none { it.time >= from }
+        }
+    var reminderHour: Int
+        get() = prefs.getInt("reminderHour", 9)
+        set(v) = prefs.edit().putInt("reminderHour", v).apply()
+    var lastReminderDay: String
+        get() = prefs.getString("lastReminderDay", "") ?: ""
+        set(v) = prefs.edit().putString("lastReminderDay", v).apply()
 
     var dailyGoal: Int
         get() = prefs.getInt("dailyGoal", 10500)

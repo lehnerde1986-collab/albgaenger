@@ -46,6 +46,7 @@ class StepsWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         val store = Store(applicationContext)
         try { Health(applicationContext, store).syncToday() } catch (_: Exception) { }
         WidgetDraw.updateAll(applicationContext)
+        try { WeighReminder.check(applicationContext, store) } catch (_: Exception) { }
         return Result.success()
     }
 
@@ -241,5 +242,37 @@ object WidgetDraw {
             c.drawText("nächster Stempel · ca. %.1f km".format(Locale.GERMANY, footKm(home, next)), cx + 11f * s, chipT + 34f * s, p2)
         }
         c.restore()
+    }
+}
+
+
+/** Erinnert jeden Sonntag ans Wiegen (ab der eingestellten Uhrzeit, einmal pro Sonntag). */
+object WeighReminder {
+    private const val CHANNEL = "wiegen"
+
+    fun check(context: Context, store: Store) {
+        val now = java.time.LocalDateTime.now()
+        if (now.dayOfWeek != java.time.DayOfWeek.SUNDAY) return
+        if (now.hour < store.reminderHour) return
+        val day = now.toLocalDate().toString()
+        if (store.lastReminderDay == day || !store.weighInDue) return
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val nm = context.getSystemService(android.app.NotificationManager::class.java)
+        nm.createNotificationChannel(android.app.NotificationChannel(CHANNEL, "Wiegetag", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+        val open = PendingIntent.getActivity(
+            context, 7, Intent(context, MainActivity::class.java).putExtra("weigh", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val last = store.weights.lastOrNull()?.kg
+        val n = android.app.Notification.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_fg_v0)
+            .setContentTitle("Wiegetag!")
+            .setContentText(if (last != null) "Zuletzt %.1f kg. Mal schauen, was diese Woche gebracht hat.".format(Locale.GERMANY, last) else "Trag dein Gewicht ein.")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        nm.notify(42, n)
+        store.lastReminderDay = day
     }
 }
