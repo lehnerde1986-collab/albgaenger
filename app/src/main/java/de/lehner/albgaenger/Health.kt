@@ -24,6 +24,7 @@ import kotlin.math.sqrt
 class Health(private val context: Context, private val store: Store) {
 
     companion object {
+        const val SAMSUNG = "com.sec.android.app.shealth"
         const val ROUTES_PERMISSION = "android.permission.health.READ_EXERCISE_ROUTES"
         const val HISTORY_PERMISSION = "android.permission.health.READ_HEALTH_DATA_HISTORY"
         const val BACKGROUND_PERMISSION = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
@@ -64,7 +65,7 @@ class Health(private val context: Context, private val store: Store) {
         val from = LocalDate.of(2026, 10, 1).atStartOfDay(zone).toInstant()
         val to = Instant.now()
         val known = store.walks().associateBy { it.id }
-        val reread = store.dataVersion < 5
+        val reread = store.dataVersion < 6
         var oldest = Long.MAX_VALUE
         var added = 0
         var token: String? = null
@@ -89,7 +90,7 @@ class Health(private val context: Context, private val store: Store) {
             }
             token = resp.pageToken
         } while (!token.isNullOrEmpty())
-        store.dataVersion = 5
+        store.dataVersion = 6
         try { syncMonthlySteps() } catch (_: Exception) { }
         try { syncToday() } catch (_: Exception) { }
         if (oldest != Long.MAX_VALUE) store.oldestSeen = oldest
@@ -141,16 +142,15 @@ class Health(private val context: Context, private val store: Store) {
             r.records.forEach { val k = sourceKey(it); perSource[k] = (perSource[k] ?: 0L) + it.count }
             token = r.pageToken
         } while (!token.isNullOrEmpty())
-        val hc = try {
-            client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(start, end)))[StepsRecord.COUNT_TOTAL]
-        } catch (_: Exception) { null }
+        val hc = hcSteps(start, end)
+        val all = hcStepsAll(start, end)
         val pm = context.packageManager
         val named = perSource.entries.sortedByDescending { it.value }.map { (k, n) ->
             val (pkg, dev, model) = k.split("|").let { Triple(it[0], it.getOrElse(1) { "" }, it.getOrElse(2) { "" }) }
             val app = try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (_: Exception) { pkg }
             "$app · $dev" + (if (model.isNotEmpty()) " ($model)" else "") to n
         }
-        return StepCheck(hc ?: total(minutes), total(minutes), named)
+        return StepCheck(hc ?: total(minutes), all, named)
     }
 
     /**
@@ -184,8 +184,28 @@ class Health(private val context: Context, private val store: Store) {
         store.dailySteps = days
     }
 
-    /** Schritte in einem Zeitraum so, wie Health Connect sie zusammenrechnet (gleicht doppelte Quellen selbst ab). */
+    /**
+     * Schritte in einem Zeitraum, ohne doppelt zu zählen.
+     * Samsung Health führt Uhr und Handy schon selbst zusammen – gibt es von dort Daten, zählen nur diese.
+     * Sonst wird die Quelle (App) mit den meisten Schritten genommen, nie mehrere zusammengezählt.
+     */
     private suspend fun hcSteps(start: Instant, end: Instant): Long? = try {
+        val sh = client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(start, end),
+            dataOriginFilter = setOf(androidx.health.connect.client.records.metadata.DataOrigin(SAMSUNG))))[StepsRecord.COUNT_TOTAL] ?: 0L
+        if (sh > 0) sh else {
+            val perOrigin = HashMap<String, Long>()
+            var token: String? = null
+            do {
+                val r = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(start, end), pageToken = token, pageSize = 5000))
+                r.records.forEach { val k = it.metadata.dataOrigin.packageName; perOrigin[k] = (perOrigin[k] ?: 0L) + it.count }
+                token = r.pageToken
+            } while (!token.isNullOrEmpty())
+            perOrigin.values.maxOrNull() ?: 0L
+        }
+    } catch (_: Exception) { null }
+
+    /** Alle Quellen einfach zusammengezählt – nur zum Vergleich in der Prüfansicht. */
+    private suspend fun hcStepsAll(start: Instant, end: Instant): Long? = try {
         client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(start, end)))[StepsRecord.COUNT_TOTAL]
     } catch (_: Exception) { null }
 
@@ -201,19 +221,28 @@ class Health(private val context: Context, private val store: Store) {
                 setOf(StepsRecord.COUNT_TOTAL),
                 TimeRangeFilter.between(startDay.atStartOfDay(), java.time.LocalDateTime.now()),
                 java.time.Period.ofDays(1),
+                dataOriginFilter = setOf(androidx.health.connect.client.records.metadata.DataOrigin(SAMSUNG)),
             ),
         )
-        val map = java.util.TreeMap<String, Long>()
         val days = java.util.TreeMap<String, Long>()
-        res.forEach { r ->
-            val n = r.result[StepsRecord.COUNT_TOTAL] ?: 0L
-            if (n > 0) {
-                val day = r.startTime.toLocalDate()
-                val k = "%d-%02d".format(day.year, day.monthValue)
-                map[k] = (map[k] ?: 0L) + n
-                days[day.toString()] = n
+        res.forEach { r -> val n = r.result[StepsRecord.COUNT_TOTAL] ?: 0L; if (n > 0) days[r.startTime.toLocalDate().toString()] = n }
+        // Tage ohne Samsung Health: pro Tag die Quelle mit den meisten Schritten
+        val perDayOrigin = HashMap<String, HashMap<String, Long>>()
+        var token: String? = null
+        do {
+            val r = client.readRecords(ReadRecordsRequest(StepsRecord::class,
+                TimeRangeFilter.between(startDay.atStartOfDay(zone).toInstant(), Instant.now()), pageToken = token, pageSize = 5000))
+            r.records.forEach {
+                if (it.metadata.dataOrigin.packageName == SAMSUNG) return@forEach
+                val d = it.startTime.atZone(zone).toLocalDate().toString()
+                val m = perDayOrigin.getOrPut(d) { HashMap() }
+                m[it.metadata.dataOrigin.packageName] = (m[it.metadata.dataOrigin.packageName] ?: 0L) + it.count
             }
-        }
+            token = r.pageToken
+        } while (!token.isNullOrEmpty())
+        perDayOrigin.forEach { (d, m) -> if (d !in days) m.values.maxOrNull()?.takeIf { it > 0 }?.let { days[d] = it } }
+        val map = java.util.TreeMap<String, Long>()
+        days.forEach { (d, n) -> val k = d.substring(0, 7); map[k] = (map[k] ?: 0L) + n }
         if (days.isEmpty()) false else { store.monthlySteps = map; store.dailySteps = days; true }
     } catch (_: Exception) { false }
 

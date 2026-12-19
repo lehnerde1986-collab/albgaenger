@@ -36,7 +36,9 @@ data class Walk(
     val steps: Long
         get() = when {
             stroller == 2 && watchSteps > 0 -> watchSteps
-            else -> maxOf(phoneSteps, watchSteps, mergedSteps)
+            stroller == 1 -> maxOf(phoneSteps, mergedSteps)
+            mergedSteps > 0 -> mergedSteps
+            else -> maxOf(phoneSteps, watchSteps)
         }
 
     fun toJson() = JSONObject().apply {
