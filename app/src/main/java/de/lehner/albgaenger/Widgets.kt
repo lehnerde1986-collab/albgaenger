@@ -40,6 +40,13 @@ class KombiWidgetLarge : AppWidgetProvider() {
     override fun onEnabled(context: Context) = StepsWorker.schedule(context)
 }
 
+/** Schritte-Widget „Nachtglas“ (2×2): dunkelblaues Glas, leuchtender gelber Ring, Schritte und km in der Mitte. */
+class RingWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = ids.forEach { WidgetDraw.updateRing(context, manager, it) }
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle) = WidgetDraw.updateRing(context, manager, id)
+    override fun onEnabled(context: Context) = StepsWorker.schedule(context)
+}
+
 /** Holt alle 30 Minuten die Schritte von heute und frischt die Widgets auf. */
 class StepsWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
@@ -71,6 +78,95 @@ object WidgetDraw {
         val m = AppWidgetManager.getInstance(context)
         m.getAppWidgetIds(ComponentName(context, KombiWidgetSmall::class.java)).forEach { update(context, m, it, false) }
         m.getAppWidgetIds(ComponentName(context, KombiWidgetLarge::class.java)).forEach { update(context, m, it, true) }
+        m.getAppWidgetIds(ComponentName(context, RingWidget::class.java)).forEach { updateRing(context, m, it) }
+    }
+
+    fun updateRing(context: Context, manager: AppWidgetManager, id: Int) {
+        val o = manager.getAppWidgetOptions(id)
+        val d = context.resources.displayMetrics.density
+        val wDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0).takeIf { it > 0 } ?: 160
+        val hDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0).takeIf { it > 0 } ?: 160
+        val side = (minOf(wDp, hDp).coerceAtLeast(100) * minOf(d, 3f)).toInt()
+        val bmp = try { renderRing(context, side) } catch (_: Exception) { null }
+        val views = RemoteViews(context.packageName, R.layout.widget_image)
+        if (bmp != null) views.setImageViewBitmap(R.id.widget_img, bmp)
+        val open = PendingIntent.getActivity(
+            context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        views.setOnClickPendingIntent(R.id.widget_root, open)
+        manager.updateAppWidget(id, views)
+    }
+
+    /** Zeichnet das Nachtglas-Widget als quadratisches Bild. */
+    fun renderRing(context: Context, size: Int): Bitmap {
+        val store = Store(context)
+        val steps = store.todaySteps
+        val goal = store.dailyGoal.coerceAtLeast(1)
+        val km = steps.toDouble() / store.stepsPerKm.coerceAtLeast(1)
+        val f = (steps.toFloat() / goal).coerceIn(0f, 1f)
+        val done = steps >= goal
+        val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val u = size / 380f                    // Entwurfsmaß: 380 × 380
+        val pad = 6f * u
+        val box = RectF(pad, pad, size - pad, size - pad)
+        val r = 64f * u
+        // Glas: kräftiges, leicht durchsichtiges Dunkelblau
+        val glass = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.LinearGradient(0f, 0f, size * 0.55f, size.toFloat(),
+                intArrayOf(Color.argb(199, 42, 63, 117), Color.argb(219, 22, 36, 74), Color.argb(230, 15, 26, 55)),
+                floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
+        }
+        c.drawRoundRect(box, r, r, glass)
+        // Lichtschimmer oben links
+        val shine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.LinearGradient(0f, 0f, size * 0.5f, size * 0.6f,
+                Color.argb(70, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+        }
+        c.drawRoundRect(box, r, r, shine)
+        c.drawRoundRect(box, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 1.5f * u; color = Color.argb(90, 255, 255, 255)
+        })
+        // Sterne
+        val star = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        listOf(Triple(70f, 60f, 1.6f), Triple(300f, 74f, 1.3f), Triple(322f, 300f, 1.4f), Triple(55f, 312f, 1.2f), Triple(196f, 28f, 1.1f), Triple(340f, 180f, 1f))
+            .forEachIndexed { i, (x, y, rr) -> star.alpha = 140 + i * 15 % 60; c.drawCircle(x * u, y * u, rr * u * 1.2f, star) }
+        // Ring
+        val cx = size / 2f; val cy = size / 2f; val rad = 135f * u * (380f / 320f) * 0.84f
+        val arc = RectF(cx - rad, cy - rad, cx + rad, cy + rad)
+        val sw = 22f * u
+        c.drawCircle(cx, cy, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = sw; color = Color.argb(46, 255, 255, 255) })
+        val sweep = 360f * f.coerceAtLeast(0.015f)
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = sw; strokeCap = Paint.Cap.ROUND; color = 0xFFFBBC05.toInt(); alpha = 190
+            maskFilter = android.graphics.BlurMaskFilter(9f * u, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
+        c.drawArc(arc, -90f, sweep, false, glow)
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = sw; strokeCap = Paint.Cap.ROUND
+            shader = android.graphics.LinearGradient(cx - rad, cy - rad, cx + rad, cy + rad, 0xFFFFE27A.toInt(), 0xFFF5A800.toInt(), Shader.TileMode.CLAMP)
+        }
+        c.drawArc(arc, -90f, sweep, false, ring)
+        if (sweep > 20f) c.drawArc(arc, -86f, sweep - 10f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 5f * u; strokeCap = Paint.Cap.ROUND; color = Color.argb(140, 255, 255, 255)
+        })
+        // roter Punkt am Ende (wie im Logo)
+        val a = Math.toRadians((-90f + sweep).toDouble())
+        val ex = cx + rad * Math.cos(a).toFloat(); val ey = cy + rad * Math.sin(a).toFloat()
+        c.drawCircle(ex, ey, 14f * u, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFEAF1FF.toInt() })
+        c.drawCircle(ex, ey, 9f * u, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (done) 0xFF34A853.toInt() else 0xFFEA4335.toInt() })
+        // Texte
+        val shadow = { p: Paint -> p.setShadowLayer(10f * u, 0f, 2f * u, Color.argb(90, 0, 0, 0)); p }
+        val num = shadow(paint(Color.WHITE, 74f * u, true).apply { textAlign = Paint.Align.CENTER; letterSpacing = -0.03f })
+        val lab = shadow(paint(0xFFDCE6FF.toInt(), 16f * u, true).apply { textAlign = Paint.Align.CENTER })
+        val kmP = shadow(paint(0xFFFBBC05.toInt(), 26f * u, true).apply { textAlign = Paint.Align.CENTER })
+        var stepsTxt = "%,d".format(Locale.GERMANY, steps)
+        while (num.measureText(stepsTxt) > rad * 1.55f && num.textSize > 30f * u) num.textSize -= 2f * u
+        c.drawText(stepsTxt, cx, cy + 6f * u, num)
+        c.drawText(if (done) "Ziel geschafft!" else "Schritte", cx, cy + 34f * u, lab)
+        c.drawText("%.1f km".format(Locale.GERMANY, km), cx, cy + 68f * u, kmP)
+        return b
     }
 
     fun update(context: Context, manager: AppWidgetManager, id: Int, large: Boolean) {
