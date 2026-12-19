@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -237,64 +238,136 @@ fun WeightCard(store: Store, tick: Int, onWeigh: () -> Unit) {
         }
         val start = list.first().kg
         val cur = list.last().kg
-        val diff = cur - start
+        val lost = start - cur
+        val zone = ZoneId.systemDefault()
+        val weeks = max(1.0, (list.last().time - list.first().time) / (7.0 * 86_400_000))
+        val perWeek = lost / weeks
+        val lastDelta = if (list.size >= 2) list.last().kg - list[list.size - 2].kg else 0.0
+        val nextMilestone = (kotlin.math.floor((cur - 0.001) / 5.0) * 5.0)
+        val toNext = cur - nextMilestone
+
+        // Zahl zählt beim Öffnen hoch
+        val shown = remember(tick) { androidx.compose.animation.core.Animatable(0f) }
+        androidx.compose.runtime.LaunchedEffect(tick) {
+            shown.snapTo(0f)
+            shown.animateTo(lost.toFloat(), androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        }
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("Aktuell", fontSize = 13.sp, color = Muted)
-                Text("%.1f kg".format(Locale.GERMANY, cur), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Ink)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("seit Start", fontSize = 13.sp, color = Muted)
+                Text(if (lost >= 0) "schon geschafft" else "seit Start", fontSize = 13.sp, color = Muted)
                 Text(
-                    (if (diff <= 0) "−" else "+") + "%.1f kg".format(Locale.GERMANY, kotlin.math.abs(diff)),
-                    fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (diff <= 0) GreenDark else Red,
+                    (if (lost >= 0) "−" else "+") + "%.1f kg".format(Locale.GERMANY, kotlin.math.abs(shown.value)),
+                    fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = if (lost >= 0) GreenDark else YellowDark,
                 )
             }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("aktuell", fontSize = 13.sp, color = Muted)
+                Text("%.1f kg".format(Locale.GERMANY, cur), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
+            }
         }
-        Spacer(Modifier.height(12.dp))
-        WeightChart(list)
         Spacer(Modifier.height(6.dp))
-        val fmt = DateTimeFormatter.ofPattern("d.M.", Locale.GERMANY)
-        Row(Modifier.fillMaxWidth()) {
-            Text("Start %.1f kg · %s".format(Locale.GERMANY, start, Instant.ofEpochMilli(list.first().time).atZone(ZoneId.systemDefault()).format(fmt)),
-                fontSize = 12.sp, color = Muted, modifier = Modifier.weight(1f))
-            Text("${list.size} Einträge", fontSize = 12.sp, color = Muted)
+        val cheer = when {
+            list.size >= 2 && lastDelta < -0.05 -> "Super gemacht! −%.1f kg seit dem letzten Wiegen.".format(Locale.GERMANY, -lastDelta)
+            list.size >= 2 && lastDelta > 0.05 -> "Kein Ding, das schwankt mal. Der Trend zählt, und der zeigt nach unten."
+            lost > 0 -> "Klasse, du bist auf einem richtig guten Weg."
+            else -> "Jeder Spaziergang bringt dich weiter."
         }
+        Text(cheer, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (lastDelta > 0.05) YellowDark else GreenDark)
+        Spacer(Modifier.height(12.dp))
+        WeightChart(store, list, tick)
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFFFEF0C7)).padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Nur noch ", fontSize = 15.sp, color = Ink)
+            Text("%.1f kg".format(Locale.GERMANY, toNext), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            Text(" bis zur Fahne bei %.0f kg".format(Locale.GERMANY, nextMilestone), fontSize = 15.sp, color = Ink)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Tile((if (perWeek >= 0) "−" else "+") + "%.1f kg".format(Locale.GERMANY, kotlin.math.abs(perWeek)), "im Schnitt pro Woche", GreenTint, GreenDark, Modifier.weight(1f))
+            Tile("${max(0, (lost / 0.25).toInt())}", "Päckchen Butter weniger", YellowTint, YellowDark, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        val fmt = DateTimeFormatter.ofPattern("d. MMM", Locale.GERMANY)
+        Text("Start %.1f kg am %s · %d Einträge".format(Locale.GERMANY, start, Instant.ofEpochMilli(list.first().time).atZone(zone).format(fmt), list.size),
+            fontSize = 12.sp, color = Muted)
         Spacer(Modifier.height(10.dp))
-        androidx.compose.material3.OutlinedButton(onClick = onWeigh, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-            Text("Gewicht eintragen", color = Ink)
+        androidx.compose.material3.Button(onClick = onWeigh, modifier = Modifier.fillMaxWidth().height(48.dp),
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Green)) {
+            Text("Gewicht eintragen", fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
+/** Kurve, die sich beim Öffnen zeichnet, mit Fahnen alle 5 kg (erreicht = gold) und deinem Bild am Ende. */
 @Composable
-fun WeightChart(list: List<Store.Weight>) {
-    Canvas(Modifier.fillMaxWidth().height(150.dp)) {
-        if (list.size < 2) {
-            drawCircle(Green, 6.dp.toPx(), center)
-            return@Canvas
-        }
+fun WeightChart(store: Store, list: List<Store.Weight>, tick: Int) {
+    val anim = remember(tick) { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(tick) {
+        anim.snapTo(0f)
+        anim.animateTo(1f, androidx.compose.animation.core.tween(1600, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
+    val start = list.first().kg
+    val hi = list.maxOf { it.kg } + 0.8
+    val lo = minOf(list.minOf { it.kg }, kotlin.math.floor((list.last().kg - 0.001) / 5.0) * 5.0) - 0.8
+    val flags = generateSequence(kotlin.math.floor(start / 5.0) * 5.0) { it - 5.0 }.takeWhile { it > lo }.toList()
+    val chartH = 170.dp
+    BoxWithConstraints(Modifier.fillMaxWidth().height(chartH)) {
+        val wPx = constraints.maxWidth.toFloat()
+        val hPx = constraints.maxHeight.toFloat()
+        val padL = 8f; val padR = 64f; val padV = 18f
         val t0 = list.first().time.toFloat(); val t1 = list.last().time.toFloat()
-        val lo = list.minOf { it.kg } - 1.0; val hi = list.maxOf { it.kg } + 1.0
-        val pad = 8.dp.toPx()
-        fun x(t: Long) = pad + (t - t0) / max(1f, t1 - t0) * (size.width - 2 * pad)
-        fun y(kg: Double) = pad + ((hi - kg) / (hi - lo)).toFloat() * (size.height - 2 * pad)
-        // Startlinie
-        val ys = y(list.first().kg)
-        drawLine(Color(0xFFB0B5BC), Offset(0f, ys), Offset(size.width, ys), 1.5.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
-        // Fläche und Linie
-        val line = Path(); val area = Path()
-        list.forEachIndexed { i, w ->
-            val px = x(w.time); val py = y(w.kg)
-            if (i == 0) { line.moveTo(px, py); area.moveTo(px, size.height); area.lineTo(px, py) } else { line.lineTo(px, py); area.lineTo(px, py) }
+        fun x(t: Long) = padL + (if (t1 > t0) (t - t0) / (t1 - t0) else 1f) * (wPx - padL - padR)
+        fun y(kg: Double) = padV + ((hi - kg) / (hi - lo)).toFloat() * (hPx - 2 * padV)
+        Canvas(Modifier.fillMaxWidth().height(chartH)) {
+            flags.forEach { f ->
+                val reached = list.last().kg <= f
+                val fy = y(f)
+                val col = if (reached) Color(0xFFF2A600) else Color(0xFFB0B5BC)
+                drawLine(col, Offset(0f, fy), Offset(size.width - 48.dp.toPx(), fy), 1.5.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+                val fx = size.width - 46.dp.toPx()
+                drawRoundRect(col, Offset(fx, fy - 10.dp.toPx()), androidx.compose.ui.geometry.Size(44.dp.toPx(), 20.dp.toPx()),
+                    androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
+            }
+            if (list.size >= 2) {
+                val line = Path(); val area = Path()
+                val n = list.size
+                val upto = anim.value * (n - 1)
+                var lastX = x(list[0].time); var lastY = y(list[0].kg)
+                line.moveTo(lastX, lastY); area.moveTo(lastX, size.height); area.lineTo(lastX, lastY)
+                for (i in 1 until n) {
+                    if (i - 1 > upto) break
+                    val f = (upto - (i - 1)).coerceIn(0f, 1f)
+                    val px = x(list[i - 1].time) + (x(list[i].time) - x(list[i - 1].time)) * f
+                    val py = y(list[i - 1].kg) + (y(list[i].kg) - y(list[i - 1].kg)) * f
+                    line.lineTo(px, py); area.lineTo(px, py); lastX = px; lastY = py
+                }
+                area.lineTo(lastX, size.height); area.close()
+                drawPath(area, Green.copy(alpha = 0.14f))
+                drawPath(line, Green, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                list.forEachIndexed { i, w -> if (i <= upto && i < n - 1) {
+                    drawCircle(Color.White, 5.dp.toPx(), Offset(x(w.time), y(w.kg)))
+                    drawCircle(GreenDark, 3.5.dp.toPx(), Offset(x(w.time), y(w.kg)))
+                } }
+            }
         }
-        area.lineTo(x(list.last().time), size.height); area.close()
-        drawPath(area, Green.copy(alpha = 0.12f))
-        drawPath(line, Green, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-        list.forEach { w ->
-            drawCircle(Color.White, 5.dp.toPx(), Offset(x(w.time), y(w.kg)))
-            drawCircle(GreenDark, 3.5.dp.toPx(), Offset(x(w.time), y(w.kg)))
+        // Beschriftung der Fahnen
+        flags.forEach { f ->
+            Text("%.0f".format(Locale.GERMANY, f), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                modifier = Modifier.offset(x = with(androidx.compose.ui.platform.LocalDensity.current) { (wPx).toDp() } - 46.dp,
+                    y = with(androidx.compose.ui.platform.LocalDensity.current) { y(f).toDp() } - 8.dp).width(44.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+        // Profilbild am aktuellen Punkt
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        val endX = if (list.size >= 2) x(list.last().time) else wPx / 2
+        val endY = y(list.last().kg)
+        Box(Modifier.offset(x = with(d) { endX.toDp() } - 17.dp, y = with(d) { endY.toDp() } - 17.dp)
+            .graphicsLayer { alpha = ((anim.value - 0.8f) / 0.2f).coerceIn(0f, 1f); scaleX = 0.6f + 0.4f * alpha; scaleY = scaleX }) {
+            Avatar(store, 34.dp, ring = Green, tick = tick)
         }
     }
 }

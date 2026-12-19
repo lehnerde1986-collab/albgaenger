@@ -614,89 +614,101 @@ fun MeTab(
             AvatarBar(store, Points.levelProgress(points), Color.White, Color.White.copy(alpha = 0.3f), tick = tick)
             Text("Nächstes Level: ${Points.levelName(level + 1)}", fontSize = 14.sp, color = Color.White)
         }
-        Card {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Tile("$points", "Punkte", GreenTint, GreenDark, Modifier.weight(1f))
-                Tile("%.1f km".format(Locale.GERMANY, progress.strollerKm), "mit Kinderwagen", YellowTint, YellowDark, Modifier.weight(1f))
-                Tile("${store.streak(walks)}", "Tage Serie", RedTint, Red, Modifier.weight(1f))
+        Section("Statistik", Color(0xFF4285F4), "Punkte, Kinderwagen, Schritte, Kalorien") {
+            Card {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Tile("$points", "Punkte", GreenTint, GreenDark, Modifier.weight(1f))
+                    Tile("%.1f km".format(Locale.GERMANY, progress.strollerKm), "mit Kinderwagen", YellowTint, YellowDark, Modifier.weight(1f))
+                    Tile("${store.streak(walks)}", "Tage Serie", RedTint, Red, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("Punkte: 10 pro km gehen, 15 pro km joggen, ab dem 7. km 5 extra pro km. Jeder Stempel bringt 150 Punkte, jede Wochenquest 50 und die volle Truhe nochmal 150. Spaziergänge von vor dem ersten Start zählen nur für die Statistik.", fontSize = 13.sp, color = Muted)
             }
-            Spacer(Modifier.height(10.dp))
-            Text("Punkte: 10 pro km gehen, 15 pro km joggen, ab dem 7. km 5 extra pro km. Jeder Stempel bringt 150 Punkte, jede Wochenquest 50 und die volle Truhe nochmal 150. Spaziergänge von vor dem ersten Start zählen nur für die Statistik.", fontSize = 13.sp, color = Muted)
+            StrollerStats(walks)
+            StepsCard(store.monthlySteps)
+            CaloriesCard(store, walks, tick)
         }
 
-        Text("Statistik", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
-        StrollerStats(walks)
-        StepsCard(store.monthlySteps)
-        CaloriesCard(store, walks, tick)
-
-        if (store.hasProfile) {
-            Text("Gewicht", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+        if (store.hasProfile) Section("Gewicht", Green, store.weights.lastOrNull()?.let { "aktuell %.1f kg".format(Locale.GERMANY, it.kg) } ?: "noch nichts eingetragen", startOpen = true) {
             WeightCard(store, tick, onWeigh)
         }
 
-        Text("Ziele", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
-        GoalsCard(store)
+        Section("Ziele", Color(0xFFF2A600), "Tagesziel %,d Schritte".format(Locale.GERMANY, store.dailyGoal)) { GoalsCard(store) }
 
-        Text("Startpunkt", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Card {
-            val home = homePoint(store, walks)
-            Text(
-                when {
-                    store.homeSet -> "Dein Startpunkt ist gesetzt."
-                    home != null -> "Erkannt aus deinen Spaziergängen (da, wo du meistens losgehst)."
-                    else -> "Noch kein Startpunkt."
-                }, fontSize = 15.sp, color = Ink,
-            )
-            Text("Von hier aus werden die Entfernungen zu den Ausflugszielen gerechnet.", fontSize = 13.sp, color = Muted)
-            if (homeMsg.isNotEmpty()) Text(homeMsg, fontSize = 13.sp, color = Muted)
-            Spacer(Modifier.height(10.dp))
-            PrimaryButton("Aktuellen Standort als Startpunkt", onSetHome)
+        Section("Startpunkt", Red, if (store.homeSet) "gesetzt" else "noch nicht gesetzt") {
+            Card {
+                val home = homePoint(store, walks)
+                val context = LocalContext.current
+                var address by remember(home) { mutableStateOf<String?>(null) }
+                LaunchedEffect(home) {
+                    if (home != null) address = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { addressOf(context, home) }
+                }
+                Text(
+                    when {
+                        store.homeSet -> "Dein Startpunkt:"
+                        home != null -> "Erkannt aus deinen Spaziergängen (da, wo du meistens losgehst):"
+                        else -> "Noch kein Startpunkt."
+                    }, fontSize = 14.sp, color = Muted,
+                )
+                if (home != null) {
+                    Text(address ?: "Adresse wird gesucht …", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+                    Text("%.5f, %.5f".format(Locale.US, home.first, home.second), fontSize = 12.sp, color = Muted)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text("Von hier aus werden die Entfernungen zu den Ausflugszielen gerechnet.", fontSize = 13.sp, color = Muted)
+                if (homeMsg.isNotEmpty()) Text(homeMsg, fontSize = 13.sp, color = GreenDark)
+                Spacer(Modifier.height(10.dp))
+                PrimaryButton("Aktuellen Standort als Startpunkt", onSetHome)
+            }
         }
 
-        Text("App-Logo", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Card {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                AppIcon.logos.forEachIndexed { i, res ->
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { icon = i; onIcon(i) }.padding(4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Image(
-                            painterResource(res), AppIcon.names[i],
-                            Modifier.size(58.dp).clip(RoundedCornerShape(15.dp))
-                                .then(if (icon == i) Modifier.border(3.dp, Blue, RoundedCornerShape(15.dp)) else Modifier),
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(AppIcon.names[i], fontSize = 11.sp, color = if (icon == i) Blue else Muted, textAlign = TextAlign.Center, maxLines = 2)
+        Section("App-Logo", Color(0xFF16244A), AppIcon.names[icon]) {
+            Card {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    AppIcon.logos.forEachIndexed { i, res ->
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { icon = i; onIcon(i) }.padding(4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Image(
+                                painterResource(res), AppIcon.names[i],
+                                Modifier.size(58.dp).clip(RoundedCornerShape(15.dp))
+                                    .then(if (icon == i) Modifier.border(3.dp, Blue, RoundedCornerShape(15.dp)) else Modifier),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(AppIcon.names[i], fontSize = 11.sp, color = if (icon == i) Blue else Muted, textAlign = TextAlign.Center, maxLines = 2)
+                        }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                Text("Nach dem Wechsel schließt sich die App kurz, das neue Logo erscheint nach ein paar Sekunden.", fontSize = 13.sp, color = Muted)
             }
-            Spacer(Modifier.height(8.dp))
-            Text("Nach dem Wechsel schließt sich die App kurz, das neue Logo erscheint nach ein paar Sekunden.", fontSize = 13.sp, color = Muted)
         }
 
-        Text("Health Connect", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Card {
-            Text(if (connected) "Verbunden. Spaziergänge von Uhr und Handy kommen automatisch rein." else "Noch nicht verbunden.", fontSize = 15.sp, color = Ink)
-            if (status.isNotEmpty()) Text(status, fontSize = 13.sp, color = Muted)
-            if (store.oldestSeen > 0) {
-                val d = Instant.ofEpochMilli(store.oldestSeen).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY))
-                Text("Älteste Einheit in Health Connect: $d", fontSize = 13.sp, color = Muted)
-                Text(if (store.historyGranted) "Zugriff auf ältere Daten: erlaubt" else "Zugriff auf ältere Daten: nicht erlaubt (nur letzte 30 Tage)", fontSize = 13.sp, color = Muted)
+        Section("Health Connect", Color(0xFF34A853), if (connected) "verbunden" else "nicht verbunden") {
+            Card {
+                Text(if (connected) "Verbunden. Spaziergänge von Uhr und Handy kommen automatisch rein." else "Noch nicht verbunden.", fontSize = 15.sp, color = Ink)
+                if (status.isNotEmpty()) Text(status, fontSize = 13.sp, color = Muted)
+                if (store.oldestSeen > 0) {
+                    val d = Instant.ofEpochMilli(store.oldestSeen).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY))
+                    Text("Älteste Einheit in Health Connect: $d", fontSize = 13.sp, color = Muted)
+                    Text(if (store.historyGranted) "Zugriff auf ältere Daten: erlaubt" else "Zugriff auf ältere Daten: nicht erlaubt (nur letzte 30 Tage)", fontSize = 13.sp, color = Muted)
+                }
+                Spacer(Modifier.height(10.dp))
+                if (connected) OutlinedButton(onClick = sync, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Jetzt aktualisieren", color = Ink) }
+                Spacer(Modifier.height(6.dp))
+                PrimaryButton(if (connected) "Berechtigungen prüfen" else "Mit Health Connect verbinden", connect)
             }
-            Spacer(Modifier.height(10.dp))
-            if (connected) OutlinedButton(onClick = sync, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Jetzt aktualisieren", color = Ink) }
-            Spacer(Modifier.height(6.dp))
-            PrimaryButton(if (connected) "Berechtigungen prüfen" else "Mit Health Connect verbinden", connect)
         }
 
-        Text("Updates", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Card {
-            Text("Installiert: Version ${BuildConfig.VERSION_NAME}", fontSize = 15.sp, color = Ink)
-            if (updateMsg.isNotEmpty()) Text(updateMsg, fontSize = 13.sp, color = Muted)
-            Spacer(Modifier.height(10.dp))
-            if (update != null) PrimaryButton("Version ${update.versionCode} installieren") { onInstall(update) }
-            else OutlinedButton(onClick = onCheckUpdate, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Nach Update suchen", color = Ink) }
+        Section("Updates", Color(0xFF5F6368), "Version ${BuildConfig.VERSION_NAME}" + if (update != null) " · neue da" else "") {
+            Card {
+                Text("Installiert: Version ${BuildConfig.VERSION_NAME}", fontSize = 15.sp, color = Ink)
+                if (updateMsg.isNotEmpty()) Text(updateMsg, fontSize = 13.sp, color = Muted)
+                Spacer(Modifier.height(10.dp))
+                if (update != null) PrimaryButton("Version ${update.versionCode} installieren") { onInstall(update) }
+                else OutlinedButton(onClick = onCheckUpdate, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Nach Update suchen", color = Ink) }
+            }
         }
         Spacer(Modifier.height(110.dp))
     }
@@ -1300,3 +1312,50 @@ fun GoalsCard(store: Store) {
         Text("Für das Widget: Startbildschirm lange drücken, „Widgets“, dann Albgänger.", fontSize = 12.sp, color = Muted)
     }
 }
+
+
+/**
+ * Aufklappbarer Bereich: Kopfzeile mit Farbpunkt, Titel, kurzer Info und dem Aufklapp-Pfeil im grauen Kästchen.
+ * Klappt weich auf und zu, der Pfeil dreht sich mit.
+ */
+@Composable
+fun Section(title: String, color: Color, info: String, startOpen: Boolean = false, content: @Composable () -> Unit) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(startOpen) }
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, tween(300), label = "pfeil")
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color.White.copy(alpha = if (open) 0.55f else 0.85f))) {
+        Row(
+            Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(12.dp).clip(CircleShape).background(color))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                Text(info, fontSize = 13.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(Track), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(12.dp).rotate(turn)) {
+                    val p = Path().apply { moveTo(0f, size.height * 0.3f); lineTo(size.width / 2, size.height * 0.75f); lineTo(size.width, size.height * 0.3f) }
+                    drawPath(p, Ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                }
+            }
+        }
+        AnimatedVisibility(
+            open,
+            enter = androidx.compose.animation.expandVertically(tween(350)) + fadeIn(tween(350)),
+            exit = androidx.compose.animation.shrinkVertically(tween(300)) + androidx.compose.animation.fadeOut(tween(200)),
+        ) {
+            Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+        }
+    }
+}
+
+/** Startpunkt als lesbare Adresse (Straße, Ort). */
+@Suppress("DEPRECATION")
+fun addressOf(context: android.content.Context, p: Pair<Double, Double>): String? = try {
+    val a = android.location.Geocoder(context, Locale.GERMANY).getFromLocation(p.first, p.second, 1)?.firstOrNull()
+    if (a == null) null else listOfNotNull(
+        listOfNotNull(a.thoroughfare, a.subThoroughfare).joinToString(" ").ifBlank { null },
+        listOfNotNull(a.postalCode, a.subLocality ?: a.locality).joinToString(" ").ifBlank { null },
+    ).joinToString(", ").ifBlank { null }
+} catch (_: Exception) { null }
