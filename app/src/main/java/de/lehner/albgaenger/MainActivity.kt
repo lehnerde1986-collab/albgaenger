@@ -175,6 +175,10 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false) {
     }
     var chestTick by remember { mutableIntStateOf(0) }
     val progress = remember(walks, chestTick) { Progress(store, walks, chestTick) }
+    // 100 % geschafft: nächste Runde (Bronze, Silber …) starten
+    androidx.compose.runtime.LaunchedEffect(progress) {
+        if (progress.percent >= 1f && progress.game.isNotEmpty() && store.round < Tiers.all.size - 1) { store.startNextRound(); chestTick++ }
+    }
 
     fun startInstall(r: Release) {
         if (dlProgress >= 0) return
@@ -277,6 +281,8 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false) {
                     onRoute = { id -> routeFor = id; routeLauncher.launch(id) })
             }
             if (dlProgress >= 0) UpdateProgress(dlProgress)
+            var roundTick by remember { mutableIntStateOf(0) }
+            if (store.roundUpPending && roundTick >= 0) RoundUpDialog(store) { store.roundUpPending = false; roundTick++ }
             if (showProfile) ProfileDialog(store, onDone = { showProfile = false; profileTick++ }, onDismiss = { showProfile = false; profileTick++ })
             if (showWeigh) WeightDialog(store, onDone = { showWeigh = false; profileTick++ }, onDismiss = { showWeigh = false })
         }
@@ -289,7 +295,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false) {
 fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boolean, connect: () -> Unit, onStroller: (String, Int) -> Unit,
            tick: Int, onWeigh: () -> Unit, onOpen: (String) -> Unit = {}) {
     var showStreak by remember { mutableStateOf(false) }
-    if (showStreak) StreakCalendar(store, walks, onOpen = { showStreak = false; onOpen(it) }, onDismiss = { showStreak = false })
+    if (showStreak) ProgressSheet(store, walks, progress, onOpen = { showStreak = false; onOpen(it) }, onDismiss = { showStreak = false })
     val points = progress.points
     val level = Points.level(points)
     val cells = progress.discovered.size
@@ -323,10 +329,11 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
             modifier = Modifier.fillMaxSize(),
             factory = { c -> createMap(c).also { it.overlays.add(overlay); mapRef = it } },
             update = { map: MapView ->
-                overlay.gameRoutes = walks.filter { store.counts(it) && it.hasRoute }
+                overlay.gameRoutes = walks.filter { store.counts(it) && it.end >= store.roundStart && it.hasRoute }
                     .map { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } }
-                overlay.oldRoutes = walks.filter { !store.counts(it) && it.hasRoute }
+                overlay.oldRoutes = walks.filter { (!store.counts(it) || it.end < store.roundStart) && it.hasRoute }
                     .map { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } }
+                overlay.fogColor = Tiers.all[store.round.coerceAtMost(Tiers.all.size - 1)].fog
                 val lastWithRoute = walks.firstOrNull { it.hasRoute }
                 overlay.latest = lastWithRoute?.let { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } } ?: emptyList()
                 overlay.pois = Places.pois.filter { it.kind != "secret" || progress.secretRevealed }.map { it to (it.name in progress.stamps) }
@@ -357,14 +364,7 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                         Chip { Text("Sonnenbühl-" + village.name, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                 }
-                Row(
-                    Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xFFFCE8E6)).clickable { showStreak = true }.padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Footprints(Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (streak == 1) "1 Tag" else "$streak Tage", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFFB3261E))
-                }
+                ProgressPill(progress) { showStreak = true }
             }
             Card(BlueTint) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
@@ -854,7 +854,7 @@ fun VillageRow(v: Village, p: Float) {
 fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (String) -> Unit, tick: Int) {
     val points = progress.points
     val level = Points.level(points)
-    val badges = progress.badges()
+    val badges = progress.allBadges()
     val here = homePoint(store, walks) ?: (48.385 to 9.19)
     val open = Places.pois.filter { it.name !in progress.stamps && (it.kind != "secret" || progress.secretRevealed) }
         .sortedBy { haversine(here, it.lat to it.lon) }

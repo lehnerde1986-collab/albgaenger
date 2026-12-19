@@ -257,6 +257,30 @@ class Store(val context: Context) {
 
     fun counts(w: Walk) = w.end >= gameStart
 
+    // ---------------------------------------------------------------- Runden (Normal, Bronze, Silber …)
+    /** Startzeitpunkte der Runden ab Runde 2 (Runde 1 beginnt mit dem Spielstart). */
+    var roundStarts: List<Long>
+        get() = (prefs.getString("roundStarts", "") ?: "").split(",").mapNotNull { it.toLongOrNull() }
+        set(v) = prefs.edit().putString("roundStarts", v.joinToString(",")).apply()
+    val round: Int get() = roundStarts.size
+    val roundStart: Long get() = roundStarts.lastOrNull() ?: gameStart
+    var roundUpPending: Boolean
+        get() = prefs.getBoolean("roundUpPending", false)
+        set(v) = prefs.edit().putBoolean("roundUpPending", v).apply()
+
+    /** Neue Runde: Nebel und Stempel fangen neu an, Punkte gibt es mehr. */
+    fun startNextRound() {
+        if (round >= Tiers.all.size - 1) return
+        roundStarts = roundStarts + System.currentTimeMillis()
+        roundUpPending = true
+    }
+
+    /** Zeitabschnitte aller Runden mit ihrem Punkte-Faktor. */
+    fun roundBounds(): List<Triple<Long, Long, Double>> {
+        val starts = listOf(gameStart) + roundStarts
+        return starts.mapIndexed { i, a -> Triple(a, starts.getOrNull(i + 1) ?: Long.MAX_VALUE, 1.0 + Tiers.all[i.coerceAtMost(Tiers.all.size - 1)].bonus) }
+    }
+
     fun saveRoute(id: String, pts: List<Pair<Double, Double>>) {
         val text = pts.joinToString(";") { "%.6f,%.6f".format(java.util.Locale.US, it.first, it.second) }
         File(routeDir, safe(id) + ".txt").writeText(text)

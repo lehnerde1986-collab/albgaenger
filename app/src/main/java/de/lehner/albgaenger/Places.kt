@@ -76,8 +76,14 @@ object Places {
 }
 
 /** Alles, was sich aus den gezählten Spaziergängen ergibt. */
-class Progress(store: Store, walks: List<Walk>, chestTick: Int = 0) {
-    val game = walks.filter { store.counts(it) }
+class Progress(private val store: Store, private val walks: List<Walk>, chestTick: Int = 0, from: Long = store.roundStart, private val withPoints: Boolean = true) {
+    /** Spaziergänge der aktuellen Runde (für Nebel, Stempel, Orte, Abzeichen-Fortschritt). */
+    val game = walks.filter { store.counts(it) && it.end >= from }
+    val round = store.round
+    /** Pro Tag: neu aus dem Nebel geholte Kacheln (je ca. 100 × 100 m). */
+    val newCellsByDay = java.util.TreeMap<LocalDate, Int>()
+    /** Pro Tag: Stempel, die an dem Tag dazukamen. */
+    val stampsByDay = HashMap<LocalDate, MutableList<String>>()
     val discovered: Set<Long>
     val stamps: Map<String, Long> // Name -> Zeitpunkt
     val secretRevealed: Boolean
@@ -98,9 +104,15 @@ class Progress(store: Store, walks: List<Walk>, chestTick: Int = 0) {
             if (!near && r.any { haversine(it, secret.lat to secret.lon) <= Places.SECRET_REVEAL_M }) near = true
             val hit = Places.villages.filter { v -> r.any { haversine(it, v.lat to v.lon) <= v.radiusM } }.map { it.name }.toSet()
             Places.links.forEach { l -> if (l.first in hit && l.second in hit) links.add(l) }
-            r.forEach { (lat, lon) -> cells.add(Places.cellOf(lat, lon)) }
+            val day = Instant.ofEpochMilli(w.start).atZone(ZoneId.systemDefault()).toLocalDate()
+            var fresh = 0
+            r.forEach { (lat, lon) -> if (cells.add(Places.cellOf(lat, lon))) fresh++ }
+            if (fresh > 0) newCellsByDay[day] = (newCellsByDay[day] ?: 0) + fresh
             Places.pois.forEach { p ->
-                if (p.name !in st && r.any { haversine(it, p.lat to p.lon) <= Places.STAMP_RADIUS_M }) st[p.name] = w.start
+                if (p.name !in st && r.any { haversine(it, p.lat to p.lon) <= Places.STAMP_RADIUS_M }) {
+                    st[p.name] = w.start
+                    stampsByDay.getOrPut(day) { mutableListOf() }.add(p.name)
+                }
             }
         }
         discovered = cells
@@ -109,8 +121,39 @@ class Progress(store: Store, walks: List<Walk>, chestTick: Int = 0) {
         linksDone = links
         villages = Places.villageProgress(cells)
         walkPoints = game.sumOf { Points.forWalk(it) }
-        questPoints = Quests.points(store, walks)
-        points = walkPoints + stamps.size * Places.STAMP_POINTS + questPoints
+        questPoints = if (withPoints) Quests.points(store, walks) else 0
+        // Punkte über alle Runden, jede Runde mit ihrem Bonus (Bronze +8 %, Silber +16 % …)
+        points = if (!withPoints) 0 else store.roundBounds().sumOf { (a, b, mult) ->
+            val inRound = walks.filter { store.counts(it) && it.end >= a && it.end < b }
+            val stampCount = if (a == from) stamps.size else Progress(store, inRound, from = a, withPoints = false).stamps.size
+            Math.round((inRound.sumOf { Points.forWalk(it) } + stampCount * Places.STAMP_POINTS) * mult).toInt()
+        } + questPoints
+    }
+
+    // ---------------------------------------------------------------- Gesamtfortschritt der Runde
+    /** Nebel: 300 Kacheln (rund 3 km²) machen 100 %. */
+    val fogPart get() = (discovered.size / FOG_TARGET.toFloat()).coerceIn(0f, 1f)
+    /** Orte: ein Ort gilt bei 60 % seiner Fläche als komplett, alle vier zählen gleich. */
+    val villagePart get() = Places.villages.map { v -> ((villages.firstOrNull { it.first.name == v.name }?.second ?: 0f) / VILLAGE_FULL).coerceIn(0f, 1f) }.average().toFloat()
+    val stampPart get() = stamps.size / Places.pois.size.toFloat()
+    val badgePart get() = badges().let { b -> b.count { it.earned } / b.size.toFloat() }
+    val percent by lazy { ((fogPart + villagePart + stampPart + badgePart) / 4f).coerceIn(0f, 1f) }
+
+    /** Entdecker-Serie: Tage am Stück, an denen neue Wege aus dem Nebel geholt wurden. */
+    fun discoveryStreak(): Int {
+        var d = LocalDate.now()
+        if (d !in newCellsByDay) d = d.minusDays(1)
+        var n = 0
+        while (d in newCellsByDay) { n++; d = d.minusDays(1) }
+        return n
+    }
+
+    /** Abzeichen für die Anzeige: einmal verdient, immer behalten – über alle Runden. */
+    fun allBadges(): List<Badge> = if (round == 0) badges() else Progress(store, walks, from = 0L, withPoints = false).badges()
+
+    companion object {
+        const val FOG_TARGET = 300
+        const val VILLAGE_FULL = 0.6f
     }
 
     val strollerKm get() = game.filter { it.stroller == 1 }.sumOf { it.km }

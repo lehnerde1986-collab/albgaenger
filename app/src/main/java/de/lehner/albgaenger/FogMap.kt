@@ -53,6 +53,7 @@ class FogOverlay(
     var pois: List<Pair<Poi, Boolean>> = emptyList(),
     var avatar: android.graphics.Bitmap? = null,
     var me: GeoPoint? = null,
+    var fogColor: Int = Color.argb(215, 196, 202, 211),
 ) : Overlay() {
     private val mePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(11, 95, 244) }
     private val meHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(60, 11, 95, 244) }
@@ -113,7 +114,7 @@ class FogOverlay(
         val d = map.context.resources.displayMetrics.density
 
         val layer = c.saveLayer(null, null)
-        c.drawColor(fog.color)
+        c.drawColor(fogColor)
         val paths = gameRoutes.map { path(map, it) }
         soft.strokeWidth = clearW * 1.8f
         paths.forEach { c.drawPath(it, soft) }
