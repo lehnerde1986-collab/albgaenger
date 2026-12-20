@@ -124,6 +124,13 @@ class FogOverlay(
 
         ghost.strokeWidth = 3f * d
         oldRoutes.forEach { c.drawPath(path(map, it), ghost) }
+        // Alle eigenen Spaziergänge als feine Linie, die neueste kommt unten noch kräftig darüber
+        lineBg.strokeWidth = 5f * d
+        line.strokeWidth = 2.8f * d
+        val la = line.alpha
+        line.alpha = 150
+        paths.forEach { c.drawPath(it, lineBg); c.drawPath(it, line) }
+        line.alpha = la
 
         poiText.textSize = 11f * d
         poiRing.strokeWidth = 2.5f * d

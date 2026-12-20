@@ -50,6 +50,8 @@ object Tracker {
     fun liveMeters(c: Context) = prefs(c).getFloat("meters", 0f)
     fun isManual(c: Context) = prefs(c).getBoolean("manual", false)
     fun liveSteps(c: Context) = prefs(c).getInt("steps", 0)
+    fun pausedAt(c: Context) = prefs(c).getLong("pausedAt", 0L)
+    fun pausedTotal(c: Context) = prefs(c).getLong("pausedTotal", 0L)
     /** Genauigkeit des letzten GPS-Fixes in Metern, -1 = noch keiner. */
     fun gpsAccuracy(c: Context) = prefs(c).getFloat("acc", -1f)
     fun gpsFix(c: Context): Pair<Double, Double>? = prefs(c).getString("fix", null)?.split(",")?.let {
@@ -148,6 +150,10 @@ class TrackService : Service(), android.hardware.SensorEventListener {
     private var manual = false
     private var stillAt = 0L
     private var stepBase = -1f
+    // Automatische Pause: 30 s kaum Bewegung -> Pause, ab 10 m Bewegung geht's weiter
+    private var pausedAt = 0L
+    private var pausedTotal = 0L
+    private var pausePos: Pair<Double, Double>? = null
 
     private val callback = object : LocationCallback() {
         override fun onLocationResult(res: LocationResult) {
@@ -159,6 +165,16 @@ class TrackService : Service(), android.hardware.SensorEventListener {
                 val p = l.latitude to l.longitude
                 val prev = last
                 val d = if (prev == null) 0.0 else haversine(prev, p)
+                if (pausedAt > 0) {
+                    // in der Pause: erst ab 10 m vom Pausenort wieder aufzeichnen
+                    if (haversine(pausePos ?: p, p) < 10.0) return@forEach
+                    pausedTotal += System.currentTimeMillis() - pausedAt
+                    pausedAt = 0L
+                    Tracker.prefs(this@TrackService).edit().putLong("pausedAt", 0L).putLong("pausedTotal", pausedTotal).apply()
+                    last = p; lastMoveAt = System.currentTimeMillis()
+                    file?.appendText("%.6f,%.6f,%d;".format(java.util.Locale.US, p.first, p.second, l.time))
+                    return@forEach
+                }
                 if (prev != null && d < 5.0) return@forEach        // Zittern im Stand ignorieren
                 if (prev != null) { meters += d; lastMoveAt = System.currentTimeMillis(); stillAt = 0L }
                 last = p
@@ -166,6 +182,18 @@ class TrackService : Service(), android.hardware.SensorEventListener {
             }
             Tracker.prefs(this@TrackService).edit().putFloat("meters", meters.toFloat()).apply()
             notifyNow()
+        }
+    }
+
+    private val pauseCheck = object : Runnable {
+        override fun run() {
+            val now = System.currentTimeMillis()
+            if (since != 0L && pausedAt == 0L && last != null && now - lastMoveAt > 30_000L) {
+                pausedAt = lastMoveAt; pausePos = last
+                Tracker.prefs(this@TrackService).edit().putLong("pausedAt", pausedAt).apply()
+                notifyNow()
+            }
+            if (since != 0L) handler.postDelayed(this, 5_000L)
         }
     }
 
@@ -227,6 +255,9 @@ class TrackService : Service(), android.hardware.SensorEventListener {
             }
         } catch (_: Exception) { }
         handler.postDelayed(watchdog, 30_000L)
+        pausedAt = 0L; pausedTotal = 0L; pausePos = null
+        Tracker.prefs(this).edit().putLong("pausedAt", 0L).putLong("pausedTotal", 0L).apply()
+        handler.postDelayed(pauseCheck, 5_000L)
         stepBase = -1f
         Tracker.prefs(this).edit().putInt("steps", 0).apply()
         try {
@@ -237,6 +268,7 @@ class TrackService : Service(), android.hardware.SensorEventListener {
 
     private fun finish() {
         handler.removeCallbacks(watchdog)
+        handler.removeCallbacks(pauseCheck)
         try { getSystemService(android.hardware.SensorManager::class.java).unregisterListener(this) } catch (_: Exception) { }
         try { LocationServices.getFusedLocationProviderClient(this).removeLocationUpdates(callback) } catch (_: Exception) { }
         val f = file
@@ -268,7 +300,7 @@ class TrackService : Service(), android.hardware.SensorEventListener {
         val stop = PendingIntent.getService(this, 2, Intent(this, TrackService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_fg_v0)
-            .setContentTitle("Albgänger zeichnet deinen Weg auf")
+            .setContentTitle(if (pausedAt > 0) "Aufnahme pausiert – geht weiter, sobald du losläufst" else "Albgänger zeichnet deinen Weg auf")
             .setContentText("%.2f km".format(java.util.Locale.GERMANY, meters / 1000.0))
             .setOngoing(true).setOnlyAlertOnce(true)
             .setContentIntent(open)

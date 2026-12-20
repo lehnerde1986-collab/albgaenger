@@ -49,7 +49,8 @@ import java.util.Locale
 fun LiveScreen(store: Store, progress: Progress) {
     val c = LocalContext.current
     var confirm by remember { mutableStateOf(false) }
-    val secs = ((Live.now - Live.since) / 1000).coerceAtLeast(0)
+    val secs = Live.movingSecs
+    val paused = Live.pausedAt > 0
     val km = Live.meters / 1000.0
     val pace = if (km > 0.05) (secs / km).toInt() else 0
     val clock = Instant.ofEpochMilli(Live.now).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm"))
@@ -114,12 +115,13 @@ fun LiveScreen(store: Store, progress: Progress) {
                 // Dauer groß
                 Card {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(10.dp).clip(CircleShape).background(Red))
-                        Text("  Aufnahme läuft", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Red)
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(if (paused) Color(0xFFF2A600) else Red))
+                        Text(if (paused) "  Pausiert – geht weiter, sobald du losläufst" else "  Aufnahme läuft", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                            color = if (paused) Color(0xFF8A5A00) else Red)
                     }
                     Text(if (secs >= 3600) "%d:%02d:%02d".format(secs / 3600, secs / 60 % 60, secs % 60) else "%d:%02d".format(secs / 60, secs % 60),
                         fontSize = 64.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-                    Text("Dauer", fontSize = 14.sp, color = Muted)
+                    Text(if (Live.pausedTotal > 0 || paused) "Bewegungszeit (ohne Pausen)" else "Dauer", fontSize = 14.sp, color = Muted)
                 }
                 // Werte
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -55,6 +55,10 @@ object Live {
     var now by mutableLongStateOf(System.currentTimeMillis())
     var steps by mutableIntStateOf(0)
     var acc by mutableFloatStateOf(-1f)
+    var pausedAt by mutableLongStateOf(0L)
+    var pausedTotal by mutableLongStateOf(0L)
+    /** Reine Bewegungszeit in Sekunden (ohne Pausen). */
+    val movingSecs get() = ((now - since - pausedTotal - (if (pausedAt > 0) now - pausedAt else 0L)) / 1000).coerceAtLeast(0)
     var fix by mutableStateOf<Pair<Double, Double>?>(null)
     var hr by mutableStateOf<Pair<Long, java.time.Instant>?>(null)
     /** Großer Aufnahme-Bildschirm offen? */
@@ -65,6 +69,8 @@ object Live {
         meters = Tracker.liveMeters(c)
         steps = Tracker.liveSteps(c)
         acc = Tracker.gpsAccuracy(c)
+        pausedAt = Tracker.pausedAt(c)
+        pausedTotal = Tracker.pausedTotal(c)
         fix = Tracker.gpsFix(c)
         now = System.currentTimeMillis()
         pts = if (since == 0L) emptyList() else try {
@@ -124,7 +130,7 @@ fun TrackButton() {
             Row(Modifier.padding(start = 14.dp, end = 16.dp, top = 11.dp, bottom = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(11.dp).clip(CircleShape).background(Red.copy(alpha = a)))
                 Spacer(Modifier.width(8.dp))
-                Text("Aufnahme · %.2f km ›".format(Locale.GERMANY, Live.meters / 1000.0), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Red)
+                Text((if (Live.pausedAt > 0) "Pausiert · " else "Aufnahme · ") + "%.2f km ›".format(Locale.GERMANY, Live.meters / 1000.0), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Red)
             }
         }
     }
