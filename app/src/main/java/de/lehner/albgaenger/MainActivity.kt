@@ -69,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.rotate
@@ -254,7 +255,8 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                     onRoute = { id -> routeFor = id; routeLauncher.launch(id) },
                     onOpen = { openWalk = it })
                 4 -> FitnessTab(store, walks, ::connect, onActivities = { tab = 1 })
-                5 -> TodayTab(store, progress, onWalk = { tab = 0 })
+                5 -> TodayTab(store, progress, onWalk = { tab = 0 }, last = walks.firstOrNull(), onOpen = { openWalk = it },
+                    onStroller = { id, v -> store.setStroller(id, v); reload() })
                 6 -> TrainingTab(store)
                 2 -> BadgesTab(store, walks, progress, onChest = { key -> store.openChest(key); chestTick++ }, tick = profileTick)
                 else -> MeTab(store, walks, progress, connected, status, update, updateMsg, ::connect, ::sync,
@@ -372,47 +374,6 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
             },
         )
 
-        androidx.compose.animation.AnimatedVisibility(!MapUi.mapOnly,
-            enter = androidx.compose.animation.slideInVertically { -it } + androidx.compose.animation.fadeIn(),
-            exit = androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut()) {
-            Column(
-                Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 64.dp).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painterResource(AppIcon.logos[store.iconVariant]), "Albgänger",
-                            Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)),
-                        )
-                        val endPt = walks.firstOrNull { it.hasRoute }?.let { store.route(it.id).lastOrNull() }
-                        val village = endPt?.let { Places.nearestVillage(it.first, it.second) }
-                        if (village != null) {
-                            Spacer(Modifier.width(8.dp))
-                            Chip { Text("Sonnenbühl-" + village.name, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        }
-                    }
-                    ProgressPill(progress) { showStreak = true }
-                }
-                Card(BlueTint) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                        Text("Level $level · ${Points.levelName(level)}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = BlueDark, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text("$points P", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = BlueDark)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    GoogleBar(Points.levelProgress(points), store, tick)
-                    Text("Noch ca. ${Points.kmToNext(points)} km bis Level ${level + 1}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = BlueDark)
-                    Spacer(Modifier.height(8.dp))
-                    progress.villages.forEach { (v, p) ->
-                        Spacer(Modifier.height(6.dp))
-                        VillageRow(v, p)
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text("Aus dem Nebel geholt: ${"%.2f".format(Locale.GERMANY, cells * 0.01)} km²", fontSize = 13.sp, color = BlueDark)
-                }
-            }
-        }
-
         Text(
             "© OpenStreetMap-Mitwirkende", fontSize = 10.sp, color = Muted,
             modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 12.dp, bottom = 92.dp),
@@ -432,17 +393,15 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                         Spacer(Modifier.height(12.dp))
                         PrimaryButton("Mit Health Connect verbinden", connect)
                     }
-                } else if (last != null) {
-                        if (store.weighInDue && store.weights.isNotEmpty()) {
+                } else {
+                    if (store.weighInDue && store.weights.isNotEmpty()) {
                         Row(
                             Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(999.dp)).background(Green).clickable { onWeigh() }
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) { Text("Wiegetag! Gewicht eintragen", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
                     }
-                    Box(Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { onOpen(last.id) }) {
-                        LastWalkCard(store, last, onStroller)
-                    }
+                    LevelMini(store, progress, points, level, cells, tick)
                 }
             }
         }
@@ -453,11 +412,13 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
         ) {
             TrackButton()
             Spacer(Modifier.weight(1f))
+            ProgressPill(progress) { showStreak = true }
+            Spacer(Modifier.width(8.dp))
             Pressable({ onBadges() }, Modifier.size(46.dp).gloss(Color.White, Color(0xFFF2A600), radius = 23.dp)) {
                 Icon(Icons.Filled.Star, "Abzeichen", tint = Color(0xFFF2A600), modifier = Modifier.size(24.dp))
             }
             Spacer(Modifier.width(8.dp))
-            MapToggle()
+            MapToggle(compact = true)
         }
     }
 }
@@ -643,6 +604,9 @@ fun MeTab(
     val points = progress.points
     val level = Points.level(points)
     var icon by remember { mutableIntStateOf(store.iconVariant) }
+    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    if (page != null) androidx.activity.compose.BackHandler { page = null }
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -670,117 +634,149 @@ fun MeTab(
                     colors = ButtonDefaults.buttonColors(containerColor = Green)) { Text("Wiegetag: Gewicht eintragen", fontWeight = FontWeight.SemiBold) }
             }
         }
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(GreenDark).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                Text("Level $level · ${Points.levelName(level)}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
-                Text("${points % 500} / 500", fontSize = 14.sp, color = Color.White)
-            }
-            AvatarBar(store, Points.levelProgress(points), Color.White, Color.White.copy(alpha = 0.3f), tick = tick)
-            Text("Nächstes Level: ${Points.levelName(level + 1)}", fontSize = 14.sp, color = Color.White)
-            Text("Noch ca. ${Points.kmToNext(points)} km gehen (oder ${Points.kmToNext(points, true)} km joggen) bis Level ${level + 1}",
-                fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
-        }
-        Section("Statistik", Color(0xFF4285F4), "Punkte, Kinderwagen, Schritte, Kalorien") {
-            Card {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Tile("$points", "Punkte", GreenTint, GreenDark, Modifier.weight(1f))
-                    Tile("%.1f km".format(Locale.GERMANY, progress.strollerKm), "mit Kinderwagen", YellowTint, YellowDark, Modifier.weight(1f))
-                    Tile("${store.streak(walks)}", "Tage Serie", RedTint, Red, Modifier.weight(1f))
+        if (store.hasProfile) Card {
+            val w = store.weights
+            Row(Modifier.fillMaxWidth().clickable { page = "Gewicht" }, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("GEWICHT", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
+                    Text(w.lastOrNull()?.let { "%.1f kg".format(Locale.GERMANY, it.kg) } ?: "–", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = GreenDark)
                 }
-                Spacer(Modifier.height(10.dp))
-                Text("Punkte: 10 pro km gehen, 15 pro km joggen, ab dem 7. km 5 extra pro km. Jeder Stempel bringt 150 Punkte, jede Wochenquest 50 und die volle Truhe nochmal 150. Spaziergänge von vor dem ersten Start zählen nur für die Statistik.", fontSize = 13.sp, color = Muted)
-            }
-            StrollerStats(walks)
-            StepsCard(store.monthlySteps)
-            CaloriesCard(store, walks, tick)
-        }
-
-        if (store.hasProfile) Section("Gewicht", Green, store.weights.lastOrNull()?.let { "aktuell %.1f kg".format(Locale.GERMANY, it.kg) } ?: "noch nichts eingetragen", startOpen = true) {
-            WeightCard(store, tick, onWeigh)
-        }
-
-        Section("Ziele & Erinnerung", Color(0xFFF2A600), "Tagesziel %,d Schritte · Wiegen sonntags %02d:%02d Uhr".format(Locale.GERMANY, store.dailyGoal, store.reminderHour, store.reminderMinute)) { GoalsCard(store) }
-
-        Section("Strecke aufzeichnen", Green, if (Tracker.autoEnabled(LocalContext.current)) "automatisch an" else "nur per Knopf") { TrackSettings() }
-        Section("Startpunkt", Red, if (store.homeSet) "gesetzt" else "noch nicht gesetzt") {
-            Card {
-                val home = homePoint(store, walks)
-                val context = LocalContext.current
-                var address by remember(home) { mutableStateOf<String?>(null) }
-                LaunchedEffect(home) {
-                    if (home != null) address = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { addressOf(context, home) }
+                if (w.size > 1) Column(horizontalAlignment = Alignment.End) {
+                    val d = w.last().kg - w.first().kg
+                    Text("%+.1f kg".format(Locale.GERMANY, d), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = if (d <= 0) GreenDark else Red)
+                    Text("seit Start", fontSize = 12.sp, color = Muted)
                 }
-                Text(
-                    when {
-                        store.homeSet -> "Dein Startpunkt:"
-                        home != null -> "Erkannt aus deinen Spaziergängen (da, wo du meistens losgehst):"
-                        else -> "Noch kein Startpunkt."
-                    }, fontSize = 14.sp, color = Muted,
-                )
-                if (home != null) {
-                    Text(address ?: "Adresse wird gesucht …", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
-                    Text("%.5f, %.5f".format(Locale.US, home.first, home.second), fontSize = 12.sp, color = Muted)
-                }
-                Spacer(Modifier.height(6.dp))
-                Text("Von hier aus werden die Entfernungen zu den Ausflugszielen gerechnet.", fontSize = 13.sp, color = Muted)
-                if (homeMsg.isNotEmpty()) Text(homeMsg, fontSize = 13.sp, color = GreenDark)
-                Spacer(Modifier.height(10.dp))
-                PrimaryButton("Aktuellen Standort als Startpunkt", onSetHome)
+                Spacer(Modifier.width(10.dp))
+                Chevron()
             }
         }
-
-        Section("App-Logo", Color(0xFF16244A), AppIcon.names[icon]) {
-            Card {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    AppIcon.logos.forEachIndexed { i, res ->
-                        Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { icon = i; onIcon(i) }.padding(4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Image(
-                                painterResource(res), AppIcon.names[i],
-                                Modifier.size(58.dp).clip(RoundedCornerShape(15.dp))
-                                    .then(if (icon == i) Modifier.border(3.dp, Blue, RoundedCornerShape(15.dp)) else Modifier),
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(AppIcon.names[i], fontSize = 11.sp, color = if (icon == i) Blue else Muted, textAlign = TextAlign.Center, maxLines = 2)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text("Nach dem Wechsel schließt sich die App kurz, das neue Logo erscheint nach ein paar Sekunden.", fontSize = 13.sp, color = Muted)
-            }
-        }
-
-        Section("Health Connect", Color(0xFF34A853), if (connected) "verbunden" else "nicht verbunden") {
-            Card {
-                Text(if (connected) "Verbunden. Spaziergänge von Uhr und Handy kommen automatisch rein." else "Noch nicht verbunden.", fontSize = 15.sp, color = Ink)
-                if (status.isNotEmpty()) Text(status, fontSize = 13.sp, color = Muted)
-                if (store.oldestSeen > 0) {
-                    val d = Instant.ofEpochMilli(store.oldestSeen).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY))
-                    Text("Älteste Einheit in Health Connect: $d", fontSize = 13.sp, color = Muted)
-                    Text(if (store.historyGranted) "Zugriff auf ältere Daten: erlaubt" else "Zugriff auf ältere Daten: nicht erlaubt (nur letzte 30 Tage)", fontSize = 13.sp, color = Muted)
-                }
-                Spacer(Modifier.height(10.dp))
-                if (connected) OutlinedButton(onClick = sync, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Jetzt aktualisieren", color = Ink) }
-                Spacer(Modifier.height(6.dp))
-                PrimaryButton(if (connected) "Berechtigungen prüfen" else "Mit Health Connect verbinden", connect)
-            }
-        }
-
-        Section("Updates", Color(0xFF5F6368), "Version ${BuildConfig.VERSION_NAME}" + if (update != null) " · neue da" else "") {
-            Card {
-                Text("Installiert: Version ${BuildConfig.VERSION_NAME}", fontSize = 15.sp, color = Ink)
-                if (updateMsg.isNotEmpty()) Text(updateMsg, fontSize = 13.sp, color = Muted)
-                Spacer(Modifier.height(10.dp))
-                if (update != null) PrimaryButton("Version ${update.versionCode} installieren") { onInstall(update) }
-                else OutlinedButton(onClick = onCheckUpdate, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Nach Update suchen", color = Ink) }
-            }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Color.White).padding(horizontal = 18.dp, vertical = 4.dp)) {
+            MenuRow("🏆", Color(0xFFDCE8FD), "Punkte & Statistik", "Level ${level}") { page = "Statistik" }
+            MenuRow("🎯", Color(0xFFFEF0C7), "Ziele & Erinnerungen", "%,d Schritte".format(Locale.GERMANY, store.dailyGoal)) { page = "Ziele & Erinnerung" }
+            MenuRow("🛰️", Color(0xFFD7F0DF), "Strecke aufzeichnen", if (Tracker.autoEnabled(LocalContext.current)) "automatisch" else "per Knopf") { page = "Strecke aufzeichnen" }
+            MenuRow("❤️", Color(0xFFFCE0DC), "Health Connect", if (connected) "verbunden" else "nicht verbunden") { page = "Health Connect" }
+            MenuRow("📍", Color(0xFFFCE0DC), "Startpunkt", if (store.homeSet) "gesetzt" else "") { page = "Startpunkt" }
+            MenuRow("🎨", Color(0xFFEEF0F2), "App-Logo", AppIcon.names[icon]) { page = "App-Logo" }
+            MenuRow("⬇️", Color(0xFFEEF0F2), "Updates", "Version ${BuildConfig.VERSION_NAME}" + if (update != null) " · neu" else "", last = true) { page = "Updates" }
         }
         Spacer(Modifier.height(110.dp))
+    }
+    androidx.compose.animation.AnimatedVisibility(page != null,
+        enter = androidx.compose.animation.slideInHorizontally { it } + fadeIn(),
+        exit = androidx.compose.animation.slideOutHorizontally { it } + androidx.compose.animation.fadeOut()) {
+        var shown by remember { mutableStateOf(page ?: "") }
+        if (page != null) shown = page!!
+        SubPage(if (shown == "Statistik") "Punkte & Statistik" else if (shown == "Ziele & Erinnerung") "Ziele & Erinnerungen" else shown, onBack = { page = null }) {
+            when (shown) {
+                "Statistik" -> {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(GreenDark).padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                            Text("Level $level · ${Points.levelName(level)}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+                            Text("${points % 500} / 500", fontSize = 14.sp, color = Color.White)
+                        }
+                        AvatarBar(store, Points.levelProgress(points), Color.White, Color.White.copy(alpha = 0.3f), tick = tick)
+                        Text("Nächstes Level: ${Points.levelName(level + 1)}", fontSize = 14.sp, color = Color.White)
+                        Text("Noch ca. ${Points.kmToNext(points)} km gehen (oder ${Points.kmToNext(points, true)} km joggen) bis Level ${level + 1}",
+                            fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+
+                    Card {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Tile("$points", "Punkte", GreenTint, GreenDark, Modifier.weight(1f))
+                            Tile("%.1f km".format(Locale.GERMANY, progress.strollerKm), "mit Kinderwagen", YellowTint, YellowDark, Modifier.weight(1f))
+                            Tile("${store.streak(walks)}", "Tage Serie", RedTint, Red, Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text("Punkte: 10 pro km gehen, 15 pro km joggen, ab dem 7. km 5 extra pro km. Jeder Stempel bringt 150 Punkte, jede Wochenquest 50 und die volle Truhe nochmal 150. Spaziergänge von vor dem ersten Start zählen nur für die Statistik.", fontSize = 13.sp, color = Muted)
+                    }
+                    StrollerStats(walks)
+                    StepsCard(store.monthlySteps)
+                    CaloriesCard(store, walks, tick)
+        
+                }
+                "Gewicht" -> {
+                    WeightCard(store, tick, onWeigh)
+        }
+                "Ziele & Erinnerung" -> { GoalsCard(store) }
+                "Strecke aufzeichnen" -> { TrackSettings() }
+                "Startpunkt" -> {
+                    Card {
+                        val home = homePoint(store, walks)
+                        val context = LocalContext.current
+                        var address by remember(home) { mutableStateOf<String?>(null) }
+                        LaunchedEffect(home) {
+                            if (home != null) address = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { addressOf(context, home) }
+                        }
+                        Text(
+                            when {
+                                store.homeSet -> "Dein Startpunkt:"
+                                home != null -> "Erkannt aus deinen Spaziergängen (da, wo du meistens losgehst):"
+                                else -> "Noch kein Startpunkt."
+                            }, fontSize = 14.sp, color = Muted,
+                        )
+                        if (home != null) {
+                            Text(address ?: "Adresse wird gesucht …", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+                            Text("%.5f, %.5f".format(Locale.US, home.first, home.second), fontSize = 12.sp, color = Muted)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text("Von hier aus werden die Entfernungen zu den Ausflugszielen gerechnet.", fontSize = 13.sp, color = Muted)
+                        if (homeMsg.isNotEmpty()) Text(homeMsg, fontSize = 13.sp, color = GreenDark)
+                        Spacer(Modifier.height(10.dp))
+                        PrimaryButton("Aktuellen Standort als Startpunkt", onSetHome)
+                    }
+        }
+                "App-Logo" -> {
+                    Card {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            AppIcon.logos.forEachIndexed { i, res ->
+                                Column(
+                                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { icon = i; onIcon(i) }.padding(4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Image(
+                                        painterResource(res), AppIcon.names[i],
+                                        Modifier.size(58.dp).clip(RoundedCornerShape(15.dp))
+                                            .then(if (icon == i) Modifier.border(3.dp, Blue, RoundedCornerShape(15.dp)) else Modifier),
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(AppIcon.names[i], fontSize = 11.sp, color = if (icon == i) Blue else Muted, textAlign = TextAlign.Center, maxLines = 2)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text("Nach dem Wechsel schließt sich die App kurz, das neue Logo erscheint nach ein paar Sekunden.", fontSize = 13.sp, color = Muted)
+                    }
+        }
+                "Health Connect" -> {
+                    Card {
+                        Text(if (connected) "Verbunden. Spaziergänge von Uhr und Handy kommen automatisch rein." else "Noch nicht verbunden.", fontSize = 15.sp, color = Ink)
+                        if (status.isNotEmpty()) Text(status, fontSize = 13.sp, color = Muted)
+                        if (store.oldestSeen > 0) {
+                            val d = Instant.ofEpochMilli(store.oldestSeen).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY))
+                            Text("Älteste Einheit in Health Connect: $d", fontSize = 13.sp, color = Muted)
+                            Text(if (store.historyGranted) "Zugriff auf ältere Daten: erlaubt" else "Zugriff auf ältere Daten: nicht erlaubt (nur letzte 30 Tage)", fontSize = 13.sp, color = Muted)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        if (connected) OutlinedButton(onClick = sync, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Jetzt aktualisieren", color = Ink) }
+                        Spacer(Modifier.height(6.dp))
+                        PrimaryButton(if (connected) "Berechtigungen prüfen" else "Mit Health Connect verbinden", connect)
+                    }
+        }
+                "Updates" -> {
+                    Card {
+                        Text("Installiert: Version ${BuildConfig.VERSION_NAME}", fontSize = 15.sp, color = Ink)
+                        if (updateMsg.isNotEmpty()) Text(updateMsg, fontSize = 13.sp, color = Muted)
+                        Spacer(Modifier.height(10.dp))
+                        if (update != null) PrimaryButton("Version ${update.versionCode} installieren") { onInstall(update) }
+                        else OutlinedButton(onClick = onCheckUpdate, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Nach Update suchen", color = Ink) }
+                    }
+        }
+            }
+        }
+    }
     }
 }
 
@@ -1604,5 +1600,85 @@ fun Dumbbell(size: androidx.compose.ui.unit.Dp, color: Color) {
         drawRoundRect(color, androidx.compose.ui.geometry.Offset(9f * u, 10.6f * u), androidx.compose.ui.geometry.Size(6f * u, 2.8f * u), r)
         drawRoundRect(color, androidx.compose.ui.geometry.Offset(15f * u, 5.5f * u), androidx.compose.ui.geometry.Size(3.4f * u, 13f * u), r)
         drawRoundRect(color, androidx.compose.ui.geometry.Offset(18.8f * u, 8f * u), androidx.compose.ui.geometry.Size(3.2f * u, 8f * u), r)
+    }
+}
+
+@Composable
+fun Chevron() {
+    Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(Track), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(12.dp)) {
+            val p = Path().apply { moveTo(size.width * 0.3f, 0f); lineTo(size.width * 0.75f, size.height / 2); lineTo(size.width * 0.3f, size.height) }
+            drawPath(p, Ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+        }
+    }
+}
+
+/** Eine Zeile in einer Liste wie bei den Handy-Einstellungen. */
+@Composable
+fun MenuRow(icon: String, bg: Color, title: String, info: String, last: Boolean = false, onClick: () -> Unit) {
+    Column {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(bg), contentAlignment = Alignment.Center) { Text(icon, fontSize = 18.sp) }
+            Spacer(Modifier.width(12.dp))
+            Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (info.isNotEmpty()) Text(info, fontSize = 13.sp, color = Muted, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp))
+            Chevron()
+        }
+        if (!last) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFF1F3F4)))
+    }
+}
+
+/** Unterseite mit Zurück-Pfeil, gleitet von rechts herein. */
+@Composable
+fun SubPage(title: String, onBack: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(Ground).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}
+            .verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+            Pressable(onBack, Modifier.size(44.dp).gloss(Color.White, Ink, radius = 22.dp)) { Text("‹", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink) }
+            Spacer(Modifier.width(12.dp))
+            Text(title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        content()
+        Spacer(Modifier.height(110.dp))
+    }
+}
+
+/** Kleine Level-Karte unten auf der Karte; antippen klappt Orte und Nebel auf. */
+@Composable
+fun LevelMini(store: Store, progress: Progress, points: Int, level: Int, cells: Int, tick: Int) {
+    var open by remember { mutableStateOf(false) }
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, tween(300), label = "lvl")
+    Column(
+        Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp)).background(Color.White)
+            .clickable { open = !open }.animateContentSize().padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Avatar(store, 44.dp, ring = Blue, tick = tick)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Level $level · $points Punkte", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.padding(vertical = 5.dp).fillMaxWidth().height(7.dp).clip(RoundedCornerShape(7.dp)).background(Track)) {
+                    Box(Modifier.fillMaxWidth(Points.levelProgress(points).coerceIn(0.02f, 1f)).height(7.dp).clip(RoundedCornerShape(7.dp)).background(Blue))
+                }
+                Text("Noch ca. ${Points.kmToNext(points)} km bis Level ${level + 1}", fontSize = 12.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(Track), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(12.dp).rotate(turn)) {
+                    val p = Path().apply { moveTo(0f, size.height * 0.7f); lineTo(size.width / 2, size.height * 0.25f); lineTo(size.width, size.height * 0.7f) }
+                    drawPath(p, Ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                }
+            }
+        }
+        if (open) {
+            Spacer(Modifier.height(8.dp))
+            Text(Points.levelName(level) + " · nächstes Level: " + Points.levelName(level + 1), fontSize = 13.sp, color = BlueDark, fontWeight = FontWeight.SemiBold)
+            progress.villages.forEach { (v, p) -> Spacer(Modifier.height(6.dp)); VillageRow(v, p) }
+            Spacer(Modifier.height(6.dp))
+            Text("Aus dem Nebel geholt: ${"%.2f".format(Locale.GERMANY, cells * 0.01)} km²", fontSize = 13.sp, color = BlueDark)
+        }
     }
 }

@@ -130,7 +130,7 @@ fun TrackButton() {
             Row(Modifier.padding(start = 14.dp, end = 16.dp, top = 11.dp, bottom = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(11.dp).clip(CircleShape).background(Red.copy(alpha = a)))
                 Spacer(Modifier.width(8.dp))
-                Text((if (Live.pausedAt > 0) "Pausiert · " else "Aufnahme · ") + "%.2f km ›".format(Locale.GERMANY, Live.meters / 1000.0), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Red)
+                Text((if (Live.pausedAt > 0) "Pause · " else "") + "%.2f km ›".format(Locale.GERMANY, Live.meters / 1000.0), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Red)
             }
         }
     }
@@ -198,10 +198,10 @@ fun LiveCard() {
 
 /** Oben rechts: Karte an/aus mit kleinem Kartensymbol. */
 @Composable
-fun MapToggle() {
+fun MapToggle(compact: Boolean = false) {
     val on = MapUi.mapOnly
     Pressable({ MapUi.mapOnly = !MapUi.mapOnly }, Modifier.gloss(if (on) Blue else Color.White, Blue, radius = 999.dp)) {
-        Row(Modifier.padding(start = 12.dp, end = 16.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = if (compact) 10.dp else 12.dp, end = if (compact) 10.dp else 16.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.foundation.Canvas(Modifier.size(26.dp)) {
                 val w = size.width; val h = size.height
                 val col = if (on) Color.White else Blue
@@ -224,8 +224,8 @@ fun MapToggle() {
                     drawRoundRect(col.copy(alpha = 0.7f), androidx.compose.ui.geometry.Offset(w * 0.1f, h * 0.56f), androidx.compose.ui.geometry.Size(w * 0.8f, h * 0.32f), r)
                 }
             }
-            Spacer(Modifier.width(8.dp))
-            Text(if (on) "Infos zeigen" else "Nur Karte", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = if (on) Color.White else BlueDark)
+            if (!compact) Spacer(Modifier.width(8.dp))
+            if (!compact) Text(if (on) "Infos zeigen" else "Nur Karte", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = if (on) Color.White else BlueDark)
         }
     }
 }

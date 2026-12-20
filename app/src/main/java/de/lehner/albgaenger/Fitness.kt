@@ -1,5 +1,7 @@
 package de.lehner.albgaenger
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -94,6 +96,7 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
     var zones by remember { mutableStateOf(LongArray(4)) }
     var sleep by remember { mutableStateOf<Map<LocalDate, Long>?>(emptyMap()) }
     val maxHr = 220 - (store.profileAge.takeIf { it in 10..99 } ?: 40)
+    var seg by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(walks) {
         val h = Health(c, store)
         hrDaily = h.dailyMinHeartRate(365)
@@ -106,19 +109,25 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Statistik", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
-                Pressable(onActivities, Modifier.gloss(Color.White, Ink, radius = 999.dp)) {
-                    Text("Aktivitäten ›", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+            Text("Statistik", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Überblick", "Verlauf", "Herz", "Rekorde", "Körper").forEachIndexed { i, n ->
+                    val on = seg == i
+                    Text(n, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else Ink,
+                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (on) Ink else Color.White)
+                            .clickable { seg = i }.padding(horizontal = 16.dp, vertical = 10.dp))
                 }
+                Text("Aktivitäten ›", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1A73E8),
+                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xFFE8F0FE))
+                        .clickable { onActivities() }.padding(horizontal = 16.dp, vertical = 10.dp))
             }
-            RingsCard(f)
-            MinutesCard(f)
-            HistoryCard(f)
-            TrendsCard(f, hrDaily)
-            HeartCard(hrDaily, zones, maxHr)
-            RecordsCard(f)
-            BodyCard(f, sleep, connect)
+            when (seg) {
+                0 -> { RingsCard(f); MinutesCard(f); TrendsCard(f, hrDaily, limit = 3) { seg = 1 } }
+                1 -> { HistoryCard(f); TrendsCard(f, hrDaily) }
+                2 -> HeartCard(hrDaily, zones, maxHr)
+                3 -> RecordsCard(f)
+                else -> BodyCard(f, sleep, connect)
+            }
         }
     }
 }
@@ -296,7 +305,7 @@ private fun HistoryCard(f: FitCalc) {
 
 // ---------------------------------------------------------------- 4 · Trends
 @Composable
-private fun TrendsCard(f: FitCalc, hr: Map<LocalDate, Long>) {
+private fun TrendsCard(f: FitCalc, hr: Map<LocalDate, Long>, limit: Int = 99, onAll: (() -> Unit)? = null) {
     fun avgDays(n: Int, v: (LocalDate) -> Double) = f.avg(f.daysBack(n).filter { it != f.today }.map(v))
     data class T(val name: String, val now: Double, val year: Double, val text: String, val higherIsBetter: Boolean)
     val paceOf = { from: LocalDate -> f.all.filter { !it.running && it.km > 0.5 && day(it.start) >= from }.map { (it.end - it.start) / 60.0 / it.km }.let { if (it.isEmpty()) 0.0 else it.average() } }
@@ -311,9 +320,12 @@ private fun TrendsCard(f: FitCalc, hr: Map<LocalDate, Long>) {
         T("Gewicht", f.store.weights.lastOrNull()?.kg ?: 0.0, f.store.weights.firstOrNull { it.time >= System.currentTimeMillis() - 365L * 86400000 }?.kg ?: 0.0,
             f.store.weights.lastOrNull()?.let { "%.1f kg".format(Locale.GERMANY, it.kg) } ?: "–", false),
     )
-    Text("Trends", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Trends", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
+        if (onAll != null) Text("Alle Trends ›", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1A73E8), modifier = Modifier.clickable { onAll() }.padding(6.dp))
+    }
     Text("Letzte 90 Tage im Vergleich zum ganzen Jahr", fontSize = 13.sp, color = Muted)
-    list.forEach { t ->
+    list.take(limit).forEach { t ->
         val diff = if (t.now <= 0 || t.year <= 0) 0.0 else (t.now - t.year) / t.year
         val up = diff > 0.02; val down = diff < -0.02
         val good = (up && t.higherIsBetter) || (down && !t.higherIsBetter)
