@@ -251,6 +251,8 @@ class Store(val context: Context) {
         saveWalks(list)
     }
 
+    fun remove(id: String) { saveWalks(walks().filter { it.id != id }) }
+
     fun setStroller(id: String, value: Int) {
         saveWalks(walks().map { if (it.id == id) it.copy(stroller = value) else it })
     }

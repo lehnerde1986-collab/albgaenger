@@ -391,22 +391,15 @@ class Health(private val context: Context, private val store: Store) {
      */
     suspend fun attachTracks() {
         applyManualRoutes()
-        val now = System.currentTimeMillis()
         val pad = 2 * 60_000L
         Tracker.tracks(context).forEach { t ->
-            val walks = store.walks()
+            val walks = store.walks().filter { !it.id.startsWith("albg-") }
             val match = walks.filter { it.start - pad < t.end && it.end + pad > t.start }
                 .maxByOrNull { minOf(it.end, t.end) - maxOf(it.start, t.start) }
             if (match != null) {
-                if (!match.hasRoute) {
-                    val pts = t.pts.filter { it.third in (match.start - pad)..(match.end + pad) }.map { it.first to it.second }
-                    if (pts.size > 1) {
-                        store.saveRoute(match.id, pts)
-                        store.upsert(match.copy(hasRoute = true, routeNeedsConsent = false, distanceM = if (match.distanceM > 0) match.distanceM else routeLength(pts)))
-                    }
-                }
-                t.file.renameTo(java.io.File(t.file.parentFile, t.file.nameWithoutExtension + ".done"))
-            } else if (now - t.end > 2 * 3_600_000L) {
+                if (!match.hasRoute) giveRoute(match, t.pts.filter { it.third in (match.start - pad)..(match.end + pad) }.map { it.first to it.second })
+            } else {
+                // Sofort als eigener Spaziergang anzeigen – kommt die Aktivität später von Samsung, wird zusammengeführt
                 val pts = t.pts.map { it.first to it.second }
                 val dist = routeLength(pts)
                 val secs = ((t.end - t.start) / 1000).coerceAtLeast(1)
@@ -415,8 +408,27 @@ class Health(private val context: Context, private val store: Store) {
                 val steps = try { sessionSteps(Instant.ofEpochMilli(t.start), Instant.ofEpochMilli(t.end)) ?: 0L } catch (_: Exception) { 0L }
                 store.upsert(Walk(id, t.start, t.end, running = dist / secs > 2.2, distanceM = dist, watchSteps = 0, phoneSteps = 0,
                     stroller = 0, hasRoute = true, routeNeedsConsent = false, mergedSteps = steps))
-                t.file.renameTo(java.io.File(t.file.parentFile, t.file.nameWithoutExtension + ".done"))
             }
+            t.file.renameTo(java.io.File(t.file.parentFile, t.file.nameWithoutExtension + ".done"))
+        }
+        mergeOwnWalks()
+    }
+
+    private fun giveRoute(w: Walk, pts: List<Pair<Double, Double>>) {
+        if (pts.size < 2) return
+        store.saveRoute(w.id, pts)
+        store.upsert(w.copy(hasRoute = true, routeNeedsConsent = false, distanceM = if (w.distanceM > 0) w.distanceM else routeLength(pts)))
+    }
+
+    /** Eigene Aufnahme und Samsung-Aktivität zur selben Zeit: Strecke an Samsung geben, eigenen Eintrag entfernen. */
+    private fun mergeOwnWalks() {
+        val pad = 2 * 60_000L
+        val all = store.walks()
+        all.filter { it.id.startsWith("albg-") }.forEach { own ->
+            val other = all.filter { !it.id.startsWith("albg-") && it.start - pad < own.end && it.end + pad > own.start }
+                .maxByOrNull { minOf(it.end, own.end) - maxOf(it.start, own.start) } ?: return@forEach
+            if (!other.hasRoute) giveRoute(other, store.route(own.id))
+            store.remove(own.id)
         }
     }
 

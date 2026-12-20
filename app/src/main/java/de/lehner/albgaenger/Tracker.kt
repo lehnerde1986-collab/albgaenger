@@ -105,11 +105,19 @@ object Tracker {
     /** Eine gespeicherte Aufnahme: Zeitpunkte und Punkte. */
     data class Track(val file: File, val start: Long, val end: Long, val pts: List<Triple<Double, Double, Long>>)
 
-    fun tracks(c: Context): List<Track> = dir(c).listFiles { f -> f.name.endsWith(".txt") }.orEmpty().mapNotNull { f ->
+    fun tracks(c: Context): List<Track> {
+        // Aufnahmen retten, die nicht sauber beendet wurden (z. B. App vom System beendet)
+        val running = runningSince(c)
+        dir(c).listFiles { f -> f.name.endsWith(".part") }.orEmpty().forEach { f ->
+            val start = f.nameWithoutExtension.toLongOrNull() ?: return@forEach
+            if (start != running && System.currentTimeMillis() - f.lastModified() > 10 * 60_000L) f.renameTo(File(f.parentFile, "$start.txt"))
+        }
+        return dir(c).listFiles { f -> f.name.endsWith(".txt") }.orEmpty().mapNotNull { f ->
         val pts = f.readText().split(";").mapNotNull {
             val p = it.split(","); if (p.size < 3) null else try { Triple(p[0].toDouble(), p[1].toDouble(), p[2].toLong()) } catch (_: Exception) { null }
         }
         if (pts.size < 2) null else Track(f, pts.first().third, pts.last().third, pts)
+    }
     }
 }
 
@@ -234,7 +242,10 @@ class TrackService : Service(), android.hardware.SensorEventListener {
         val f = file
         val dur = System.currentTimeMillis() - since
         if (f != null && f.exists()) {
-            if (dur >= Tracker.MIN_MS && meters >= Tracker.MIN_M) f.renameTo(File(f.parentFile, "$since.txt")) else f.delete()
+            // Per Knopf gestartet: ab 1 Minute immer behalten. Automatisch: ab 3 Minuten und 300 m (oder 400 Schritten).
+            val steps = Tracker.liveSteps(this)
+            val keep = if (manual) dur >= 60_000L else dur >= Tracker.MIN_MS && (meters >= Tracker.MIN_M || steps >= 400)
+            if (keep) f.renameTo(File(f.parentFile, "$since.txt")) else f.delete()
         }
         file = null
         since = 0L

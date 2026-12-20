@@ -284,6 +284,10 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
             }
             FloatingNav(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
             LiveTicker()
+            // Nach dem Ende einer Aufnahme die Liste neu laden, sobald die Strecke abgelegt ist
+            LaunchedEffect(Live.since) {
+                if (Live.since == 0L) { kotlinx.coroutines.delay(4000); walks = store.walks(); kotlinx.coroutines.delay(8000); walks = store.walks() }
+            }
             androidx.compose.animation.AnimatedVisibility(Live.since != 0L && Live.open,
                 enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
                 exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
