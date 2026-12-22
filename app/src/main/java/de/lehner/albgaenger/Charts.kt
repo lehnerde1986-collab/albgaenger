@@ -159,29 +159,3 @@ fun SmoothChart(
 }
 
 
-/**
- * Der Knopf der App: Pille im Farbverlauf Petrol → Lila → Neon, darin eine helle Pille mit dunkler Schrift (gut lesbar).
- */
-@Composable
-fun GlowButton(text: String, modifier: Modifier = Modifier.fillMaxWidth(), height: Dp = 54.dp, onClick: () -> Unit) {
-    androidx.compose.foundation.layout.Box(
-        modifier.height(height)
-            .androidx_shadow()
-            .then(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(999.dp)))
-            .background(Brush.horizontalGradient(listOf(ChartStart, ChartEnd, Neon)))
-            .clickable(onClick = onClick)
-            .padding(5.dp),
-        contentAlignment = androidx.compose.ui.Alignment.Center,
-    ) {
-        androidx.compose.foundation.layout.Box(
-            Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.92f))
-                .padding(horizontal = 18.dp, vertical = 8.dp),
-            contentAlignment = androidx.compose.ui.Alignment.Center,
-        ) {
-            androidx.compose.material3.Text(text, color = Ink, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
-                fontSize = androidx.compose.ui.unit.TextUnit(16f, androidx.compose.ui.unit.TextUnitType.Sp), maxLines = 1)
-        }
-    }
-}
-
-private fun Modifier.androidx_shadow() = this.shadow(10.dp, androidx.compose.foundation.shape.RoundedCornerShape(999.dp), spotColor = ChartEnd, ambientColor = ChartStart)

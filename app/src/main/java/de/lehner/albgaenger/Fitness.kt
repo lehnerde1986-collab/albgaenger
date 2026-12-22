@@ -129,7 +129,7 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
                     val on = seg == i
                     Text(n, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else Ink,
                         modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (on) Ink else Color.White)
-                            .clickable { seg = i }.padding(horizontal = 16.dp, vertical = 10.dp))
+                            .clickable { Haptics.tick(c); seg = i }.padding(horizontal = 16.dp, vertical = 10.dp))
                 }
                 Text("Aktivitäten ›", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00A396),
                     modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xFFCDEFEA))

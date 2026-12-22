@@ -530,9 +530,7 @@ fun StrollerQuestion(w: Walk, onStroller: (String, Int) -> Unit) {
         Text("Uhr: %,d Schritte · Handy: %,d Schritte".format(Locale.GERMANY, w.watchSteps, w.phoneSteps), fontSize = 14.sp, color = Ink)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GlowButton("Ja, Kinderwagen", Modifier.weight(1f), height = 50.dp) { onStroller(w.id, 1) }
-            OutlinedButton(onClick = { onStroller(w.id, 2) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                Text("Nein", color = Ink)
-            }
+            GlassButton("Nein", Modifier.weight(1f), height = 50.dp) { onStroller(w.id, 2) }
         }
     }
 }
@@ -615,7 +613,7 @@ fun WalksTab(
                     Tile("${walks.size}", "Einheiten", GreenTint, GreenDark, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(12.dp))
-                if (connected) OutlinedButton(onClick = sync, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Jetzt aktualisieren", color = Ink) }
+                if (connected) GlassButton("Jetzt aktualisieren", onClick = sync)
                 else PrimaryButton("Mit Health Connect verbinden", connect)
             }
         }
@@ -714,7 +712,7 @@ fun TourRow(store: Store, w: Walk, wins: List<TourWin>, open: Boolean, onToggle:
             if (w.stroller == 0 && !w.running) { Spacer(Modifier.height(10.dp)); StrollerQuestion(w, onStroller) }
             if (w.routeNeedsConsent) {
                 Spacer(Modifier.height(10.dp))
-                OutlinedButton(onClick = { onRoute(w.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) { Text("Route für die Karte freigeben", color = Ink) }
+                GlassButton("Route für die Karte freigeben") { onRoute(w.id) }
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -776,7 +774,7 @@ fun MeTab(
                     )
                     if (bits.isNotEmpty()) Text(bits.joinToString(" · "), fontSize = 14.sp, color = Muted)
                 }
-                TextButton(onClick = onProfile) { Text(if (store.hasProfile) "Bearbeiten" else "Anlegen", color = GreenDark, fontWeight = FontWeight.SemiBold) }
+                GlassButton(if (store.hasProfile) "Bearbeiten" else "Anlegen", Modifier, height = 40.dp, onClick = onProfile)
             }
             if (store.weighInDue && store.hasProfile) {
                 Spacer(Modifier.height(10.dp))
@@ -914,7 +912,7 @@ fun MeTab(
                             Text(if (store.historyGranted) "Zugriff auf ältere Daten: erlaubt" else "Zugriff auf ältere Daten: nicht erlaubt (nur letzte 30 Tage)", fontSize = 13.sp, color = Muted)
                         }
                         Spacer(Modifier.height(10.dp))
-                        if (connected) OutlinedButton(onClick = sync, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Jetzt aktualisieren", color = Ink) }
+                        if (connected) GlassButton("Jetzt aktualisieren", onClick = sync)
                         Spacer(Modifier.height(6.dp))
                         PrimaryButton(if (connected) "Berechtigungen prüfen" else "Mit Health Connect verbinden", connect)
                     }
@@ -925,7 +923,7 @@ fun MeTab(
                         if (updateMsg.isNotEmpty()) Text(updateMsg, fontSize = 13.sp, color = Muted)
                         Spacer(Modifier.height(10.dp))
                         if (update != null) PrimaryButton("Version ${update.versionCode} installieren") { onInstall(update) }
-                        else OutlinedButton(onClick = onCheckUpdate, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Nach Update suchen", color = Ink) }
+                        else GlassButton("Nach Update suchen", onClick = onCheckUpdate)
                     }
         }
             }
@@ -951,6 +949,7 @@ fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
     )
     // Abzeichen gehören zur Karte, Aktivitäten zur Statistik
     val sel = when (tab) { 2 -> 0; 1 -> 4; else -> tab }
+    val navCtx = LocalContext.current
     Row(
         modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp).fillMaxWidth().height(72.dp)
             .shadow(14.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp)).background(CardBg).padding(horizontal = 8.dp),
@@ -958,7 +957,7 @@ fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
     ) {
         items.forEach { (label, icon, i) ->
             val t = TabTheme.all[i]
-            Box(Modifier.weight(if (sel == i) 1.6f else 1f).fillMaxHeight().clip(RoundedCornerShape(999.dp)).clickable { onTab(i) },
+            Box(Modifier.weight(if (sel == i) 1.6f else 1f).fillMaxHeight().clip(RoundedCornerShape(999.dp)).clickable { Haptics.tick(navCtx); onTab(i) },
                 contentAlignment = Alignment.Center) {
                 if (sel == i) {
                     Row(
@@ -1745,9 +1744,7 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, startKm: Boolean 
                 if (w.stroller == 0 && w.strollerSuspected) { Spacer(Modifier.height(10.dp)); StrollerQuestion(w, onStroller) }
                 if (w.stroller != 0) {
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { onStroller(w.id, if (w.stroller == 1) 2 else 1) }, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
-                        Text(if (w.stroller == 1) "War doch ohne Kinderwagen" else "War doch mit Kinderwagen", color = Ink)
-                    }
+                    GlassButton(if (w.stroller == 1) "War doch ohne Kinderwagen" else "War doch mit Kinderwagen") { onStroller(w.id, if (w.stroller == 1) 2 else 1) }
                 }
             }
             Card(if (store.counts(w)) GreenTint else Color.White) {
@@ -1827,8 +1824,9 @@ fun Chevron() {
 /** Eine Zeile in einer Liste wie bei den Handy-Einstellungen. */
 @Composable
 fun MenuRow(icon: String, bg: Color, title: String, info: String, last: Boolean = false, onClick: () -> Unit) {
+    val mc = LocalContext.current
     Column {
-        Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable { Haptics.tick(mc); onClick() }.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(bg), contentAlignment = Alignment.Center) { Text(icon, fontSize = 18.sp) }
             Spacer(Modifier.width(12.dp))
             Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
