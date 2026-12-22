@@ -132,7 +132,7 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
             when (seg) {
                 0 -> { RingsCard(f); MinutesCard(f); TrendsCard(f, hrDaily, limit = 3) { seg = 1 } }
                 1 -> { HistoryCard(f); TrendsCard(f, hrDaily) }
-                2 -> FormSection(store, walks, hrDaily.values.sorted().let { if (it.isEmpty()) 60 else it[it.size / 2].toInt() }, maxHr)
+                2 -> FormSection(store, walks, hrDaily.values.sorted().let { if (it.isEmpty()) 62 else (it[it.size / 2].toInt() + 10).coerceIn(50, 75) }, maxHr)
                 3 -> HeartCard(hrDaily, zones, maxHr)
                 4 -> SleepStats(onNight, connect)
                 5 -> RecordsCard(f)

@@ -60,7 +60,10 @@ class FormCalc(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
         val today = LocalDate.now()
         val first = (load.keys.minOrNull() ?: today).coerceAtLeast(today.minusDays(365))
         days = generateSequence(first) { it.plusDays(1) }.takeWhile { !it.isAfter(today) }.toList()
-        var ctl = 0.0; var atl = 0.0
+        // Startwert: Schnitt der ersten (bis zu) 6 Wochen, damit die Fitness nicht bei null anfängt
+        val seedDays = days.take(42)
+        val seed = if (seedDays.isEmpty()) 0.0 else seedDays.sumOf { load[it] ?: 0.0 } / seedDays.size
+        var ctl = seed; var atl = seed
         days.forEach { d ->
             val l = load[d] ?: 0.0
             form.add(ctl - atl)   // Form am Morgen: Stand von gestern
@@ -72,16 +75,19 @@ class FormCalc(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
     val formNow get() = form.lastOrNull() ?: 0.0
     val fitnessNow get() = fitness.lastOrNull() ?: 0.0
 
-    /** 0 = zu wenig (Fitness sinkt), 1 = halten, 2 = wirst fitter, 3 = zu viel. */
+    /** Genug Daten für eine echte Aussage (mindestens 3 Wochen mit Touren). */
+    val enoughData get() = days.size >= 21 && load.size >= 5
+
+    /** 0 = Luft nach oben, 1 = halten, 2 = wirst fitter, 3 = sehr viel. Großzügig: „zu viel“ erst bei deutlich mehr als sonst. */
     fun zone(f: Double, fit: Double): Int {
         val r = if (fit > 1) f / fit else f / 10
-        return when { r > 0.10 -> 0; r > -0.10 -> 1; r > -0.30 -> 2; else -> 3 }
+        return when { r > 0.15 -> 0; r > -0.15 -> 1; r > -0.50 -> 2; else -> 3 }
     }
 
     fun weekLoad(monday: LocalDate) = (0 until 7).sumOf { load[monday.plusDays(it.toLong())] ?: 0.0 }
 }
 
-private val ZoneNames = listOf("Zu wenig – Fitness sinkt", "Fitness halten", "Du wirst fitter", "Zu viel – lieber Pause")
+private val ZoneNames = listOf("Luft nach oben", "Fitness halten", "Du wirst fitter", "Sehr viel – gönn dir Ruhe")
 private val ZoneCols = listOf(Color(0xFFCDEFEA), Color(0xFFF1F3F4), Color(0xFFCDF3EC), Color(0xFFFFD9E4))
 private val ZoneInk = listOf(Color(0xFF00756C), Color(0xFF5F6368), Color(0xFF00756C), Color(0xFFC21E52))
 
@@ -95,13 +101,14 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Deine Form heute: ", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-            Text(ZoneNames[z], fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ZoneInk[z])
+            if (f.enoughData) Text(ZoneNames[z], fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ZoneInk[z])
+            else Text("noch zu wenig Daten", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Muted)
         }
-        Text(when (z) {
-            0 -> "Du hast zuletzt wenig gemacht. Eine längere Runde würde dir guttun."
-            1 -> "Alles im Gleichgewicht. Für mehr Fitness darf es etwas mehr sein."
-            2 -> "Genau richtig: Du trainierst und wirst fitter. Weiter so!"
-            else -> "Viel Belastung in den letzten Tagen. Ein ruhiger Tag hilft dir."
+        Text(if (!f.enoughData) "Nach etwa drei Wochen mit Touren kann die App deine Form einschätzen. Bis dahin: einfach weiter so!" else when (z) {
+            0 -> "Da geht noch mehr! Eine längere Runde bringt deine Fitness nach oben."
+            1 -> "Du hältst deine Fitness. Mit ein, zwei Extra-Runden wirst du noch fitter."
+            2 -> "Stark – du trainierst richtig gut und wirst fitter. Weiter so!"
+            else -> "Du hast in den letzten Tagen deutlich mehr gemacht als sonst. Ein ruhigerer Tag hilft dir, danach geht's stark weiter."
         }, fontSize = 14.sp, color = Ink, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -139,15 +146,15 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
         Box(Modifier.fillMaxWidth().height(140.dp)) {
             Canvas(Modifier.fillMaxSize()) {
                 val ref = fit.maxOrNull()?.coerceAtLeast(5.0) ?: 5.0
-                val lo = -0.5 * ref; val hi = 0.25 * ref
+                val lo = -0.7 * ref; val hi = 0.3 * ref
                 fun y(v: Double) = (size.height * (1 - (v.coerceIn(lo, hi) - lo) / (hi - lo))).toFloat()
-                val bounds = listOf(hi, 0.10 * ref, -0.10 * ref, -0.30 * ref, lo)
+                val bounds = listOf(hi, 0.15 * ref, -0.15 * ref, -0.50 * ref, lo)
                 for (i in 0 until 4) drawRect(ZoneCols[i], Offset(0f, y(bounds[i])), Size(size.width, y(bounds[i + 1]) - y(bounds[i])))
                 val path = Path().apply { form.forEachIndexed { i, x -> val px = size.width * i / (form.size - 1).coerceAtLeast(1); if (i == 0) moveTo(px, y(x)) else lineTo(px, y(x)) } }
                 clipRect(right = size.width * p) { drawPath(path, Ink, style = Stroke(2.5f.dp.toPx(), join = StrokeJoin.Round)) }
             }
             Column(Modifier.align(Alignment.TopEnd).padding(end = 6.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.End) {
-                listOf("zu wenig", "halten", "fitter", "zu viel").forEachIndexed { i, t -> Text(t, fontSize = 10.sp, color = ZoneInk[i], fontWeight = FontWeight.Bold) }
+                listOf("Luft nach oben", "halten", "fitter", "sehr viel").forEachIndexed { i, t -> Text(t, fontSize = 10.sp, color = ZoneInk[i], fontWeight = FontWeight.Bold) }
             }
         }
     }
@@ -183,7 +190,7 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
             Tile("%+.0f %%".format(vsLast), "zur letzten Woche (hochgerechnet)", if (vsLast >= 0) GreenTint else YellowTint, if (vsLast >= 0) GreenDark else YellowDark, Modifier.weight(1f))
             Tile("%+.0f %%".format(if (avg6 > 0) ((now / daysIn * 7) / avg6 - 1) * 100 else 0.0), "zum 6-Wochen-Schnitt", BlueTint, BlueDark, Modifier.weight(1f))
         }
-        Text("Grüne Linie = Schnitt der letzten 6 Wochen. Über 30 % mehr als sonst ist für die Erholung zu viel.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
+        Text("Grüne Linie = Schnitt der letzten 6 Wochen. Mehr als sonst ist gut – erst bei sehr viel mehr warnt die App.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
