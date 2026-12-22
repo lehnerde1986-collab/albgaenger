@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package de.lehner.albgaenger
 
 import androidx.compose.animation.core.RepeatMode
@@ -42,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -90,8 +92,7 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY)), fontSize = 15.sp, color = Muted)
-            Text(if (name.isNotEmpty()) "$hello, $name" else hello, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            HeroHeader(store, progress, walks)
             TodayRings(store)
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Brush.verticalGradient(listOf(CardBg, Color(0xFFE3EEF0))))
@@ -521,4 +522,72 @@ private fun DrawScope.squatFigure(level: Int, k: Float, w: Float, h: Float, floo
     limb(hip, shoulder); limb(shoulder, Offset(shoulder.x + w * 0.18f, shoulder.y + h * 0.06f))
     if (level == 4) { limb(hip, Offset(w * 0.24f, floor - h * 0.12f)); limb(Offset(w * 0.24f, floor - h * 0.12f), Offset(w * 0.16f, floor)) }
     head(Offset(shoulder.x + 6f, shoulder.y - 34f))
+}
+
+// ---------------------------------------------------------------- Kopf der Startseite (Vorschlag B1)
+@Composable
+fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>) {
+    val c = LocalContext.current
+    val t = StepsLive.tick
+    val today = LocalDate.now()
+    val hour = java.time.LocalTime.now().hour
+    val hello = when (hour) { in 5..10 -> "Morgen,"; in 11..17 -> "Hallo,"; else -> "Abend," }
+    val first = store.profileName.trim().substringBefore(' ')
+    val steps = remember(t) { store.stepsOn(today) }
+    val goal = store.goalOn(today)
+    val left = (goal - steps).coerceAtLeast(0)
+    val streak = remember(t, walks) { store.streak(walks) }
+    val level = Points.level(progress.points)
+    val bio = remember(walks) { BioAge.cached(c).lastOrNull()?.second }
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(Brush.linearGradient(listOf(Color(0xFF141A3C), Color(0xFF3B1C6E))))
+            .drawBehind {
+                drawCircle(Brush.radialGradient(listOf(Purple.copy(alpha = 0.6f), Color.Transparent), center = Offset(30.dp.toPx(), 20.dp.toPx()), radius = 90.dp.toPx()),
+                    radius = 90.dp.toPx(), center = Offset(30.dp.toPx(), 20.dp.toPx()))
+            }
+            .padding(16.dp),
+    ) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(today.format(DateTimeFormatter.ofPattern("EEEE · dd.MM.", Locale.GERMANY)).uppercase(Locale.GERMANY),
+                        fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFB9B3E6))
+                    Text(hello, fontSize = 32.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Text(if (first.isNotEmpty()) "$first!" else "Albgänger!", fontSize = 32.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
+                }
+                Box(
+                    Modifier.size(86.dp)
+                        .drawBehind { drawCircle(Brush.radialGradient(listOf(Blue.copy(alpha = 0.55f), Color.Transparent)), radius = size.minDimension * 0.62f) }
+                        .clip(CircleShape).background(Blue).padding(3.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Avatar(store, 80.dp, ring = Neon) }
+            }
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.padding(top = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    Modifier.drawBehind { drawRoundRect(Neon.copy(alpha = 0.45f), topLeft = Offset(-4.dp.toPx(), -4.dp.toPx()),
+                            size = androidx.compose.ui.geometry.Size(size.width + 8.dp.toPx(), size.height + 8.dp.toPx()),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(99.dp.toPx())) }
+                        .clip(RoundedCornerShape(99.dp)).background(Neon).padding(horizontal = 13.dp, vertical = 7.dp),
+                ) {
+                    Text(if (left > 0) "🚩 noch " + "%,d".format(Locale.GERMANY, left) else "🚩 Gipfel erreicht!",
+                        fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                }
+                HeroChip("🔥 $streak", Color(0xFFFFB36B))
+                HeroChip("Lvl $level", Color(0xFFE3D6FF))
+                if (bio != null) HeroChip("Bio " + "%.1f".format(Locale.GERMANY, bio), Color(0xFF9FF2E6))
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroChip(text: String, color: Color) {
+    Box(Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 11.dp, vertical = 8.dp)) {
+        Text(text, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = color)
+    }
 }
