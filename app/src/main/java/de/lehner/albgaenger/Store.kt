@@ -255,6 +255,15 @@ class Store(val context: Context) {
         get() = prefs.getInt("icon", 0)
         set(v) = prefs.edit().putInt("icon", v).apply()
 
+    /** Quellen-Apps, die schon einmal Schritte geliefert haben. */
+    var stepSources: Set<String>
+        get() = prefs.getStringSet("stepSources", emptySet()) ?: emptySet()
+        set(v) = prefs.edit().putStringSet("stepSources", v).apply()
+
+    /** Touren, die als doppelt (zweite Uhr) aussortiert wurden. */
+    fun skip(id: String) = prefs.edit().putStringSet("skipped", (prefs.getStringSet("skipped", emptySet()) ?: emptySet()) + id).apply()
+    fun isSkipped(id: String) = prefs.getStringSet("skipped", emptySet())?.contains(id) == true
+
     fun walks(): List<Walk> {
         val arr = JSONArray(prefs.getString("walks", "[]"))
         val ranges = strollerRanges()
