@@ -1506,6 +1506,19 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, onStroller: (Stri
     val en = Instant.ofEpochMilli(w.end).atZone(zone)
     val mins = ((w.end - w.start) / 60000).toInt()
     val accent = if (w.running) Orange else Color(0xFF4285F4)
+    val ctx = LocalContext.current
+    var stats by remember(w.id) { mutableStateOf<TourStats?>(null) }
+    var page by remember(w.id) { mutableStateOf("") }
+    LaunchedEffect(w.id) { stats = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { TourStats.load(ctx, store, w) } }
+    fun openKm() {
+        val s = stats
+        when {
+            s == null -> android.widget.Toast.makeText(ctx, "Einen Moment, wird berechnet …", android.widget.Toast.LENGTH_SHORT).show()
+            s.splits.isEmpty() -> android.widget.Toast.makeText(ctx, "Kilometerzeiten gibt es nur bei Touren, die die App selbst aufgezeichnet hat.", android.widget.Toast.LENGTH_LONG).show()
+            else -> page = "km"
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Ground).verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().height(380.dp)) {
             if (route.size > 1) {
@@ -1548,18 +1561,19 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, onStroller: (Stri
                 fontSize = 15.sp, color = Color(0xFF3C4043))
             Card {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Tile("%.2f km".format(Locale.GERMANY, w.km), "Strecke", BlueTint, BlueDark, Modifier.weight(1f))
+                    Tile("%.2f km".format(Locale.GERMANY, w.km), "Strecke ›", BlueTint, BlueDark, Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).clickable { openKm() })
                     Tile(if (mins >= 60) "%d:%02d h".format(mins / 60, mins % 60) else "$mins min", "Dauer", YellowTint, YellowDark, Modifier.weight(1f))
-                    Tile(paceText(w), "min/km", OrangeTint, OrangeDark, Modifier.weight(1f))
+                    Tile(paceText(w), "min/km ›", OrangeTint, OrangeDark, Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).clickable { openKm() })
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Tile("%,d".format(Locale.GERMANY, w.steps), "Schritte", GreenTint, GreenDark, Modifier.weight(1f))
-                    Tile(if (w.avgHr > 0) "${w.avgHr}" else "–", "Puls Ø", RedTint, Red, Modifier.weight(1f))
+                    Tile(if (w.avgHr > 0) "${w.avgHr}" else "–", "Puls Ø ›", RedTint, Red, Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).clickable { if (stats != null) page = "hr" })
                     val kcal = Calories.forWalk(store, w)
                     Tile(if (kcal > 0) "$kcal" else "–", "kcal ca.", Track, Ink, Modifier.weight(1f))
                 }
             }
+            stats?.let { MoreAboutTour(w, it) }
             Card {
                 Text("Schritte im Detail", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
                 Spacer(Modifier.height(6.dp))
@@ -1584,6 +1598,17 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, onStroller: (Stri
             }
             Spacer(Modifier.height(110.dp))
         }
+    }
+    val st = stats
+    androidx.compose.animation.AnimatedVisibility(page != "" && st != null,
+        enter = androidx.compose.animation.slideInHorizontally { it } + androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.slideOutHorizontally { it } + androidx.compose.animation.fadeOut()) {
+        var shown by remember { mutableStateOf(page) }
+        if (page != "") shown = page
+        if (st != null) {
+            if (shown == "km") SplitsPage(w, st) { page = "" } else HeartPage(store, w, st) { page = "" }
+        }
+    }
     }
 }
 

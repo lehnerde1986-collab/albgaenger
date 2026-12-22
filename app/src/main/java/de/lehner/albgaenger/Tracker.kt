@@ -172,13 +172,13 @@ class TrackService : Service(), android.hardware.SensorEventListener {
                     pausedAt = 0L
                     Tracker.prefs(this@TrackService).edit().putLong("pausedAt", 0L).putLong("pausedTotal", pausedTotal).apply()
                     last = p; lastMoveAt = System.currentTimeMillis()
-                    file?.appendText("%.6f,%.6f,%d;".format(java.util.Locale.US, p.first, p.second, l.time))
+                    file?.appendText("%.6f,%.6f,%d,%s;".format(java.util.Locale.US, p.first, p.second, l.time, if (l.hasAltitude()) "%.1f".format(java.util.Locale.US, l.altitude) else ""))
                     return@forEach
                 }
                 if (prev != null && d < 5.0) return@forEach        // Zittern im Stand ignorieren
                 if (prev != null) { meters += d; lastMoveAt = System.currentTimeMillis(); stillAt = 0L }
                 last = p
-                file?.appendText("%.6f,%.6f,%d;".format(java.util.Locale.US, p.first, p.second, l.time))
+                file?.appendText("%.6f,%.6f,%d,%s;".format(java.util.Locale.US, p.first, p.second, l.time, if (l.hasAltitude()) "%.1f".format(java.util.Locale.US, l.altitude) else ""))
             }
             Tracker.prefs(this@TrackService).edit().putFloat("meters", meters.toFloat()).apply()
             notifyNow()

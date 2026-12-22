@@ -445,6 +445,32 @@ class Health(private val context: Context, private val store: Store) {
         ).mapNotNull { r -> r.result[HeartRateRecord.BPM_MIN]?.let { r.startTime.toLocalDate() to it } }.toMap()
     } catch (_: Exception) { emptyMap() }
 
+    /** Einzelne Pulswerte (Zeit, Schläge) in einem Zeitraum. */
+    suspend fun hrSamples(start: Long, end: Long): List<Pair<Long, Int>> = try {
+        client.readRecords(ReadRecordsRequest(HeartRateRecord::class, TimeRangeFilter.between(Instant.ofEpochMilli(start), Instant.ofEpochMilli(end))))
+            .records.flatMap { it.samples }.map { it.time.toEpochMilli() to it.beatsPerMinute.toInt() }.sortedBy { it.first }
+    } catch (_: Exception) { emptyList() }
+
+    /** Schritte pro Minute (Minutenbeginn, Schritte); lange Tagessummen werden übersprungen. */
+    suspend fun stepsPerMinute(start: Long, end: Long): List<Pair<Long, Double>> = try {
+        val recs = client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.StepsRecord::class,
+            TimeRangeFilter.between(Instant.ofEpochMilli(start), Instant.ofEpochMilli(end)))).records
+            .filter { java.time.Duration.between(it.startTime, it.endTime).toMinutes() <= 30 }
+        // je Quelle getrennt, dann die Quelle mit den meisten Schritten nehmen
+        val best = recs.groupBy { it.metadata.dataOrigin.packageName }.maxByOrNull { g -> g.value.sumOf { it.count } }?.value.orEmpty()
+        val bins = java.util.TreeMap<Long, Double>()
+        best.forEach { r ->
+            val a = r.startTime.toEpochMilli(); val b = maxOf(r.endTime.toEpochMilli(), a + 1)
+            var m = a - a % 60000
+            while (m < b) {
+                val ov = minOf(b, m + 60000) - maxOf(a, m)
+                if (ov > 0) bins[m] = (bins[m] ?: 0.0) + r.count * ov.toDouble() / (b - a)
+                m += 60000
+            }
+        }
+        bins.entries.filter { it.key in start..end }.map { it.key to it.value }
+    } catch (_: Exception) { emptyList() }
+
     /** Sekunden in den vier Pulszonen während der Spaziergänge (Zonen aus 220 − Alter). */
     suspend fun heartZones(walks: List<Walk>, maxHr: Int): LongArray {
         val out = LongArray(4)
