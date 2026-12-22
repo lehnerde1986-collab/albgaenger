@@ -36,7 +36,7 @@ object Quests {
         Def(4, "An 4 Tagen draußen", 4.0, ::count) { c ->
             c.week.map { Instant.ofEpochMilli(it.start).atZone(c.zone).toLocalDate() }.toSet().size.toDouble()
         },
-        Def(5, "30 neue Kacheln aus dem Nebel holen", 30.0, ::count) { c -> c.newCells.toDouble() },
+        Def(5, "30 neue Wegstücke laufen (je ca. 100 m)", 30.0, ::count) { c -> c.newCells.toDouble() },
         Def(6, "In 2 Ortsteilen unterwegs", 2.0, ::count) { c -> c.villagesHit.toDouble() },
         Def(7, "40.000 Schritte auf Touren", 40000.0, { v, t -> "%,d von %,d".format(Locale.GERMANY, min(v, t).toLong(), t.toLong()) }) { c ->
             c.week.sumOf { it.steps }.toDouble()

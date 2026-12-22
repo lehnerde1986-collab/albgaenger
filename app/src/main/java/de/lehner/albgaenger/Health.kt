@@ -74,7 +74,7 @@ class Health(private val context: Context, private val store: Store) {
 
     suspend fun sync(): Int {
         val zone = ZoneId.systemDefault()
-        val from = LocalDate.of(2026, 10, 1).atStartOfDay(zone).toInstant()
+        val from = LocalDate.of(2025, 1, 1).atStartOfDay(zone).toInstant()
         val to = Instant.now()
         val known = store.walks().associateBy { it.id }
         val reread = store.dataVersion < 7

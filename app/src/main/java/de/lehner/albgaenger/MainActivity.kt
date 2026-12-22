@@ -189,12 +189,13 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
         } else homeMsg = "Ohne Standort-Erlaubnis geht das leider nicht."
     }
     var chestTick by remember { mutableIntStateOf(0) }
+    var askHistory by remember { mutableStateOf(false) }
     val progress = remember(walks, chestTick, TrainingRun.open) { Progress(store, walks, chestTick) }
     var wins by remember { mutableStateOf(listOf<Win>()) }
     LaunchedEffect(progress) { val n = Celebrate.check(store, progress); if (n.isNotEmpty()) wins = wins + n }
     // 100 % geschafft: nächste Runde (Bronze, Silber …) starten
     androidx.compose.runtime.LaunchedEffect(progress) {
-        if (progress.percent >= 1f && progress.game.isNotEmpty() && store.round < Tiers.all.size - 1) { store.startNextRound(); chestTick++ }
+        // Runden mit Nebel gibt es nicht mehr – Stufen hängen jetzt an jedem Abzeichen einzeln.
     }
 
     fun startInstall(r: Release) {
@@ -219,6 +220,11 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                 connected = granted.containsAll(Health.REQUIRED)
                 if (connected) {
                     val n = health.sync()
+                    store.importDone = true
+                    if (!granted.contains(Health.HISTORY_PERMISSION) && !context.getSharedPreferences("collection", 0).getBoolean("askedHistory", false)) {
+                        context.getSharedPreferences("collection", 0).edit().putBoolean("askedHistory", true).apply()
+                        askHistory = true
+                    }
                     reload()
                     WidgetDraw.updateAll(context)
                     status = if (n > 0) "$n neue Einheiten übernommen" else "Alles aktuell"
@@ -233,6 +239,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
     val permLauncher = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) {
         sync()
     }
+    LaunchedEffect(askHistory) { if (askHistory) { askHistory = false; permLauncher.launch(Health.PERMISSIONS) } }
     val routeLauncher = rememberLauncherForActivityResult(ExerciseRouteRequestContract()) { route ->
         val id = routeFor
         if (id != null && route != null) {
@@ -278,6 +285,9 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
             try { if (health.available() && connected) { health.syncToday(); StepsLive.tick++ } } catch (_: Exception) { }
             kotlinx.coroutines.delay(60_000)
         }
+    }
+    LaunchedEffect(walks) {
+        if (store.importDone) { Weather.fetch(context, store, walks); Orte.refresh(context, store, walks) }
     }
     LaunchedEffect(Unit) {
         sync()
@@ -369,6 +379,10 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                 if (openSleep != null) shown = openSleep!!
                 SleepPage(store, shown.takeIf { it.isNotEmpty() }?.let { java.time.LocalDate.parse(it) }, ::connect) { openSleep = null }
             }
+            if (Backfill.open) {
+                androidx.activity.compose.BackHandler { Backfill.open = false }
+                StrollerBackfill(store, walks) { Backfill.open = false; reload() }
+            }
             if (dlProgress >= 0) UpdateProgress(dlProgress)
             var roundTick by remember { mutableIntStateOf(0) }
             if (store.roundUpPending && roundTick >= 0) RoundUpDialog(store) { store.roundUpPending = false; roundTick++ }
@@ -418,11 +432,9 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
             modifier = Modifier.fillMaxSize(),
             factory = { c -> createMap(c).also { it.overlays.add(overlay); mapRef = it } },
             update = { map: MapView ->
-                overlay.gameRoutes = walks.filter { store.counts(it) && it.end >= store.roundStart && it.hasRoute }
-                    .map { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } }
-                overlay.oldRoutes = walks.filter { (!store.counts(it) || it.end < store.roundStart) && it.hasRoute }
-                    .map { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } }
-                overlay.fogColor = Tiers.all[store.round.coerceAtMost(Tiers.all.size - 1)].fog
+                overlay.gameRoutes = walks.filter { it.hasRoute }.map { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } }
+                overlay.oldRoutes = emptyList()
+                overlay.fogColor = android.graphics.Color.TRANSPARENT // kein Nebel mehr
                 val lastWithRoute = walks.firstOrNull { it.hasRoute }
                 overlay.latest = if (Live.since != 0L && Live.pts.size > 1) Live.pts.map { GeoPoint(it.first, it.second) }
                     else lastWithRoute?.let { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } } ?: emptyList()
@@ -1081,21 +1093,13 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
             AvatarBar(store, Points.levelProgress(points), Ink, Color.White.copy(alpha = 0.5f), tick = tick)
         }
 
+        if (strollerBackfillDue(ctx, walks)) GlowButton("👶 Kinderwagen bei alten Touren nachtragen") { Backfill.open = true }
+        CollectionSections(store, walks)
+
         QuestsCard(store, walks, onChest)
         QuestHistory(store, walks)
 
-        if (progress.villages.isNotEmpty()) {
-            Text("Ortsteile", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
-            Card {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    progress.villages.forEach { (v, p) -> VillageRow(v, p) }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text("Neue Ortsteile tauchen auf, sobald du dort langläufst.", fontSize = 13.sp, color = Muted)
-            }
-        }
-
-        Text("Stempelpass · ${progress.stamps.size} von ${Places.pois.size}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+        SectionTitle("Gipfelbuch", "${progress.stamps.size} von ${Places.pois.size}")
         open.firstOrNull()?.let { next ->
             Card {
                 Text("Nächstes Ziel", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = BlueDark)
@@ -1134,7 +1138,7 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
             }
         }
 
-        Text("Gesammelt · ${badges.count { it.earned }} von ${badges.size}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+        SectionTitle("Weitere Abzeichen", "${badges.count { it.earned }} von ${badges.size}")
         Card {
             badges.chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
@@ -1886,8 +1890,6 @@ fun LevelMini(store: Store, progress: Progress, points: Int, level: Int, cells: 
             Spacer(Modifier.height(8.dp))
             Text(Points.levelName(level) + " · nächstes Level: " + Points.levelName(level + 1), fontSize = 13.sp, color = BlueDark, fontWeight = FontWeight.SemiBold)
             progress.villages.forEach { (v, p) -> Spacer(Modifier.height(6.dp)); VillageRow(v, p) }
-            Spacer(Modifier.height(6.dp))
-            Text("Aus dem Nebel geholt: ${"%.2f".format(Locale.GERMANY, cells * 0.01)} km²", fontSize = 13.sp, color = BlueDark)
         }
     }
 }

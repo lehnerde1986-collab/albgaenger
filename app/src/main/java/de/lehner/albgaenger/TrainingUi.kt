@@ -93,6 +93,7 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             HeroHeader(store, progress, walks)
+            if (strollerBackfillDue(c, walks)) GlowButton("👶 Kinderwagen bei alten Touren nachtragen") { Backfill.open = true }
             TodayRings(store)
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Brush.verticalGradient(listOf(CardBg, Color(0xFFE3EEF0))))
@@ -109,7 +110,7 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SleepTile(Modifier.weight(1f)) { onSleep() }
-                Tile("${(progress.percent * 100).toInt()} %", "Sonnenbühl entdeckt", GreenTint, GreenDark, Modifier.weight(1f))
+                Tile("${remember(walks, Collection.tick) { Collection.earnedCount(store, walks) }}", "Abzeichen gesammelt", GreenTint, GreenDark, Modifier.weight(1f))
             }
             BioAgeCard(store, walks, onBio)
             BigButton("▶  Los geht's – Spaziergang", Color(0xFF00C2A8)) { WalkStart.requested = true; onWalk() }
@@ -556,6 +557,13 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>) {
                         fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFB9B3E6))
                     Text(hello, fontSize = 32.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                     Text(if (first.isNotEmpty()) "$first!" else "Albgänger!", fontSize = 32.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
+                    var pickTitle by remember { mutableStateOf(false) }
+                    val title = remember(Collection.tick) { Titles.selected(c) }
+                    Box(Modifier.padding(top = 6.dp).clip(RoundedCornerShape(99.dp)).background(Purple).clickable { pickTitle = true }
+                        .padding(horizontal = 10.dp, vertical = 4.dp)) {
+                        Text("👑 $title", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    }
+                    if (pickTitle) TitleDialog(store, walks, progress) { pickTitle = false }
                 }
                 Box(
                     Modifier.size(86.dp)

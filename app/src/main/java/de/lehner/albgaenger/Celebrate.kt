@@ -71,6 +71,36 @@ object Celebrate {
             .putStringSet("stamps", stamps + (seenS ?: emptySet()))
             .putString("visits", visits.entries.joinToString(";") { "${it.key}=${it.value}" }).apply()
         val out = mutableListOf<Win>()
+        // Gestufte Abzeichen (Strecken, Wetter, Orte): neue Stufe oder neuer Stern
+        val tierNow = Collection.entries(store, progress.walks).filter { it.state.earned }
+        val seenT = prefs.getString("tiers", "")!!.split(";").filter { "=" in it }.associate { it.substringBefore("=") to (it.substringAfter("=").toIntOrNull() ?: 0) }
+        val baseD = prefs.getBoolean("base2", false)
+        val baseW = prefs.getBoolean("baseW", false); val baseO = prefs.getBoolean("baseO", false)
+        val hasW = progress.walks.any { Weather.get(store.context, it.id) != null }
+        val hasO = Orte.result.isNotEmpty()
+        prefs.edit().putString("tiers", (seenT + tierNow.associate { it.key to maxOf(it.state.key, seenT[it.key] ?: -1) }).entries.joinToString(";") { "${it.key}=${it.value}" })
+            .putBoolean("baseW", baseW || hasW).putBoolean("baseO", baseO || hasO).apply()
+        if (!baseD) {
+            // Großer Import der alten Touren: alles still übernehmen, keine Feier-Flut
+            prefs.edit().putInt("level", maxOf(Points.level(progress.points), prefs.getInt("level", -1))).putBoolean("base2", store.importDone).apply()
+            return out
+        }
+        tierNow.forEach { e ->
+            val cat = e.key.first()
+            if ((cat == 'W' && !baseW) || ((cat == 'O' || cat == 'G') && !baseO)) return@forEach
+            val old = seenT[e.key] ?: -1
+            if (e.state.key > old) {
+                val col = BadgeTier.argb(BadgeTier.neon[e.state.tier.coerceIn(0, 4)][0])
+                val name = if (cat == 'G') "${e.name} komplett!" else "${e.name} · ${e.state.tierName}"
+                val sub = when {
+                    cat == 'G' -> "Großer Gemeinde-Stempel: alle Ortsteile durchquert"
+                    old >= 0 && e.state.stars > old % 1000 && e.state.tier == old / 1000 -> "Neuer Stern! ${e.sub} · ${e.state.count}×"
+                    cat == 'O' -> "${e.sub} · ${e.state.count} % der Straßen"
+                    else -> "${e.sub} · ${e.state.count}× geschafft"
+                }
+                out += Win(false, name, sub, col, e.icon, stars = e.state.stars)
+            }
+        }
         // Neues Level (beim ersten Mal nach dem Update das aktuelle Level einmal nachträglich zeigen)
         val level = Points.level(progress.points)
         val seenLevel = prefs.getInt("level", -1)

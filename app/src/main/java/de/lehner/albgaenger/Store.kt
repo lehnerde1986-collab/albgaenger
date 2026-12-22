@@ -324,7 +324,13 @@ class Store(val context: Context) {
         answerStroller(w.start, w.end, value)
     }
 
-    fun counts(w: Walk) = w.end >= gameStart
+    /** Seit Dez. 2026 zählen alle Touren (auch die von vor dem Spielstart) für Statistik und Abzeichen. */
+    fun counts(w: Walk) = true
+
+    /** Einmal nach dem großen Datenimport (alle alten Touren) gesetzt. */
+    var importDone: Boolean
+        get() = prefs.getBoolean("importDone", false)
+        set(v) { prefs.edit().putBoolean("importDone", v).apply() }
 
     // ---------------------------------------------------------------- Runden (Normal, Bronze, Silber …)
     /** Startzeitpunkte der Runden ab Runde 2 (Runde 1 beginnt mit dem Spielstart). */

@@ -147,12 +147,9 @@ fun ProgressSheet(store: Store, walks: List<Walk>, progress: Progress, onOpen: (
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text("Sonnenbühl entdeckt", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-                Text("Runde ${progress.round + 1} · ${tier.name}", fontSize = 14.sp, color = Muted)
-                if (next != null) Text("Bei 100 % geht's in die ${next.name}-Runde", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = next.c2)
-                else Text("Höchste Runde erreicht!", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = tier.c2)
+                Text("Ortsteile, Ausflugsziele und Abzeichen zusammen", fontSize = 13.sp, color = Muted)
             }
         }
-        PartBar("🌫️ Nebel gelüftet", progress.fogPart, Blue, "%.2f von %.0f km²".format(Locale.GERMANY, progress.discovered.size * 0.01, Progress.FOG_TARGET * 0.01))
         PartBar("🏘️ Orte", progress.villagePart, Red, Places.villages.joinToString(" · ") { v ->
             val p = progress.villages.firstOrNull { it.first.name == v.name }?.second ?: 0f
             "${v.name} ${(p / Progress.VILLAGE_FULL * 100).toInt().coerceAtMost(100)}"
@@ -164,7 +161,7 @@ fun ProgressSheet(store: Store, walks: List<Walk>, progress: Progress, onOpen: (
             Tile("🔥 $st ${if (st == 1) "Tag" else "Tage"}", "Entdecker-Serie", OrangeTint, OrangeDark, Modifier.weight(1f))
             Tile(Tiers.bonusText(tier), "Punkte-Bonus", BlueTint, BlueDark, Modifier.weight(1f))
         }
-        Text("Ein Serientag zählt, sobald du an dem Tag ein Stück neuen Weg aus dem Nebel holst.", fontSize = 12.sp, color = Muted)
+        Text("Ein Serientag zählt, sobald du an dem Tag ein Stück Weg läufst, das du noch nie gegangen bist.", fontSize = 12.sp, color = Muted)
 
         // Kalender der Erfolge
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {

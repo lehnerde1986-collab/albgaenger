@@ -149,7 +149,7 @@ fun LiveScreen(store: Store, progress: Progress) {
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (newCells > 0) "+%d %% bei dieser Runde · %.2f km² neu aus dem Nebel".format(((after - before) * 100).toInt(), newCells * 0.01)
+                        if (newCells > 0) "+%d %% in diesem Ort · %.2f km² neue Wege".format(((after - before) * 100).toInt(), newCells * 0.01)
                         else "Bisher keine neuen Wege – probier mal eine andere Straße!",
                         fontSize = 13.sp, color = Muted,
                     )

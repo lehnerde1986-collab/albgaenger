@@ -76,7 +76,7 @@ object Places {
 }
 
 /** Alles, was sich aus den gezählten Spaziergängen ergibt. */
-class Progress(private val store: Store, private val walks: List<Walk>, chestTick: Int = 0, from: Long = store.roundStart, private val withPoints: Boolean = true) {
+class Progress(private val store: Store, val walks: List<Walk>, chestTick: Int = 0, from: Long = 0L, private val withPoints: Boolean = true) {
     /** Spaziergänge der aktuellen Runde (für Nebel, Stempel, Orte, Abzeichen-Fortschritt). */
     val game = walks.filter { store.counts(it) && it.end >= from }
     val round = store.round
@@ -151,7 +151,7 @@ class Progress(private val store: Store, private val walks: List<Walk>, chestTic
     val villagePart get() = Places.villages.map { v -> ((villages.firstOrNull { it.first.name == v.name }?.second ?: 0f) / VILLAGE_FULL).coerceIn(0f, 1f) }.average().toFloat()
     val stampPart get() = stamps.size / Places.pois.size.toFloat()
     val badgePart get() = badges().let { b -> b.count { it.earned } / b.size.toFloat() }
-    val percent by lazy { ((fogPart + villagePart + stampPart + badgePart) / 4f).coerceIn(0f, 1f) }
+    val percent by lazy { ((villagePart + stampPart + badgePart) / 3f).coerceIn(0f, 1f) }
 
     /** Entdecker-Serie: Tage am Stück, an denen neue Wege aus dem Nebel geholt wurden. */
     fun discoveryStreak(): Int {
