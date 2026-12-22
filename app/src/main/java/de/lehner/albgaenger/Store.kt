@@ -130,7 +130,7 @@ class Store(val context: Context) {
 
     /** Schritte an einem Tag: heute live, sonst aus der Tagesliste. */
     fun stepsOn(day: LocalDate): Long =
-        if (day == LocalDate.now()) maxOf(todaySteps, dailySteps[day.toString()] ?: 0L) else dailySteps[day.toString()] ?: 0L
+        if (day == LocalDate.now()) maxOf(todaySteps + liveExtra, dailySteps[day.toString()] ?: 0L) else dailySteps[day.toString()] ?: 0L
 
     val home: Pair<Double, Double>?
         get() = if (prefs.contains("homeLat")) prefs.getString("homeLat", "0")!!.toDouble() to prefs.getString("homeLon", "0")!!.toDouble() else null
@@ -229,7 +229,27 @@ class Store(val context: Context) {
     /** Schritte heute (Uhr und Handy minutengenau abgeglichen) */
     var todaySteps: Long
         get() = if (prefs.getString("todayDate", "") == LocalDate.now().toString()) prefs.getLong("todaySteps", 0) else 0
-        set(v) = prefs.edit().putLong("todaySteps", v).putString("todayDate", LocalDate.now().toString()).apply()
+        set(v) {
+            val e = prefs.edit()
+            // Neue Samsung-Zahl: ab hier zählt der Handy-Schrittzähler wieder von vorn dazu
+            if (v != todaySteps || prefs.getString("todayDate", "") != LocalDate.now().toString()) e.putFloat("sensorAt", prefs.getFloat("sensorNow", -1f))
+            e.putLong("todaySteps", v).putString("todayDate", LocalDate.now().toString()).apply()
+        }
+
+    /** Schritte seit der letzten Samsung-Zahl, gezählt vom Schrittzähler im Handy (überbrückt die Verzögerung). */
+    val liveExtra: Long
+        get() {
+            if (prefs.getString("todayDate", "") != LocalDate.now().toString()) return 0
+            val now = prefs.getFloat("sensorNow", -1f); val at = prefs.getFloat("sensorAt", -1f)
+            return if (now >= 0 && at >= 0 && now >= at) (now - at).toLong().coerceAtMost(30000) else 0
+        }
+
+    fun sensorReading(v: Float) {
+        val e = prefs.edit().putFloat("sensorNow", v)
+        val at = prefs.getFloat("sensorAt", -1f)
+        if (at < 0 || v < at) e.putFloat("sensorAt", v)   // erster Wert oder Handy neu gestartet
+        e.apply()
+    }
 
     var iconVariant: Int
         get() = prefs.getInt("icon", 0)

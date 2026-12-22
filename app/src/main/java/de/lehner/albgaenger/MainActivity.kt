@@ -249,6 +249,36 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
         permLauncher.launch(Health.PERMISSIONS)
     }
 
+    // Schritte möglichst aktuell: Handy-Schrittzähler live, Samsung jede Minute neu abfragen, solange die App offen ist
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val sm = context.getSystemService(android.hardware.SensorManager::class.java)
+        val sensor = sm?.getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER)
+        var lastTick = 0L
+        val listener = object : android.hardware.SensorEventListener {
+            override fun onSensorChanged(e: android.hardware.SensorEvent) {
+                store.sensorReading(e.values[0])
+                val now = System.currentTimeMillis()
+                if (now - lastTick > 5000) { lastTick = now; StepsLive.tick++ }
+            }
+            override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
+        }
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                if (sensor != null && androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACTIVITY_RECOGNITION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    sm.registerListener(listener, sensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL)
+                StepsLive.resumed++
+            } else if (ev == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) sm?.unregisterListener(listener)
+        }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs); sm?.unregisterListener(listener) }
+    }
+    LaunchedEffect(StepsLive.resumed) {
+        while (true) {
+            try { if (health.available() && connected) { health.syncToday(); StepsLive.tick++ } } catch (_: Exception) { }
+            kotlinx.coroutines.delay(60_000)
+        }
+    }
     LaunchedEffect(Unit) {
         sync()
         if (Sleep.refresh(context, store)) chestTick++
@@ -1885,4 +1915,10 @@ fun StrollerAskDialog(start: Long, km: Double, onAnswer: (Int) -> Unit, onLater:
             Text("Später", fontSize = 14.sp, color = Muted, modifier = Modifier.clickable { onLater() }.padding(12.dp))
         }
     }
+}
+
+/** Zähler, damit Anzeigen mit den Live-Schritten neu zeichnen. */
+object StepsLive {
+    var tick by mutableIntStateOf(0)
+    var resumed by mutableIntStateOf(0)
 }

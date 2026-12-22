@@ -515,7 +515,7 @@ private fun BodyCard(f: FitCalc, sleep: Map<LocalDate, Long>?, connect: () -> Un
 
 /** Die Ringe für die Startseite „Heute“. */
 @Composable
-fun TodayRings(store: Store) { RingsCard(remember { FitCalc(store, store.walks()) }) }
+fun TodayRings(store: Store) { val t = StepsLive.tick; RingsCard(remember(t) { FitCalc(store, store.walks()) }) }
 
 /** Welcher Bereich in der Statistik offen ist (damit „Heute“ direkt dorthin springen kann). */
 object StatsNav { var seg by androidx.compose.runtime.mutableIntStateOf(0) }

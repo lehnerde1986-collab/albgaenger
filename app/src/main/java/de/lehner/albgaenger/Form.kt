@@ -135,9 +135,9 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
         }
         Row(Modifier.padding(top = 6.dp)) {
             Text("━ Fitness (6 Wochen)", fontSize = 12.sp, color = Color(0xFF00A396), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("━ Ermüdung (7 Tage)", fontSize = 12.sp, color = Color(0xFF8E44FF), fontWeight = FontWeight.Bold)
+            Text("━ Ermüdung (7 Tage)", fontSize = 12.sp, color = Color(0xFFFF4FB0), fontWeight = FontWeight.Bold)
         }
-        Text("Steigt die blaue Linie, wirst du fitter. Belastung = Dauer × Puls jeder Tour (ohne Puls nach Tempo geschätzt), Krafttraining zählt mit.",
+        Text("Steigt die Petrol-Linie, wirst du fitter. Belastung = Dauer × Puls jeder Tour (ohne Puls nach Tempo geschätzt), Krafttraining zählt mit.",
             fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
     }
     Card {
