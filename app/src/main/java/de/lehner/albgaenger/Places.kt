@@ -151,6 +151,18 @@ class Progress(private val store: Store, private val walks: List<Walk>, chestTic
         return n
     }
 
+    /** Besuche je Ausflugsziel über alle Runden, höchstens einer pro Tag (für die Sterne über dem Stempel). */
+    val visits: Map<String, Int> by lazy {
+        val zone = ZoneId.systemDefault()
+        val m = HashMap<String, MutableSet<LocalDate>>()
+        walks.filter { store.counts(it) && it.hasRoute }.forEach { w ->
+            val r = store.route(w.id)
+            val d = Instant.ofEpochMilli(w.start).atZone(zone).toLocalDate()
+            Places.pois.forEach { p -> if (r.any { haversine(it, p.lat to p.lon) <= Places.STAMP_RADIUS_M }) m.getOrPut(p.name) { mutableSetOf() }.add(d) }
+        }
+        m.mapValues { it.value.size }
+    }
+
     /** Abzeichen für die Anzeige: einmal verdient, immer behalten – über alle Runden. */
     fun allBadges(): List<Badge> = if (round == 0) badges() else Progress(store, walks, from = 0L, withPoints = false).badges()
 

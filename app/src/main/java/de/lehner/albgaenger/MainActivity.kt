@@ -968,17 +968,20 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
                         val at = progress.stamps[p.name]
                         val hidden = p.kind == "secret" && !progress.secretRevealed
                         if (hidden) {
-                            BadgeCell("Geheimtipp", "zeigt sich, wenn du in die Nähe kommst", false, poiColor(p.kind), "secret", Modifier.weight(1f), dashed = true)
+                            Column(Modifier.weight(1f)) { Spacer(Modifier.height(14.dp)); BadgeCell("Geheimtipp", "zeigt sich, wenn du in die Nähe kommst", false, poiColor(p.kind), "secret", Modifier.fillMaxWidth(), dashed = true) }
                             return@forEach
                         }
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        StampStars(if (at != null) ((progress.visits[p.name] ?: 1) - 1).coerceAtLeast(0) else 0, 12.dp)
                         BadgeCell(
                             p.name,
                             at?.let { "Gestempelt " + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d.M.", Locale.GERMANY)) }
                                 ?: "ca. %.1f km".format(Locale.GERMANY, footKm(here, p)),
                             at != null, poiColor(p.kind), p.kind,
-                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(enabled = at != null) { progress.stampWalk[p.name]?.let(onOpen) },
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(enabled = at != null) { progress.stampWalk[p.name]?.let(onOpen) },
                             dashed = true,
                         )
+                        }
                     }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
