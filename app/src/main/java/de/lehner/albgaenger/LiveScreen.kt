@@ -83,7 +83,7 @@ fun LiveScreen(store: Store, progress: Progress) {
                     }
                 }
                 // Live-Karte
-                Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(30.dp)).background(Color.White)) {
+                Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(30.dp)).background(CardBg)) {
                     AndroidView(
                         factory = { ctx -> createMap(ctx).also { it.controller.setZoom(17.0) } },
                         update = { m ->
@@ -100,9 +100,9 @@ fun LiveScreen(store: Store, progress: Progress) {
                     // GPS-Status oben auf der Karte
                     val ok = Live.acc in 0f..30f
                     val fixAge = Live.acc >= 0f
-                    Row(Modifier.align(Alignment.TopStart).padding(10.dp).clip(RoundedCornerShape(999.dp)).background(Color.White)
+                    Row(Modifier.align(Alignment.TopStart).padding(10.dp).clip(RoundedCornerShape(999.dp)).background(CardBg)
                         .padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(9.dp).clip(CircleShape).background(if (ok) Green else if (fixAge) Color(0xFFF2A600) else Muted))
+                        Box(Modifier.size(9.dp).clip(CircleShape).background(if (ok) Green else if (fixAge) Color(0xFF8E44FF) else Muted))
                         Text(
                             when {
                                 ok -> "  GPS bereit · ±%d m".format(Live.acc.toInt())
@@ -115,7 +115,7 @@ fun LiveScreen(store: Store, progress: Progress) {
                 // Dauer groß
                 Card {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(10.dp).clip(CircleShape).background(if (paused) Color(0xFFF2A600) else Red))
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(if (paused) Color(0xFF8E44FF) else Red))
                         Text(if (paused) "  Pausiert – geht weiter, sobald du losläufst" else "  Aufnahme läuft", fontSize = 14.sp, fontWeight = FontWeight.Bold,
                             color = if (paused) Color(0xFF8A5A00) else Red)
                     }
@@ -133,7 +133,7 @@ fun LiveScreen(store: Store, progress: Progress) {
                     val hr = Live.hr
                     val age = hr?.let { (Live.now - it.second.toEpochMilli()) / 60000 }
                     Tile(hr?.let { "${it.first} ♥" } ?: "–", if (hr == null) "Puls (kommt von der Uhr)" else if (age!! < 1) "Puls · gerade eben" else "Puls · vor $age Min.",
-                        Color(0xFFFFD6CF), Color(0xFFB3261E), Modifier.weight(1f))
+                        Color(0xFFFFD6CF), Color(0xFFC21E52), Modifier.weight(1f))
                 }
                 // Ort
                 if (village != null) Card {

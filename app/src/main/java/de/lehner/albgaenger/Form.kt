@@ -82,8 +82,8 @@ class FormCalc(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
 }
 
 private val ZoneNames = listOf("Zu wenig – Fitness sinkt", "Fitness halten", "Du wirst fitter", "Zu viel – lieber Pause")
-private val ZoneCols = listOf(Color(0xFFE8F0FE), Color(0xFFF1F3F4), Color(0xFFE6F4EA), Color(0xFFFCE8E6))
-private val ZoneInk = listOf(Color(0xFF1967D2), Color(0xFF5F6368), Color(0xFF188038), Color(0xFFC5221F))
+private val ZoneCols = listOf(Color(0xFFCDEFEA), Color(0xFFF1F3F4), Color(0xFFCDF3EC), Color(0xFFFFD9E4))
+private val ZoneInk = listOf(Color(0xFF00756C), Color(0xFF5F6368), Color(0xFF00756C), Color(0xFFC21E52))
 
 @Composable
 fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
@@ -122,13 +122,13 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
             val hi = ((fit + fat).maxOrNull() ?: 1.0).coerceAtLeast(1.0) * 1.1
             fun path(v: List<Double>) = Path().apply { v.forEachIndexed { i, x -> val px = size.width * i / (v.size - 1).coerceAtLeast(1); val py = (size.height * (1 - x / hi)).toFloat(); if (i == 0) moveTo(px, py) else lineTo(px, py) } }
             clipRect(right = size.width * p) {
-                drawPath(path(fat), Color(0xFFFF8A65), style = Stroke(2.5f.dp.toPx(), join = StrokeJoin.Round))
-                drawPath(path(fit), Color(0xFF1A73E8), style = Stroke(3.5f.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(path(fat), Color(0xFFFF4FB0), style = Stroke(2.5f.dp.toPx(), join = StrokeJoin.Round))
+                drawPath(path(fit), Color(0xFF00A396), style = Stroke(3.5f.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
         }
         Row(Modifier.padding(top = 6.dp)) {
-            Text("━ Fitness (6 Wochen)", fontSize = 12.sp, color = Color(0xFF1A73E8), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("━ Ermüdung (7 Tage)", fontSize = 12.sp, color = Color(0xFFE8710A), fontWeight = FontWeight.Bold)
+            Text("━ Fitness (6 Wochen)", fontSize = 12.sp, color = Color(0xFF00A396), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("━ Ermüdung (7 Tage)", fontSize = 12.sp, color = Color(0xFF8E44FF), fontWeight = FontWeight.Bold)
         }
         Text("Steigt die blaue Linie, wirst du fitter. Belastung = Dauer × Puls jeder Tour (ohne Puls nach Tempo geschätzt), Krafttraining zählt mit.",
             fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
@@ -168,10 +168,10 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
                 val bw = size.width / 7
                 loads.forEachIndexed { i, v ->
                     val h = (size.height * v / hi * p).toFloat()
-                    drawRoundRect(if (i == 6) Color(0xFF1A73E8) else Color(0xFFAECBFA), Offset(i * bw + bw * 0.2f, size.height - h), Size(bw * 0.6f, h), CornerRadius(8.dp.toPx()))
+                    drawRoundRect(if (i == 6) Color(0xFF00A396) else Color(0xFF9FE3DA), Offset(i * bw + bw * 0.2f, size.height - h), Size(bw * 0.6f, h), CornerRadius(8.dp.toPx()))
                 }
                 val ay = (size.height * (1 - avg6 / hi)).toFloat()
-                drawLine(Color(0xFF34A853), Offset(0f, ay), Offset(size.width, ay), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
+                drawLine(Color(0xFF00C2A8), Offset(0f, ay), Offset(size.width, ay), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
             }
             Row(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
                 weeks.forEachIndexed { i, w -> Text(if (i == 6) "diese" else "KW ${w.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}", fontSize = 10.sp, color = Muted,

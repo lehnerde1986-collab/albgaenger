@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-<color name="fog_v0">#16244A</color>
+<color name="fog_v0">#0E1525</color>
 <color name="fog_v1">#0B5FF4</color>
 <color name="fog_v2">#0E6B4F</color>
 <color name="fog_v3">#F0533A</color>

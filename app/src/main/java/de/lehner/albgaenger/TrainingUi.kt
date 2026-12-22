@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -93,15 +94,15 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
             Text(if (name.isNotEmpty()) "$hello, $name" else hello, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             TodayRings(store)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Brush.verticalGradient(listOf(Color.White, Color(0xFFF3F6FF))))
-                    .border(1.5.dp, Color(0xFFDCE8FD), RoundedCornerShape(32.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Brush.verticalGradient(listOf(CardBg, Color(0xFFE3EEF0))))
+                    .border(1.5.dp, Color(0xFFCDEFEA), RoundedCornerShape(32.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("💡", fontSize = 20.sp)
                     Text("  Vorschlag für heute", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                 }
                 Text(sug.text, fontSize = 15.sp, color = Ink, modifier = Modifier.padding(vertical = 10.dp))
-                if (sug.exercises.isNotEmpty()) BigButton(if (!Training.tested(c)) "▶  Einstufungstest starten" else "▶  Training starten", Color(0xFF4285F4)) {
+                if (sug.exercises.isNotEmpty()) BigButton(if (!Training.tested(c)) "▶  Einstufungstest starten" else "▶  Training starten", Color(0xFF00A396)) {
                     TrainingRun.start(sug.exercises, test = !Training.tested(c))
                 }
             }
@@ -109,7 +110,7 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
                 SleepTile(Modifier.weight(1f)) { onSleep() }
                 Tile("${(progress.percent * 100).toInt()} %", "Sonnenbühl entdeckt", GreenTint, GreenDark, Modifier.weight(1f))
             }
-            BigButton("▶  Los geht's – Spaziergang", Color(0xFF34A853)) { WalkStart.requested = true; onWalk() }
+            BigButton("▶  Los geht's – Spaziergang", Color(0xFF00C2A8)) { WalkStart.requested = true; onWalk() }
             if (last != null) Box(Modifier.clickable(remember { MutableInteractionSource() }, null) { onOpen(last.id) }) { LastWalkCard(store, last, onStroller) }
         }
     }
@@ -117,7 +118,8 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
 
 @Composable
 fun BigButton(text: String, color: Color, onClick: () -> Unit) {
-    Pressable(onClick, Modifier.fillMaxWidth().gloss(color, color, radius = 999.dp)) {
+    Pressable(onClick, Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(999.dp), spotColor = color).clip(RoundedCornerShape(999.dp))
+        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(color, Purple)))) {
         Text(text, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, modifier = Modifier.padding(vertical = 15.dp))
     }
 }
@@ -146,10 +148,10 @@ fun TrainingTab(store: Store) {
                     val mon = LocalDate.now().with(DayOfWeek.MONDAY)
                     (0 until 7).forEach { i ->
                         val d = mon.plusDays(i.toLong()); val done = d in trained; val today = d == LocalDate.now()
-                        Box(Modifier.size(38.dp).clip(CircleShape).background(if (done) Color(0xFF4285F4) else Track)
-                            .then(if (today && !done) Modifier.border(2.dp, Color(0xFF4285F4), CircleShape) else Modifier), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(38.dp).clip(CircleShape).background(if (done) Color(0xFF00A396) else Track)
+                            .then(if (today && !done) Modifier.border(2.dp, Color(0xFF00A396), CircleShape) else Modifier), contentAlignment = Alignment.Center) {
                             Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.GERMANY).take(2), fontSize = 13.sp,
-                                fontWeight = if (done || today) FontWeight.ExtraBold else FontWeight.Normal, color = if (done) Color.White else if (today) Color(0xFF4285F4) else Ink)
+                                fontWeight = if (done || today) FontWeight.ExtraBold else FontWeight.Normal, color = if (done) Color.White else if (today) Color(0xFF00A396) else Ink)
                         }
                     }
                 }
@@ -158,10 +160,10 @@ fun TrainingTab(store: Store) {
                 Text("🎯  Einstufungstest", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                 Text("Einmal pro Übung so viele saubere Wiederholungen wie möglich (beim Plank so lange wie möglich). Danach weiß die App, auf welcher Stufe du startest. Dauert etwa 6 Minuten.",
                     fontSize = 14.sp, color = Ink, modifier = Modifier.padding(vertical = 8.dp))
-                BigButton("▶  Test starten", Color(0xFFF2A600)) { TrainingRun.start(Training.exercises.map { it.id }, test = true) }
+                BigButton("▶  Test starten", Color(0xFF8E44FF)) { TrainingRun.start(Training.exercises.map { it.id }, test = true) }
             }
             Training.exercises.forEach { e -> ExerciseCard(e) { tick++ } }
-            BigButton("▶  Training starten · ca. ${Training.exercises.size * 4} Min.", Color(0xFF4285F4)) {
+            BigButton("▶  Training starten · ca. ${Training.exercises.size * 4} Min.", Color(0xFF00A396)) {
                 TrainingRun.start(Training.exercises.map { it.id }, test = !Training.tested(c))
             }
             if (Training.tested(c)) Text("Einstufungstest wiederholen", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = BlueDark,
@@ -289,7 +291,7 @@ fun TrainingRunner(store: Store) {
         if (phase == Phase.PAUSE && pause <= 0) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); next() }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.White).clickable(remember { MutableInteractionSource() }, null) {}) {
+    Box(Modifier.fillMaxSize().background(CardBg).clickable(remember { MutableInteractionSource() }, null) {}) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -325,7 +327,7 @@ fun TrainingRunner(store: Store) {
                                 CircleKey("+", Color(e.color), Color.White) { reps++; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
                             }
                             Spacer(Modifier.height(18.dp))
-                            BigButton(if (test) "Fertig ✓" else "Satz geschafft ✓", Color(0xFF34A853)) { record(reps) }
+                            BigButton(if (test) "Fertig ✓" else "Satz geschafft ✓", Color(0xFF00C2A8)) { record(reps) }
                         } else {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(top = 10.dp)) {
                                 val f = if (test) (secs % 60) / 60f else secs / target.toFloat()
@@ -334,7 +336,7 @@ fun TrainingRunner(store: Store) {
                             }
                             Text(if (test) "So lange halten, wie es sauber geht" else "Sekunden halten", fontSize = 15.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
                             Spacer(Modifier.height(18.dp))
-                            BigButton(if (test) "Stopp ✓" else "Vorzeitig beenden", if (test) Color(0xFF34A853) else Color(0xFF9AA0A6)) {
+                            BigButton(if (test) "Stopp ✓" else "Vorzeitig beenden", if (test) Color(0xFF00C2A8) else Color(0xFF9AA0A6)) {
                                 running = false; record(if (test) secs else target - secs)
                             }
                         }
@@ -343,7 +345,7 @@ fun TrainingRunner(store: Store) {
                     Phase.PAUSE -> {
                         Text("PAUSE", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Muted, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 20.dp))
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(top = 14.dp)) {
-                            RingTimer(pause / (if (test) 45f else Training.PAUSE_S.toFloat()), Color(0xFF34A853))
+                            RingTimer(pause / (if (test) 45f else Training.PAUSE_S.toFloat()), Color(0xFF00C2A8))
                             Text("%d:%02d".format(pause / 60, pause % 60), fontSize = 58.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                         }
                         val (nId, nSet) = steps[idx + 1]
@@ -354,7 +356,7 @@ fun TrainingRunner(store: Store) {
                             Pressable({ pause += 15 }, Modifier.gloss(Color(0xFFF1F3F4), Ink, radius = 999.dp)) {
                                 Text("+15 s", fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
                             }
-                            Pressable({ next() }, Modifier.gloss(Color(0xFF4285F4), Color(0xFF4285F4), radius = 999.dp)) {
+                            Pressable({ next() }, Modifier.gloss(Color(0xFF00A396), Color(0xFF00A396), radius = 999.dp)) {
                                 Text("Weiter", fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.padding(horizontal = 26.dp, vertical = 12.dp))
                             }
                         }
@@ -415,7 +417,7 @@ private fun Summary(test: Boolean, ids: List<String>, levels: Map<String, Int>, 
         }
     }
     Spacer(Modifier.height(18.dp))
-    BigButton("Fertig", Color(0xFF4285F4)) { TrainingRun.open = false }
+    BigButton("Fertig", Color(0xFF00A396)) { TrainingRun.open = false }
 }
 
 @Composable

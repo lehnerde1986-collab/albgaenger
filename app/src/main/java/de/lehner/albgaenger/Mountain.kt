@@ -56,7 +56,7 @@ private fun ridge(day: LocalDate): Pair<List<Pair<Float, Float>>, Int> {
 }
 
 private fun skyFor(t: LocalTime): List<Color> = when (t.hour) {
-    in 5..8 -> listOf(Color(0xFFFFD8C2), Color(0xFFFFF1E6))
+    in 5..8 -> listOf(Color(0xFFFFD8C2), Color(0xFFE9DDFF))
     in 9..16 -> listOf(Color(0xFFCFE8FF), Color(0xFFF2F8FF))
     in 17..19 -> listOf(Color(0xFFFFC7A8), Color(0xFFE9D6FF))
     else -> listOf(Color(0xFF1B2440), Color(0xFF34406A))
@@ -89,7 +89,7 @@ fun MountainProgress(store: Store, steps: Long, goal: Long, day: LocalDate = Loc
     Column {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("${(frac * 100).toInt()} %", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F766E))
+                Text("${(frac * 100).toInt()} %", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF00756C))
                 Text("%,d von %,d Schritten".format(Locale.GERMANY, steps, goal), fontSize = 14.sp, color = Muted)
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -119,15 +119,15 @@ fun MountainProgress(store: Store, steps: Long, goal: Long, day: LocalDate = Loc
                 drawPath(m, if (night) Color(0xFF3A4766) else Color(0xFFE3E7E5))
                 val level = h - grow.value * 0.92f * (h - top)
                 clipPath(m) {
-                    drawRect(Brush.verticalGradient(listOf(Color(0xFF2DD4BF), Color(0xFF0F766E)), startY = level, endY = h), Offset(0f, level), Size(w, h - level))
-                    drawLine(Color.White.copy(alpha = 0.7f), Offset(0f, level), Offset(w, level), 2.dp.toPx())
+                    drawRect(Brush.verticalGradient(listOf(Color(0xFF00D1C1), Color(0xFF00756C)), startY = level, endY = h), Offset(0f, level), Size(w, h - level))
+                    drawLine(Neon, Offset(0f, level), Offset(w, level), 2.5f.dp.toPx())
                 }
                 // Fahne auf dem Gipfel
                 val sx = pts[si].first * w; val sy = h - pts[si].second * (h - top)
                 drawLine(Ink, Offset(sx, sy), Offset(sx, sy - 24.dp.toPx()), 2.dp.toPx())
                 val flutter = if (done) sin(wave * 2 * PI.toFloat()) * 3.dp.toPx() else 0f
                 val f = Path().apply { moveTo(sx, sy - 24.dp.toPx()); quadraticTo(sx + 9.dp.toPx(), sy - 22.dp.toPx() + flutter, sx + 18.dp.toPx(), sy - 19.dp.toPx() + flutter); lineTo(sx, sy - 14.dp.toPx()); close() }
-                drawPath(f, Color(0xFFFF7A59))
+                drawPath(f, Color(0xFFE6FF2E))
             }
             // Profilbild klettert auf der linken Flanke mit
             if (box.width > 0) {
@@ -147,7 +147,7 @@ fun MountainProgress(store: Store, steps: Long, goal: Long, day: LocalDate = Loc
                 Box(Modifier.offset(x = with(dens) { (px - a / 2).toDp() }, y = with(dens) { (py - a - 2).toDp() })) { Avatar(store, 30.dp) }
             }
         }
-        if (done) Text("Gipfel erreicht! 🎉", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F766E), modifier = Modifier.padding(top = 6.dp))
+        if (done) Text("Gipfel erreicht! 🎉", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF00756C), modifier = Modifier.padding(top = 6.dp))
     }
 }
 
@@ -161,7 +161,7 @@ fun MiniMountain(day: LocalDate, frac: Float, future: Boolean, modifier: Modifie
         drawPath(m, Color(0xFFE3E7E5))
         if (!future) {
             val level = h - frac.coerceIn(0f, 1f) * 0.92f * (h - 2f)
-            clipPath(m) { drawRect(if (frac >= 1f) Color(0xFF0F766E) else Color(0xFF2DD4BF), Offset(0f, level), Size(w, h - level)) }
+            clipPath(m) { drawRect(if (frac >= 1f) Color(0xFF00756C) else Color(0xFF00D1C1), Offset(0f, level), Size(w, h - level)) }
         }
     }
 }

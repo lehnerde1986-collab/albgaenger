@@ -361,7 +361,7 @@ fun WeightChart(store: Store, list: List<Store.Weight>, tick: Int) {
             flags.forEach { f ->
                 val reached = list.last().kg <= f
                 val fy = y(f)
-                val col = if (reached) Color(0xFFF2A600) else Color(0xFFB0B5BC)
+                val col = if (reached) Color(0xFF8E44FF) else Color(0xFFB0B5BC)
                 drawLine(col, Offset(46.dp.toPx(), fy), Offset(size.width, fy), 1.5.dp.toPx(),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
                 drawRoundRect(col, Offset(0f, fy - 10.dp.toPx()), androidx.compose.ui.geometry.Size(42.dp.toPx(), 20.dp.toPx()),

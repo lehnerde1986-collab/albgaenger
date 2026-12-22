@@ -13,10 +13,10 @@ data class Poi(val name: String, val lat: Double, val lon: Double, val kind: Str
 object Places {
     // Die vier Ortsteile von Sonnenbühl (Ortsmitte laut OpenStreetMap)
     val villages = listOf(
-        Village("Undingen", 48.39029, 9.18456, 0xFF4285F4),
-        Village("Erpfingen", 48.35077, 9.19461, 0xFFEA4335),
-        Village("Genkingen", 48.40843, 9.18693, 0xFFFBBC05),
-        Village("Willmandingen", 48.38165, 9.15178, 0xFF34A853),
+        Village("Undingen", 48.39029, 9.18456, 0xFF00A396),
+        Village("Erpfingen", 48.35077, 9.19461, 0xFFE8336A),
+        Village("Genkingen", 48.40843, 9.18693, 0xFFD4EC00),
+        Village("Willmandingen", 48.38165, 9.15178, 0xFF00C2A8),
     )
 
     // Ausflugsziele für den Stempelpass
@@ -209,31 +209,31 @@ class Progress(private val store: Store, private val walks: List<Walk>, chestTic
         val km = game.sumOf { it.km }
         val all4 = Places.villages.all { v -> villages.any { it.first.name == v.name } }
         val list = mutableListOf(
-            Badge("Erste Runde", "Den ersten Spaziergang machen", game.isNotEmpty(), 0xFF4285F4, "walk"),
-            Badge("10 km Kinderwagen", "10 km mit Kinderwagen", strollerKm >= 10, 0xFFFBBC05, "stroller"),
-            Badge("Frühaufsteher", "Vor 7 Uhr losgehen", game.any { hour(it) < 7 }, 0xFFEA4335, "sun"),
-            Badge("3 Tage Serie", "3 Tage am Stück draußen", streak >= 3, 0xFFEA4335, "flame"),
-            Badge("Ganz Sonnenbühl", "In allen vier Ortsteilen laufen", all4, 0xFF34A853, "home"),
-            Badge("Langstrecke", "15 km an einem Stück", game.any { it.km >= 15 }, 0xFF4285F4, "route"),
-            Badge("Erster Lauf", "Einmal joggen gehen", game.any { it.running }, 0xFFEA4335, "run"),
-            Badge("7 Tage Serie", "Eine Woche jeden Tag draußen", streak >= 7, 0xFFFBBC05, "flame"),
+            Badge("Erste Runde", "Den ersten Spaziergang machen", game.isNotEmpty(), 0xFF00A396, "walk"),
+            Badge("10 km Kinderwagen", "10 km mit Kinderwagen", strollerKm >= 10, 0xFFD4EC00, "stroller"),
+            Badge("Frühaufsteher", "Vor 7 Uhr losgehen", game.any { hour(it) < 7 }, 0xFFE8336A, "sun"),
+            Badge("3 Tage Serie", "3 Tage am Stück draußen", streak >= 3, 0xFFE8336A, "flame"),
+            Badge("Ganz Sonnenbühl", "In allen vier Ortsteilen laufen", all4, 0xFF00C2A8, "home"),
+            Badge("Langstrecke", "15 km an einem Stück", game.any { it.km >= 15 }, 0xFF00A396, "route"),
+            Badge("Erster Lauf", "Einmal joggen gehen", game.any { it.running }, 0xFFE8336A, "run"),
+            Badge("7 Tage Serie", "Eine Woche jeden Tag draußen", streak >= 7, 0xFFD4EC00, "flame"),
             Badge("Nachtwanderer", "Nach 19 Uhr losgehen", game.any { hour(it) >= 19 }, 0xFF16244A, "moon"),
-            Badge("100 km gesamt", "100 km im Spiel gelaufen", km >= 100, 0xFF34A853, "route"),
-            Badge("100 km Kinderwagen", "100 km mit Kinderwagen", strollerKm >= 100, 0xFFFBBC05, "stroller"),
-            Badge("Stempelsammler", "Alle Ausflugsziele besuchen", stamps.size == Places.pois.size, 0xFF4285F4, "stamp"),
-            Badge("25 km Kinderwagen", "25 km mit Kinderwagen", strollerKm >= 25, 0xFFFBBC05, "stroller"),
-            Badge("50 km Kinderwagen", "50 km mit Kinderwagen", strollerKm >= 50, 0xFFFBBC05, "stroller"),
-            Badge("Kinderwagen-Profi", "10 Touren mit Kinderwagen", game.count { it.stroller == 1 } >= 10, 0xFFFBBC05, "stroller"),
-            Badge("Rund um Sonnenbühl", "Alle 4 Verbindungen zwischen den Orten laufen (${linksDone.size}/4)", linksDone.size == Places.links.size, 0xFF34A853, "route"),
-            Badge("5 km gejoggt", "Einen Lauf über 5 km", game.any { it.running && it.km >= 5 }, 0xFFFF7A00, "run"),
-            Badge("Erstes Training", "Ein Krafttraining machen", trainings >= 1, 0xFFEA4335, "flame"),
-            Badge("Echter Liegestütz", "Liegestütze auf Stufe „Normal“", Training.level(store.context, "push") >= 3, 0xFF4285F4, "run"),
-            Badge("1 Minute Plank", "Plank-Stufe „Unterarm · 60 s“", Training.level(store.context, "plank") >= 3, 0xFFEA4335, "flame"),
-            Badge("10 Trainings", "Zehnmal Krafttraining", trainings >= 10, 0xFF34A853, "flame"),
+            Badge("100 km gesamt", "100 km im Spiel gelaufen", km >= 100, 0xFF00C2A8, "route"),
+            Badge("100 km Kinderwagen", "100 km mit Kinderwagen", strollerKm >= 100, 0xFFD4EC00, "stroller"),
+            Badge("Stempelsammler", "Alle Ausflugsziele besuchen", stamps.size == Places.pois.size, 0xFF00A396, "stamp"),
+            Badge("25 km Kinderwagen", "25 km mit Kinderwagen", strollerKm >= 25, 0xFFD4EC00, "stroller"),
+            Badge("50 km Kinderwagen", "50 km mit Kinderwagen", strollerKm >= 50, 0xFFD4EC00, "stroller"),
+            Badge("Kinderwagen-Profi", "10 Touren mit Kinderwagen", game.count { it.stroller == 1 } >= 10, 0xFFD4EC00, "stroller"),
+            Badge("Rund um Sonnenbühl", "Alle 4 Verbindungen zwischen den Orten laufen (${linksDone.size}/4)", linksDone.size == Places.links.size, 0xFF00C2A8, "route"),
+            Badge("5 km gejoggt", "Einen Lauf über 5 km", game.any { it.running && it.km >= 5 }, 0xFF8E44FF, "run"),
+            Badge("Erstes Training", "Ein Krafttraining machen", trainings >= 1, 0xFFE8336A, "flame"),
+            Badge("Echter Liegestütz", "Liegestütze auf Stufe „Normal“", Training.level(store.context, "push") >= 3, 0xFF00A396, "run"),
+            Badge("1 Minute Plank", "Plank-Stufe „Unterarm · 60 s“", Training.level(store.context, "plank") >= 3, 0xFFE8336A, "flame"),
+            Badge("10 Trainings", "Zehnmal Krafttraining", trainings >= 10, 0xFF00C2A8, "flame"),
             Badge("Ausgeschlafen", "7 Nächte am Stück im Schlafziel", Sleep.maxStreak(nights) >= 7, 0xFF6D4AFF, "bed"),
             Badge("Uhrwerk", "5 Abende am Stück zur gleichen Zeit ins Bett (±30 min)", Sleep.clockwork(nights), 0xFF2F80ED, "clock"),
             Badge("Tiefseetaucher", "Über 1:30 h Tiefschlaf in einer Nacht", nights.any { it.deep >= 90 }, 0xFF00A3A3, "wave"),
-            Badge("Papa-Nacht überstanden", "4× oder öfter wach und trotzdem über 7 h geschlafen", nights.any { it.wakeups >= 4 && it.asleep >= 420 }, 0xFFF2A600, "moon"),
+            Badge("Papa-Nacht überstanden", "4× oder öfter wach und trotzdem über 7 h geschlafen", nights.any { it.wakeups >= 4 && it.asleep >= 420 }, 0xFF8E44FF, "moon"),
             Badge("Schlaf + Schritte", "Am selben Tag Schlafziel und Schrittziel", nights.any { Sleep.inGoal(it) && store.stepsOn(it.date) >= store.goalOn(it.date) }, 0xFFFF5A5F, "flame"),
         )
         return list

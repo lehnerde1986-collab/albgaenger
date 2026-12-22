@@ -75,7 +75,7 @@ object Celebrate {
         val level = Points.level(progress.points)
         val seenLevel = prefs.getInt("level", -1)
         prefs.edit().putInt("level", maxOf(level, seenLevel)).apply()
-        if ((seenLevel == -1 && level >= 2) || (seenLevel in 1 until level)) out += Win(false, "Level $level", Points.levelName(level), 0xFF4285F4, "", level = level)
+        if ((seenLevel == -1 && level >= 2) || (seenLevel in 1 until level)) out += Win(false, "Level $level", Points.levelName(level), 0xFF00A396, "", level = level)
         fun stampWin(n: String, repeat: Boolean): Win {
             val p = Places.pois.first { it.name == n }
             val v = visits[n] ?: 1
@@ -137,7 +137,7 @@ object Celebrate {
 
 // ---------------------------------------------------------------- Animation
 
-private val GC = listOf(Color(0xFF4285F4), Color(0xFFEA4335), Color(0xFFFBBC05), Color(0xFF34A853))
+private val GC = listOf(Color(0xFF00A396), Color(0xFFE8336A), Color(0xFFD4EC00), Color(0xFF00C2A8))
 private fun rnd(i: Int): Float { val x = sin(i * 127.1 + 11.7) * 43758.5453; return (x - floor(x)).toFloat() }
 private fun cl(t: Float) = t.coerceIn(0f, 1f)
 private fun ease(t: Float) = 1f - (1f - cl(t)).pow(3)
@@ -198,10 +198,10 @@ fun CelebrationOverlay(win: Win, progress: Progress, walks: List<Walk> = emptyLi
                     val p = androidx.compose.ui.graphics.Path().apply {
                         moveTo(c.x, c.y); lineTo(c.x + cos(a0) * r, c.y + sin(a0) * r); lineTo(c.x + cos(a1) * r, c.y + sin(a1) * r); close()
                     }
-                    drawPath(p, Brush.radialGradient(listOf(Color(0xFFFBBC05).copy(alpha = 0.35f * ro), Color.Transparent), c, r))
+                    drawPath(p, Brush.radialGradient(listOf(Color(0xFFD4EC00).copy(alpha = 0.35f * ro), Color.Transparent), c, r))
                 }
             }
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFFBBC05).copy(alpha = 0.55f * ro), Color.Transparent), c, 110.dp.toPx()), 110.dp.toPx(), c)
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFD4EC00).copy(alpha = 0.55f * ro), Color.Transparent), c, 110.dp.toPx()), 110.dp.toPx(), c)
         }
 
         Column(
@@ -215,7 +215,7 @@ fun CelebrationOverlay(win: Win, progress: Progress, walks: List<Walk> = emptyLi
                 Box(
                     Modifier.fillMaxWidth().graphicsLayer { translationY = (1f - bt) * -500f }
                         .shadow(12.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp))
-                        .background(Brush.horizontalGradient(if (win.stamp) listOf(Color(0xFF4285F4), Color(0xFF34A853)) else listOf(Color(0xFFEA4335), Color(0xFFFBBC05))))
+                        .background(Brush.horizontalGradient(if (win.stamp) listOf(Color(0xFF00A396), Color(0xFF00C2A8)) else listOf(Color(0xFFE8336A), Color(0xFFD4EC00))))
                         .padding(vertical = 15.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -249,7 +249,7 @@ fun CelebrationOverlay(win: Win, progress: Progress, walks: List<Walk> = emptyLi
                 val base = when { win.repeat -> 1.5f; win.stamp -> 1.7f; else -> 1.25f }
                 if (!win.stamp) {
                     val a = ease((t - base) * 2.5f)
-                    Text("ERFOLG FREIGESCHALTET", color = Color(0xFFFBBC05), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp,
+                    Text("ERFOLG FREIGESCHALTET", color = Color(0xFFD4EC00), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp,
                         modifier = Modifier.graphicsLayer { alpha = a; translationY = (1 - a) * 60f })
                 }
                 Spacer(Modifier.height(10.dp))
@@ -266,7 +266,7 @@ fun CelebrationOverlay(win: Win, progress: Progress, walks: List<Walk> = emptyLi
                     Spacer(Modifier.height(12.dp))
                     Box(Modifier.fillMaxWidth(0.8f).height(12.dp).graphicsLayer { alpha = a3 }.clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.2f))) {
                         Box(Modifier.fillMaxWidth(f.coerceIn(0.02f, 1f)).fillMaxHeight().clip(RoundedCornerShape(6.dp))
-                            .background(Brush.horizontalGradient(listOf(Color(0xFF4285F4), Color(0xFF34A853)))))
+                            .background(Brush.horizontalGradient(listOf(Color(0xFF00A396), Color(0xFF00C2A8)))))
                     }
                 }
                 Spacer(Modifier.height(26.dp))
@@ -319,7 +319,7 @@ fun StampStars(n: Int, size: Dp = 13.dp, slide: Float = 1f, newest: Boolean = fa
                             scaleX = pop; scaleY = pop
                         }
                     },
-            ) { drawStar(Color(0xFFFBBC05), Color(0xFFB87400)) }
+            ) { drawStar(Color(0xFFD4EC00), Color(0xFFB87400)) }
         }
         if (n > 5) Text("+${n - 5}", fontSize = (size.value * 0.9f).sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFB87400), modifier = Modifier.padding(start = 2.dp))
     }
@@ -438,7 +438,7 @@ fun LevelUpOverlay(level: Int, progress: Progress, walks: List<Walk>, onDone: ()
     if (!buzzed && t >= 1.1f) { buzzed = true; view.performHapticFeedback(HapticFeedbackConstants.CONFIRM) }
     var origin by remember { mutableStateOf(Offset.Unspecified) }
     var rootPos by remember { mutableStateOf(Offset.Zero) }
-    val gold = Color(0xFFFBBC05)
+    val gold = Color(0xFFD4EC00)
     Box(
         Modifier.fillMaxSize().onGloballyPositioned { rootPos = it.positionInWindow() }
             .background(Color(0xFF0B1A33).copy(alpha = 0.9f * ease(t * 3)))
@@ -452,7 +452,7 @@ fun LevelUpOverlay(level: Int, progress: Progress, walks: List<Walk>, onDone: ()
                 for (i in 0 until 24) {
                     val a0 = (i * 15f) * PI.toFloat() / 180f; val a1 = a0 + 6f * PI.toFloat() / 180f
                     val p = androidx.compose.ui.graphics.Path().apply { moveTo(c.x, c.y); lineTo(c.x + cos(a0) * r, c.y + sin(a0) * r); lineTo(c.x + cos(a1) * r, c.y + sin(a1) * r); close() }
-                    drawPath(p, Brush.radialGradient(listOf(Color(0xFF4285F4).copy(alpha = 0.4f * ro), Color.Transparent), c, r))
+                    drawPath(p, Brush.radialGradient(listOf(Color(0xFF00A396).copy(alpha = 0.4f * ro), Color.Transparent), c, r))
                 }
             }
         }
@@ -464,7 +464,7 @@ fun LevelUpOverlay(level: Int, progress: Progress, walks: List<Walk>, onDone: ()
                 val bt = back((t - 0.15f) * 2.2f)
                 Box(
                     Modifier.fillMaxWidth().graphicsLayer { translationY = (1f - bt) * -500f }.shadow(12.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp))
-                        .background(Brush.horizontalGradient(listOf(Color(0xFF4285F4), Color(0xFF8E5CF7)))).padding(vertical = 15.dp),
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF00A396), Color(0xFF8E5CF7)))).padding(vertical = 15.dp),
                     contentAlignment = Alignment.Center,
                 ) { Text("ACHTUNG · NEUES LEVEL", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, letterSpacing = 1.5.sp, maxLines = 1) }
                 Spacer(Modifier.height(30.dp))
@@ -481,7 +481,7 @@ fun LevelUpOverlay(level: Int, progress: Progress, walks: List<Walk>, onDone: ()
                         val hex = androidx.compose.ui.graphics.Path()
                         for (i in 0 until 6) { val a = -PI.toFloat() / 2 + i * PI.toFloat() / 3; val x = center.x + cos(a) * r; val y = center.y + sin(a) * r; if (i == 0) hex.moveTo(x, y) else hex.lineTo(x, y) }
                         hex.close()
-                        drawPath(hex, Brush.linearGradient(listOf(Color(0xFF6FA8FF), Color(0xFF4285F4), Color(0xFF6A3FD8)), Offset.Zero, Offset(size.width, size.height)))
+                        drawPath(hex, Brush.linearGradient(listOf(Color(0xFF6FA8FF), Color(0xFF00A396), Color(0xFF6A3FD8)), Offset.Zero, Offset(size.width, size.height)))
                         drawPath(hex, Color.White, style = Stroke(5.dp.toPx()))
                         // Fortschrittsrand füllt sich beim Aufsteigen
                         val f = cl((t - 0.7f) / 0.4f)
@@ -508,10 +508,10 @@ fun LevelUpOverlay(level: Int, progress: Progress, walks: List<Walk>, onDone: ()
                     Text("So kamen deine Punkte zusammen", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                     Spacer(Modifier.height(10.dp))
                     val rows = listOf(
-                        Triple("🚶 Spaziergänge & Läufe", progress.walkPointsAll, Color(0xFF4285F4)),
-                        Triple("📍 Stempel", progress.stampPoints, Color(0xFFEA4335)),
-                        Triple("🎁 Wochenquests", progress.questPoints, Color(0xFFFBBC05)),
-                        Triple("💪 Krafttraining", progress.trainingPoints, Color(0xFF34A853)),
+                        Triple("🚶 Spaziergänge & Läufe", progress.walkPointsAll, Color(0xFF00A396)),
+                        Triple("📍 Stempel", progress.stampPoints, Color(0xFFE8336A)),
+                        Triple("🎁 Wochenquests", progress.questPoints, Color(0xFFD4EC00)),
+                        Triple("💪 Krafttraining", progress.trainingPoints, Color(0xFF00C2A8)),
                         Triple("🌙 Schlaf-Serie", progress.sleepPoints, Color(0xFF6D4AFF)),
                     ).filter { it.second > 0 }
                     val mx = rows.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
@@ -536,13 +536,13 @@ fun LevelUpOverlay(level: Int, progress: Progress, walks: List<Walk>, onDone: ()
                             Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                                 Text(Instant.ofEpochMilli(w.start).atZone(ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("EE d.M.", Locale.GERMANY)) +
                                     " · %.1f km".format(Locale.GERMANY, w.km) + (if (w.running) " gejoggt" else ""), fontSize = 14.sp, color = Ink, modifier = Modifier.weight(1f))
-                                Text("+${Points.forWalk(w)}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF188038))
+                                Text("+${Points.forWalk(w)}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00756C))
                             }
                         }
                     }
                     Spacer(Modifier.height(12.dp))
                     Text("Bis Level ${level + 1}: noch ${500 - progress.points % 500} Punkte – ca. ${Points.kmToNext(progress.points)} km",
-                        fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1967D2))
+                        fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00756C))
                 }
                 Spacer(Modifier.height(22.dp))
                 val bb = ease((t - 2.6f) * 2.5f)

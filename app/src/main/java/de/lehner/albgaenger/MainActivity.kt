@@ -100,23 +100,26 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 // Farben aus dem Optikkonzept
-val Blue = Color(0xFF0B5FF4)
-val BlueDark = Color(0xFF0A45B0)
-val BlueTint = Color(0xFFD3E2FF)
-val Red = Color(0xFFEA4335)
-val RedTint = Color(0xFFFFD6CF)
-val Yellow = Color(0xFFFBBC05)
-val YellowTint = Color(0xFFFFE9B0)
-val YellowDark = Color(0xFF6E4300)
-val Green = Color(0xFF34A853)
-val GreenTint = Color(0xFFC9EDD5)
-val GreenDark = Color(0xFF137333)
-val Ground = Color(0xFFE9EBEE)
-val Ink = Color(0xFF1F1F1F)
-val Muted = Color(0xFF5F6368)
-val Orange = Color(0xFFFF7A00)
-val OrangeTint = Color(0xFFFFE3CC)
-val OrangeDark = Color(0xFF9A4400)
+val Blue = Color(0xFF00A396)
+val BlueDark = Color(0xFF00756C)
+val BlueTint = Color(0xFFCDEFEA)
+val Red = Color(0xFFE8336A)
+val RedTint = Color(0xFFFFD9E4)
+val Yellow = Color(0xFFE6FF2E)
+val YellowTint = Color(0xFFF3FFB8)
+val YellowDark = Color(0xFF5E6B00)
+val Green = Color(0xFF00C2A8)
+val GreenTint = Color(0xFFCDF3EC)
+val GreenDark = Color(0xFF00756C)
+val Ground = Color(0xFFCED8DC)
+val CardBg = Color(0xFFEEF2F4)
+val Neon = Color(0xFFE6FF2E)
+val Purple = Color(0xFF8E44FF)
+val Ink = Color(0xFF1E2A33)
+val Muted = Color(0xFF5D6E75)
+val Orange = Color(0xFF8E44FF)
+val OrangeTint = Color(0xFFE9DDFF)
+val OrangeDark = Color(0xFF5B21B6)
 
 fun paceText(w: Walk): String {
     val p = w.pace
@@ -124,13 +127,16 @@ fun paceText(w: Walk): String {
     val m = p.toInt(); val sec = ((p - m) * 60).toInt()
     return "%d:%02d".format(m, sec)
 }
-val Track = Color(0xFFE8EAED)
+val Track = Color(0xFFDDE5E8)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val store = Store(this).also { it.migrateGoal() }
+        getSharedPreferences("albgaenger", MODE_PRIVATE).let { p ->
+            if (!p.getBoolean("logoGipfelweg", false)) { store.iconVariant = 0; try { AppIcon.set(this, 0) } catch (_: Exception) { }; p.edit().putBoolean("logoGipfelweg", true).apply() }
+        }
         Tracker.register(this)
         MapUi.mapOnly = false
         store.gameStart // Spielstart beim ersten Öffnen festhalten
@@ -441,8 +447,8 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
             Spacer(Modifier.weight(1f))
             ProgressPill(progress) { showStreak = true }
             Spacer(Modifier.width(8.dp))
-            Pressable({ onBadges() }, Modifier.size(46.dp).gloss(Color.White, Color(0xFFF2A600), radius = 23.dp)) {
-                Icon(Icons.Filled.Star, "Abzeichen", tint = Color(0xFFF2A600), modifier = Modifier.size(24.dp))
+            Pressable({ onBadges() }, Modifier.size(46.dp).gloss(Color.White, Color(0xFF8E44FF), radius = 23.dp)) {
+                Icon(Icons.Filled.Star, "Abzeichen", tint = Color(0xFF8E44FF), modifier = Modifier.size(24.dp))
             }
             Spacer(Modifier.width(8.dp))
             MapToggle(compact = true)
@@ -615,7 +621,7 @@ fun TourRow(store: Store, w: Walk, wins: List<TourWin>, open: Boolean, onToggle:
     val mins = ((w.end - w.start) / 60000).toInt()
     val accent = if (w.running) OrangeDark else BlueDark
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White).clickable { onToggle() }
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).clickable { onToggle() }
             .animateContentSize().padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -767,8 +773,8 @@ fun MeTab(
                 Chevron()
             }
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Color.White).padding(horizontal = 18.dp, vertical = 4.dp)) {
-            MenuRow("🏆", Color(0xFFDCE8FD), "Punkte & Statistik", "Level ${level}") { page = "Statistik" }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(CardBg).padding(horizontal = 18.dp, vertical = 4.dp)) {
+            MenuRow("🏆", Color(0xFFCDEFEA), "Punkte & Statistik", "Level ${level}") { page = "Statistik" }
             MenuRow("🎯", Color(0xFFFEF0C7), "Ziele & Erinnerungen", "%,d Schritte".format(Locale.GERMANY, store.dailyGoal)) { page = "Ziele & Erinnerung" }
             MenuRow("🛰️", Color(0xFFD7F0DF), "Strecke aufzeichnen", if (Tracker.autoEnabled(LocalContext.current)) "automatisch" else "per Knopf") { page = "Strecke aufzeichnen" }
             MenuRow("❤️", Color(0xFFFCE0DC), "Health Connect", if (connected) "verbunden" else "nicht verbunden") { page = "Health Connect" }
@@ -900,7 +906,7 @@ fun MeTab(
 // ---------------------------------------------------------------- Bausteine
 
 @Composable
-fun Card(bg: Color = Color.White, content: @Composable () -> Unit) {
+fun Card(bg: Color = CardBg, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(bg).padding(horizontal = 20.dp, vertical = 18.dp)) { content() }
 }
 
@@ -916,7 +922,7 @@ fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
     val sel = when (tab) { 2 -> 0; 1 -> 4; else -> tab }
     Row(
         modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp).fillMaxWidth().height(72.dp)
-            .shadow(14.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp)).background(Color.White).padding(horizontal = 8.dp),
+            .shadow(14.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp)).background(CardBg).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEach { (label, icon, i) ->
@@ -926,15 +932,15 @@ fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
                 if (sel == i) {
                     Row(
                         Modifier.clip(RoundedCornerShape(999.dp)).then(
-                            if (i == 4) Modifier.background(Ink) else Modifier.background(t.strong),
+                            Modifier.background(Neon),
                         ).padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (i == 4) Box(Modifier.size(26.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) { PulseRing(22.dp) }
-                        else if (i == 6) Dumbbell(22.dp, Color.White)
-                        else Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                        if (i == 4) PulseRing(24.dp)
+                        else if (i == 6) Dumbbell(22.dp, Ink)
+                        else Icon(icon, null, tint = Ink, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                        Text(label, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
                     }
                 } else if (i == 4) PulseRing(28.dp)
                 else if (i == 6) Dumbbell(28.dp, t.strong)
@@ -947,7 +953,7 @@ fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
 @Composable
 fun Chip(content: @Composable () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(999.dp)).background(Color.White).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.clip(RoundedCornerShape(999.dp)).background(CardBg).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) { content() }
 }
@@ -1194,7 +1200,7 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBadgeIcon(icon: String,
 fun UpdateProgress(percent: Int) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
         Column(
-            Modifier.clip(RoundedCornerShape(28.dp)).background(Color.White).padding(28.dp),
+            Modifier.clip(RoundedCornerShape(28.dp)).background(CardBg).padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -1225,7 +1231,7 @@ fun StepsCard(monthly: Map<String, Long>) {
                 Text("Schritte $year", fontSize = 14.sp, color = Muted)
                 Text("%,d".format(Locale.GERMANY, total), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Ink)
                 Spacer(Modifier.height(10.dp))
-                val colors = listOf(Color(0xFF4285F4), Red, Yellow, Green)
+                val colors = listOf(Color(0xFF00A396), Red, Yellow, Green)
                 entries.sortedByDescending { it.key }.forEachIndexed { i, (key, n) ->
                     val month = java.time.Month.of(key.substring(5, 7).toInt())
                         .getDisplayName(java.time.format.TextStyle.FULL, Locale.GERMANY)
@@ -1250,13 +1256,13 @@ fun StepsCard(monthly: Map<String, Long>) {
 data class TabTheme(val strong: Color, val dark: Color, val soft: Color, val bg: Color) {
     companion object {
         val all = listOf(
-            TabTheme(Color(0xFF4285F4), BlueDark, Color(0xFFDCE8FD), Ground),
-            TabTheme(Red, Color(0xFFB3261E), Color(0xFFFADBD7), Color(0xFFFCEDEB)),
-            TabTheme(Color(0xFFF2A600), Color(0xFF8A5A00), Color(0xFFFCEBB8), Color(0xFFFEF6E0)),
-            TabTheme(Green, GreenDark, Color(0xFFCFEBD8), Color(0xFFEAF6EE)),
-            TabTheme(Color(0xFFEA4335), Ink, Color(0xFFDCE8FD), Ground),
-            TabTheme(Color(0xFFF2A600), Color(0xFF8A5A00), Color(0xFFFCEBB8), Ground),   // Heute
-            TabTheme(Color(0xFFEA4335), Color(0xFFB3261E), Color(0xFFFADBD7), Ground),   // Training
+            TabTheme(Blue, BlueDark, BlueTint, Ground),                       // Karte
+            TabTheme(Purple, OrangeDark, OrangeTint, Ground),                 // Aktivitäten
+            TabTheme(Purple, OrangeDark, OrangeTint, Ground),                 // Abzeichen
+            TabTheme(Blue, BlueDark, BlueTint, Ground),                       // Ich
+            TabTheme(Ink, Ink, BlueTint, Ground),                             // Statistik
+            TabTheme(Blue, BlueDark, BlueTint, Ground),                       // Heute
+            TabTheme(Purple, OrangeDark, OrangeTint, Ground),                 // Training
         )
     }
 }
@@ -1325,7 +1331,7 @@ fun StrollerStats(walks: List<Walk>) {
         )
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFFF2A600)))
+            Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFF8E44FF)))
             Text(" mit Kinderwagen   ", fontSize = 12.sp, color = Muted)
             Box(Modifier.size(10.dp).clip(CircleShape).background(BlueTint))
             Text(" gesamt", fontSize = 12.sp, color = Muted)
@@ -1340,7 +1346,7 @@ fun StrollerStats(walks: List<Walk>) {
                 Text(month, fontSize = 14.sp, color = Color(0xFF3C4043), modifier = Modifier.width(84.dp), maxLines = 1)
                 Box(Modifier.weight(1f).height(12.dp).clip(RoundedCornerShape(99.dp)).background(Track)) {
                     Box(Modifier.fillMaxWidth((all / max).toFloat().coerceIn(0.03f, 1f)).height(12.dp).clip(RoundedCornerShape(99.dp)).background(BlueTint)) {
-                        if (st > 0) Box(Modifier.fillMaxWidth((st / all).toFloat().coerceIn(0.05f, 1f)).height(12.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFFF2A600)))
+                        if (st > 0) Box(Modifier.fillMaxWidth((st / all).toFloat().coerceIn(0.05f, 1f)).height(12.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF8E44FF)))
                     }
                 }
                 Text("%.0f / %.0f km".format(Locale.GERMANY, st, all), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink,
@@ -1371,7 +1377,7 @@ fun QuestsCard(store: Store, walks: List<Walk>, onChest: (String) -> Unit) {
             Text(if (daysLeft == 1) "noch heute" else "noch $daysLeft Tage", fontSize = 13.sp, color = Muted)
         }
         Spacer(Modifier.height(10.dp))
-        val qColors = listOf(Color(0xFF4285F4), Red, Green)
+        val qColors = listOf(Color(0xFF00A396), Red, Green)
         states.forEachIndexed { i, q ->
             Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -1429,7 +1435,7 @@ fun ChestArt(modifier: Modifier, open: Boolean, ready: Boolean) {
     LaunchedEffect(open) { if (open) lid.animateTo(-110f, tween(700, easing = FastOutSlowInEasing)) }
     val wood = if (ready || open) Color(0xFFB8732E) else Color(0xFFB0B5BC)
     val woodDark = if (ready || open) Color(0xFF8A5220) else Color(0xFF8E949C)
-    val gold = if (ready || open) Color(0xFFFBBC05) else Color(0xFFD3D7DC)
+    val gold = if (ready || open) Color(0xFFD4EC00) else Color(0xFFD3D7DC)
     Canvas(modifier) {
         val w = size.width; val h = size.height
         val boxTop = h * 0.42f
@@ -1463,7 +1469,7 @@ fun Footprints(modifier: Modifier) {
             drawCircle(c, w * 0.07f, Offset(cx, cy + h * 0.26f))
         }
         foot(w * 0.3f, h * 0.55f, Red)
-        foot(w * 0.7f, h * 0.35f, Color(0xFFF2A600))
+        foot(w * 0.7f, h * 0.35f, Color(0xFF8E44FF))
     }
 }
 
@@ -1524,7 +1530,7 @@ fun QuestHistory(store: Store, walks: List<Walk>) {
 @Composable
 fun GoalsCard(store: Store) {
     val context = LocalContext.current
-    val accent = Color(0xFFF2A600)
+    val accent = Color(0xFF8E44FF)
     var goal by remember { mutableStateOf(store.dailyGoal) }
     var perKm by remember { mutableStateOf(store.stepsPerKm) }
     var hour by remember { mutableStateOf(store.reminderHour) }
@@ -1623,7 +1629,7 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, startKm: Boolean 
     val st = Instant.ofEpochMilli(w.start).atZone(zone)
     val en = Instant.ofEpochMilli(w.end).atZone(zone)
     val mins = ((w.end - w.start) / 60000).toInt()
-    val accent = if (w.running) Orange else Color(0xFF4285F4)
+    val accent = if (w.running) Orange else Color(0xFF00A396)
     val ctx = LocalContext.current
     var stats by remember(w.id) { mutableStateOf<TourStats?>(null) }
     var page by remember(w.id) { mutableStateOf("") }
@@ -1670,7 +1676,7 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, startKm: Boolean 
                 }
             }
             Box(
-                Modifier.statusBarsPadding().padding(12.dp).size(44.dp).shadow(6.dp, CircleShape).clip(CircleShape).background(Color.White).clickable { onClose() },
+                Modifier.statusBarsPadding().padding(12.dp).size(44.dp).shadow(6.dp, CircleShape).clip(CircleShape).background(CardBg).clickable { onClose() },
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(Modifier.size(14.dp)) {
@@ -1750,7 +1756,7 @@ fun PulseRing(size: androidx.compose.ui.unit.Dp) {
         val r = 10f * u
         val tl = androidx.compose.ui.geometry.Offset(12f * u - r, 12f * u - r)
         val sz = androidx.compose.ui.geometry.Size(2 * r, 2 * r)
-        listOf(0xFF4285F4, 0xFFEA4335, 0xFFFBBC05, 0xFF34A853).forEachIndexed { i, c ->
+        listOf(0xFF00A396, 0xFFE8336A, 0xFFD4EC00, 0xFF00C2A8).forEachIndexed { i, c ->
             drawArc(Color(c), -90f + 8f + i * 90f, 74f, false, tl, sz,
                 style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
         }
@@ -1825,7 +1831,7 @@ fun LevelMini(store: Store, progress: Progress, points: Int, level: Int, cells: 
     var open by remember { mutableStateOf(false) }
     val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, tween(300), label = "lvl")
     Column(
-        Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp)).background(Color.White)
+        Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp)).background(CardBg)
             .clickable { open = !open }.animateContentSize().padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

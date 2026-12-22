@@ -76,11 +76,11 @@ class StepsWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
 }
 
 object WidgetDraw {
-    private const val BLUE = 0xFF1A73E8.toInt()
+    private const val BLUE = 0xFF00A396.toInt()
     private const val BLUE_DARK = 0xFF0A45B0.toInt()
     private const val BLUE_TINT = 0xFFD3E2FF.toInt()
-    private const val RED_DARK = 0xFFB3261E.toInt()
-    private const val RED_TINT = 0xFFFCE8E6.toInt()
+    private const val RED_DARK = 0xFFC21E52.toInt()
+    private const val RED_TINT = 0xFFFFD9E4.toInt()
 
     fun updateAll(context: Context) {
         val m = AppWidgetManager.getInstance(context)
@@ -147,7 +147,7 @@ object WidgetDraw {
         c.drawCircle(cx, cy, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = sw; color = Color.argb(46, 255, 255, 255) })
         val sweep = 360f * f.coerceAtLeast(0.015f)
         val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = sw; strokeCap = Paint.Cap.ROUND; color = 0xFFFBBC05.toInt(); alpha = 190
+            style = Paint.Style.STROKE; strokeWidth = sw; strokeCap = Paint.Cap.ROUND; color = 0xFFD4EC00.toInt(); alpha = 190
             maskFilter = android.graphics.BlurMaskFilter(9f * u, android.graphics.BlurMaskFilter.Blur.NORMAL)
         }
         c.drawArc(arc, -90f, sweep, false, glow)
@@ -163,12 +163,12 @@ object WidgetDraw {
         val a = Math.toRadians((-90f + sweep).toDouble())
         val ex = cx + rad * Math.cos(a).toFloat(); val ey = cy + rad * Math.sin(a).toFloat()
         c.drawCircle(ex, ey, 14f * u, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFEAF1FF.toInt() })
-        c.drawCircle(ex, ey, 9f * u, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (done) 0xFF34A853.toInt() else 0xFFEA4335.toInt() })
+        c.drawCircle(ex, ey, 9f * u, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (done) 0xFF00C2A8.toInt() else 0xFFE8336A.toInt() })
         // Texte
         val shadow = { p: Paint -> p.setShadowLayer(10f * u, 0f, 2f * u, Color.argb(90, 0, 0, 0)); p }
         val num = shadow(paint(Color.WHITE, 74f * u, true).apply { textAlign = Paint.Align.CENTER; letterSpacing = -0.03f })
         val lab = shadow(paint(0xFFDCE6FF.toInt(), 16f * u, true).apply { textAlign = Paint.Align.CENTER })
-        val kmP = shadow(paint(0xFFFBBC05.toInt(), 26f * u, true).apply { textAlign = Paint.Align.CENTER })
+        val kmP = shadow(paint(0xFFD4EC00.toInt(), 26f * u, true).apply { textAlign = Paint.Align.CENTER })
         var stepsTxt = "%,d".format(Locale.GERMANY, steps)
         while (num.measureText(stepsTxt) > rad * 1.55f && num.textSize > 30f * u) num.textSize -= 2f * u
         c.drawText(stepsTxt, cx, cy + 6f * u, num)
@@ -226,7 +226,7 @@ object WidgetDraw {
         c.drawArc(ringRect, 0f, 360f, false, paint(Color.WHITE).apply { style = Paint.Style.STROKE; strokeWidth = stroke })
         val frac = (steps.toFloat() / goal).coerceIn(0f, 1f)
         c.drawArc(ringRect, -90f, 360f * maxOf(frac, 0.01f), false,
-            paint(if (frac >= 1f) 0xFF34A853.toInt() else BLUE).apply { style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND })
+            paint(if (frac >= 1f) 0xFF00C2A8.toInt() else BLUE).apply { style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND })
         val stepTxt = "%,d".format(Locale.GERMANY, steps)
         val big = paint(BLUE_DARK, ringD * 0.2f, true).apply { textAlign = Paint.Align.CENTER }
         while (big.measureText(stepTxt) > ringD * 0.72f) big.textSize *= 0.92f
@@ -270,7 +270,7 @@ object WidgetDraw {
 
     private fun footprints(c: Canvas, x: Float, y: Float, size: Float) {
         val u = size / 20f
-        val r = paint(0xFFEA4335.toInt()); val ye = paint(0xFFFBBC05.toInt())
+        val r = paint(0xFFE8336A.toInt()); val ye = paint(0xFFD4EC00.toInt())
         c.drawOval(RectF(x + 3.4f * u, y + 6.4f * u, x + 8.6f * u, y + 13.6f * u), r)
         c.drawCircle(x + 6f * u, y + 15.5f * u, 1.5f * u, r)
         c.drawOval(RectF(x + 11.4f * u, y + 2.4f * u, x + 16.6f * u, y + 9.6f * u), ye)

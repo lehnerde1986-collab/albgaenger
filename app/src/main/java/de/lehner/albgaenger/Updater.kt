@@ -123,7 +123,7 @@ class InstallReceiver : BroadcastReceiver() {
 }
 
 object AppIcon {
-    val names = listOf("Nachtwanderung", "Google-Blau", "Albgrün", "Abendrot")
+    val names = listOf("Gipfelweg", "Google-Blau", "Albgrün", "Abendrot")
     private val aliases = listOf("IconNachtwanderung", "IconGoogleBlau", "IconAlbgruen", "IconAbendrot")
     val logos = listOf(R.drawable.logo_v0, R.drawable.logo_v1, R.drawable.logo_v2, R.drawable.logo_v3)
 

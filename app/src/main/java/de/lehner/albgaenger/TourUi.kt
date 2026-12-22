@@ -154,9 +154,9 @@ fun SplitsPage(w: Walk, s: TourStats, prev: Pair<Walk, TourStats?>? = null, onBa
                 val k = (kotlin.math.abs(d) / 72.0).coerceIn(0.0, 1.0).toFloat()
                 val col = when {
                     sp.km < 0.99 -> Color(0xFFDADCE0)
-                    isF -> Color(0xFF1A73E8); isS -> Color(0xFFD93025)
-                    d < -3 -> Color(0xFF1A73E8).copy(alpha = 0.25f + 0.55f * k)
-                    d > 3 -> Color(0xFFD93025).copy(alpha = 0.25f + 0.55f * k)
+                    isF -> Color(0xFF00A396); isS -> Color(0xFFE8336A)
+                    d < -3 -> Color(0xFF00A396).copy(alpha = 0.25f + 0.55f * k)
+                    d > 3 -> Color(0xFFE8336A).copy(alpha = 0.25f + 0.55f * k)
                     else -> Color(0xFFBDC1C6)
                 }
                 val frac = if (sp.km < 0.99) (0.25f + 0.75f * sp.km.toFloat()) * 0.5f else (0.4f + 0.6f * ((sp.pace - mn + 20) / (mx - mn + 20)).toFloat()).coerceIn(0.2f, 1f)
@@ -185,7 +185,7 @@ fun SplitsPage(w: Walk, s: TourStats, prev: Pair<Walk, TourStats?>? = null, onBa
             Text("Wie viel Zeit du in welchem Tempo warst – gemessen an deinem Mittel dieser Tour", fontSize = 12.sp, color = Muted)
             Spacer(Modifier.height(10.dp))
             val names = listOf("sehr locker", "gemütlich", "zügig", "flott", "Power")
-            val cols = listOf(Color(0xFF9AA0A6), Color(0xFF4285F4), Color(0xFF34A853), Color(0xFFFBBC05), Color(0xFFEA4335))
+            val cols = listOf(Color(0xFF9AA0A6), Color(0xFF00A396), Color(0xFF00C2A8), Color(0xFFD4EC00), Color(0xFFE8336A))
             val tot = z.sum()
             val g = grow(200, 900)
             Row(Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(13.dp))) {
@@ -206,7 +206,7 @@ fun SplitsPage(w: Walk, s: TourStats, prev: Pair<Walk, TourStats?>? = null, onBa
             Text("min/km · oben = schneller · grau = Pause", fontSize = 12.sp, color = Muted)
             Spacer(Modifier.height(8.dp))
             val ser = s.paceSeries.map { it.first to it.second.coerceIn(240.0, 1500.0) }
-            TimeChart(ser, Color(0xFFFF7A00), w.start.coerceAtMost(s.pts.first().t), w.end.coerceAtLeast(s.pts.last().t), invert = true,
+            TimeChart(ser, Color(0xFF8E44FF), w.start.coerceAtMost(s.pts.first().t), w.end.coerceAtLeast(s.pts.last().t), invert = true,
                 pauses = s.pauses, label = { TourStats.mmss(it) })
         }
         if (prev != null) CompareCard(w, s, prev.first, prev.second)
@@ -233,7 +233,7 @@ fun HeartPage(store: Store, w: Walk, s: TourStats, onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             val ser = smooth(s.hr.map { it.first to it.second.toDouble() }, 150)
             val top = s.hr.maxByOrNull { it.second }
-            TimeChart(ser, Color(0xFFEA4335), w.start, w.end, marker = top?.let { it.first to it.second.toDouble() })
+            TimeChart(ser, Color(0xFFE8336A), w.start, w.end, marker = top?.let { it.first to it.second.toDouble() })
         }
         Card {
             Text("Pulszonen", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
@@ -246,7 +246,7 @@ fun HeartPage(store: Store, w: Walk, s: TourStats, onBack: () -> Unit) {
                 secs[when { f < 0.55 -> 0; f < 0.65 -> 1; f < 0.80 -> 2; else -> 3 }] += dt
             }
             val total = secs.sum().coerceAtLeast(1)
-            listOf("Locker" to Color(0xFF4285F4), "Fettverbrennung" to Color(0xFF34A853), "Ausdauer" to Color(0xFFFBBC05), "Intensiv" to Color(0xFFEA4335))
+            listOf("Locker" to Color(0xFF00A396), "Fettverbrennung" to Color(0xFF00C2A8), "Ausdauer" to Color(0xFFD4EC00), "Intensiv" to Color(0xFFE8336A))
                 .forEachIndexed { i, (n, c) ->
                     val g = grow(300 + i * 120, 700)
                     val pct = secs[i] * 100 / total
@@ -335,7 +335,7 @@ private fun CompareCard(w: Walk, s: TourStats, p: Walk, ps: TourStats?) {
                     list.forEachIndexed { i, x -> val px = size.width * i / (list.size - 1); val py = (size.height * (x.pace - lo) / (hi - lo)).toFloat(); if (i == 0) path.moveTo(px, py) else path.lineTo(px, py) }
                     clipRect(right = size.width * g) { drawPath(path, col, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
                 }
-                line(ps.splits, Color(0xFFC4C7CC)); line(s.splits, Color(0xFF1A73E8))
+                line(ps.splits, Color(0xFFC4C7CC)); line(s.splits, Color(0xFF00A396))
             }
             Spacer(Modifier.height(8.dp))
         }

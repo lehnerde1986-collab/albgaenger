@@ -37,7 +37,7 @@ import java.util.Locale
 
 val SleepInk = Color(0xFF4A2C82)
 val SleepTint = Color(0xFFE5DEFA)
-private val CDeep = Color(0xFF3B1F78); private val CLight = Color(0xFF7C5CD6); private val CRem = Color(0xFFA78BFA); private val CAwake = Color(0xFFFBBC05)
+private val CDeep = Color(0xFF3B1F78); private val CLight = Color(0xFF7C5CD6); private val CRem = Color(0xFFA78BFA); private val CAwake = Color(0xFFD4EC00)
 
 fun hhmm(min: Int) = "${min / 60} h %02d".format(min % 60)
 private fun clock(t: Long) = Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm"))
@@ -198,7 +198,7 @@ fun SleepPage(store: Store, date: LocalDate?, connect: () -> Unit, onBack: () ->
                 Text("Puls in der Nacht", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                 Spacer(Modifier.height(8.dp))
                 val k = (hr.size / 120 + 1)
-                TimeChart(hr.chunked(k).map { ch -> ch[ch.size / 2].first to ch.map { it.second }.average() }, Color(0xFFEA4335), night.start, night.end)
+                TimeChart(hr.chunked(k).map { ch -> ch[ch.size / 2].first to ch.map { it.second }.average() }, Color(0xFFE8336A), night.start, night.end)
             }
             Spacer(Modifier.height(40.dp))
         }
@@ -268,7 +268,7 @@ fun SleepStats(onNight: (LocalDate) -> Unit, connect: () -> Unit) {
                 Canvas(Modifier.fillMaxSize()) {
                     val h = size.height
                     val y1 = h - h * Sleep.GOAL_MAX / mx; val y0 = h - h * Sleep.GOAL_MIN / mx
-                    drawRoundRect(Color(0xFFE6F4EA), Offset(0f, y1), Size(size.width, y0 - y1), CornerRadius(6.dp.toPx()))
+                    drawRoundRect(Color(0xFFCDF3EC), Offset(0f, y1), Size(size.width, y0 - y1), CornerRadius(6.dp.toPx()))
                     val bw = size.width / n
                     days.forEachIndexed { i, d ->
                         val v = byDate[d]?.asleep ?: return@forEachIndexed

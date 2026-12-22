@@ -62,7 +62,7 @@ data class Tier(val name: String, val c1: Color, val c2: Color, val bonus: Doubl
 
 object Tiers {
     val all = listOf(
-        Tier("Normal", Color(0xFF34A853), Color(0xFF0B5FF4), 0.00, android.graphics.Color.argb(215, 196, 202, 211)),
+        Tier("Normal", Color(0xFF00C2A8), Color(0xFF8E44FF), 0.00, android.graphics.Color.argb(215, 196, 202, 211)),
         Tier("Bronze", Color(0xFFE7A86B), Color(0xFFA0592A), 0.08, android.graphics.Color.argb(215, 214, 190, 166)),
         Tier("Silber", Color(0xFFD5DCE3), Color(0xFF7D8A97), 0.16, android.graphics.Color.argb(215, 200, 206, 214)),
         Tier("Gold", Color(0xFFF7D774), Color(0xFFC9951B), 0.24, android.graphics.Color.argb(215, 222, 206, 160)),
@@ -89,7 +89,7 @@ fun PercentRing(f: Float, tier: Tier, size: Dp, stroke: Dp) {
 @Composable
 fun ProgressPill(progress: Progress, onClick: () -> Unit) {
     val tier = Tiers.of(progress.round)
-    Pressable(onClick, Modifier.clip(RoundedCornerShape(999.dp)).background(Color.White)) {
+    Pressable(onClick, Modifier.clip(RoundedCornerShape(999.dp)).background(CardBg)) {
         Row(Modifier.padding(start = 6.dp, end = 14.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             PercentRing(progress.percent, tier, 38.dp, 6.dp)
             Spacer(Modifier.width(8.dp))
@@ -157,7 +157,7 @@ fun ProgressSheet(store: Store, walks: List<Walk>, progress: Progress, onOpen: (
             val p = progress.villages.firstOrNull { it.first.name == v.name }?.second ?: 0f
             "${v.name} ${(p / Progress.VILLAGE_FULL * 100).toInt().coerceAtMost(100)}"
         } + " %")
-        PartBar("📍 Stempel", progress.stampPart, Color(0xFFF2A600), "${progress.stamps.size} von ${Places.pois.size} Ausflugszielen")
+        PartBar("📍 Stempel", progress.stampPart, Color(0xFF8E44FF), "${progress.stamps.size} von ${Places.pois.size} Ausflugszielen")
         PartBar("⭐ Abzeichen", progress.badgePart, Green, "${progress.badges().count { it.earned }} von $totalBadges in dieser Runde")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val st = progress.discoveryStreak()
@@ -198,7 +198,7 @@ fun ProgressSheet(store: Store, walks: List<Walk>, progress: Progress, onOpen: (
             if (w == null && dayWalks.isEmpty()) Text(if (selected.isAfter(today)) "Dieser Tag kommt noch." else "An diesem Tag nichts Neues entdeckt.", fontSize = 13.sp, color = Muted)
             dayWalks.sortedBy { it.start }.forEach { x ->
                 Pressable({ onOpen(x.id) }, Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(horizontal = 12.dp, vertical = 10.dp),
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardBg).padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(10.dp).clip(CircleShape).background(if (x.running) Orange else Blue))
                         Spacer(Modifier.width(10.dp))

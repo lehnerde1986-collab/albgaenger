@@ -57,14 +57,14 @@ import java.time.temporal.IsoFields
 import java.util.Locale
 
 // Google-Farben für alle Statistiken
-private val GBlue = Color(0xFF4285F4)
-private val GRed = Color(0xFFEA4335)
-private val GYellow = Color(0xFFFBBC05)
-private val GGreen = Color(0xFF34A853)
-private val GBlueT = Color(0xFFDCE8FD)
-private val GRedT = Color(0xFFFCE0DC)
-private val GYellowT = Color(0xFFFEF0C7)
-private val GGreenT = Color(0xFFD7F0DF)
+private val GBlue = Color(0xFF00A396)
+private val GRed = Color(0xFFE8336A)
+private val GYellow = Color(0xFF8E44FF)
+private val GGreen = Color(0xFF00C2A8)
+private val GBlueT = Color(0xFFCDEFEA)
+private val GRedT = Color(0xFFFFD9E4)
+private val GYellowT = Color(0xFFE9DDFF)
+private val GGreenT = Color(0xFFCDF3EC)
 
 private const val ACTIVE_GOAL = 30      // aktive Minuten pro Tag
 private const val KCAL_GOAL = 500       // Aktiv-Kalorien pro Tag
@@ -125,8 +125,8 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
                         modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (on) Ink else Color.White)
                             .clickable { seg = i }.padding(horizontal = 16.dp, vertical = 10.dp))
                 }
-                Text("Aktivitäten ›", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1A73E8),
-                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xFFE8F0FE))
+                Text("Aktivitäten ›", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00A396),
+                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xFFCDEFEA))
                         .clickable { onActivities() }.padding(horizontal = 16.dp, vertical = 10.dp))
             }
             when (seg) {
@@ -151,8 +151,8 @@ private fun RingsCard(f: FitCalc) {
         MountainProgress(f.store, s, goal.toLong())
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("$a / $ACTIVE_GOAL", "aktive Minuten", Color(0xFFFFF1E6), Color(0xFFC2410C), Modifier.weight(1f))
-            Tile("$k / $KCAL_GOAL", "kcal", Color(0xFFF1EDFF), Color(0xFF6D28D9), Modifier.weight(1f))
+            Tile("$a / $ACTIVE_GOAL", "aktive Minuten", Color(0xFFE9DDFF), Color(0xFF5B21B6), Modifier.weight(1f))
+            Tile("$k / $KCAL_GOAL", "kcal", Color(0xFFF3FFB8), Color(0xFF5E6B00), Modifier.weight(1f))
         }
         Spacer(Modifier.height(14.dp))
         Text("Diese Woche", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -339,7 +339,7 @@ private fun TrendsCard(f: FitCalc, hr: Map<LocalDate, Long>, limit: Int = 99, on
     )
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Trends", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
-        if (onAll != null) Text("Alle Trends ›", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1A73E8), modifier = Modifier.clickable { onAll() }.padding(6.dp))
+        if (onAll != null) Text("Alle Trends ›", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00A396), modifier = Modifier.clickable { onAll() }.padding(6.dp))
     }
     Text("Letzte 90 Tage im Vergleich zum ganzen Jahr", fontSize = 13.sp, color = Muted)
     list.take(limit).forEach { t ->
@@ -440,8 +440,8 @@ private fun RecordsCard(f: FitCalc) {
         bestDay?.let { Rec("🏆", "Meiste Schritte an einem Tag", fmt(it.second), it.first.format(dfmt), GYellowT, YellowDark) },
         longest?.let { Rec("🛤️", "Längster Spaziergang", "%.1f km".format(Locale.GERMANY, it.km), day(it.start).format(dfmt), GBlueT, BlueDark) },
         kmDay?.let { Rec("📏", "Meiste Kilometer an einem Tag", "%.1f km".format(Locale.GERMANY, it.value), it.key.format(dfmt), GBlueT, BlueDark) },
-        fastest?.let { val p = (fastest.end - fastest.start) / 1000.0 / fastest.km; Rec("⚡", "Schnellstes Tempo (ab 1 km)", "%d:%02d min/km".format((p / 60).toInt(), (p % 60).toInt()), day(it.start).format(dfmt), GRedT, Color(0xFFB3261E)) },
-        if (best > 0) Rec("🔥", "Längste Serie (Tagesziel)", "$best Tage", bestEnd?.let { "bis " + it.format(dfmt) } ?: "", GRedT, Color(0xFFB3261E)) else null,
+        fastest?.let { val p = (fastest.end - fastest.start) / 1000.0 / fastest.km; Rec("⚡", "Schnellstes Tempo (ab 1 km)", "%d:%02d min/km".format((p / 60).toInt(), (p % 60).toInt()), day(it.start).format(dfmt), GRedT, Color(0xFFC21E52)) },
+        if (best > 0) Rec("🔥", "Längste Serie (Tagesziel)", "$best Tage", bestEnd?.let { "bis " + it.format(dfmt) } ?: "", GRedT, Color(0xFFC21E52)) else null,
         bestWeek?.let { Rec("📅", "Beste Woche", fmt(it.value) + " Schritte", "KW ${it.key % 100}", GGreenT, GreenDark) },
     )
     rows.forEach { r ->

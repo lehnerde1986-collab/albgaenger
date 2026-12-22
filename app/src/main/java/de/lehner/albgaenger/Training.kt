@@ -21,7 +21,7 @@ object Training {
     const val LEVEL_UP_POINTS = 50
 
     val exercises = listOf(
-        Exercise("push", "Liegestütze", false, "💪", 0xFF4285F4, listOf(
+        Exercise("push", "Liegestütze", false, "💪", 0xFF00A396, listOf(
             Level("An der Wand", 10, "Hände schulterbreit an die Wand, Körper gerade, Brust zur Wand."),
             Level("An der Tischkante", 10, "Hände auf die Tischkante, Körper gerade wie ein Brett, Brust zur Kante."),
             Level("Auf den Knien", 10, "Knie am Boden, Hüfte nicht abknicken, Brust bis kurz über den Boden."),
@@ -29,7 +29,7 @@ object Training {
             Level("Eng", 8, "Hände eng unter der Brust, Ellbogen am Körper – fordert die Arme."),
             Level("Einarmig vorbereitend", 6, "Ein Arm weit zur Seite gestreckt, das Gewicht auf den anderen Arm verlagern. Seiten abwechseln."),
         ), testLevel = 1),
-        Exercise("plank", "Plank", true, "🧱", 0xFFEA4335, listOf(
+        Exercise("plank", "Plank", true, "🧱", 0xFFE8336A, listOf(
             Level("Auf den Knien", 30, "Unterarme und Knie am Boden, Bauch fest, Rücken gerade."),
             Level("Unterarm · 20 s", 20, "Unterarme und Zehen, Körper gerade wie ein Brett, Po nicht hoch."),
             Level("Unterarm · 45 s", 45, "Ruhig weiteratmen, Bauchnabel nach innen ziehen."),
@@ -37,7 +37,7 @@ object Training {
             Level("Seitstütz", 30, "Auf einem Unterarm seitlich stützen, Hüfte hoch. Seite pro Satz wechseln."),
             Level("Mit Beinheben", 40, "Im Plank abwechselnd ein Bein kurz anheben, Hüfte bleibt ruhig."),
         ), testLevel = 1),
-        Exercise("squat", "Kniebeugen", false, "🦵", 0xFFFBBC05, listOf(
+        Exercise("squat", "Kniebeugen", false, "🦵", 0xFFD4EC00, listOf(
             Level("Auf hohen Stuhl setzen", 12, "Langsam auf einen hohen Stuhl setzen und wieder aufstehen, ohne Hände."),
             Level("Auf Stuhl setzen", 12, "Normaler Stuhl: Po nur kurz antippen, Knie zeigen nach außen."),
             Level("Frei", 15, "Ohne Stuhl, Gewicht auf den Fersen, Rücken gerade."),
