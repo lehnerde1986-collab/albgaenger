@@ -119,7 +119,7 @@ private fun subOf(w: Walk) = (if (w.running) "Joggen" else "Spaziergang") + " ·
 
 /** Kilometer-Zeiten: jeder Kilometer als Balken, schnellster grün, langsamster rot, darunter das Tempo. */
 @Composable
-fun SplitsPage(w: Walk, s: TourStats, onBack: () -> Unit) {
+fun SplitsPage(w: Walk, s: TourStats, prev: Pair<Walk, TourStats?>? = null, onBack: () -> Unit) {
     PageFrame("Kilometer-Zeiten", subOf(w), onBack) {
         val fast = s.fastest; val slow = s.slowest
         val avg = if (s.splits.sumOf { it.km } > 0) s.moving / s.splits.sumOf { it.km } else 0.0
@@ -133,29 +133,71 @@ fun SplitsPage(w: Walk, s: TourStats, onBack: () -> Unit) {
         Card {
             Text("Jeder Kilometer", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             Spacer(Modifier.height(4.dp))
-            Text("Zeit in Bewegung · kürzerer Balken = schneller" + if (s.splits.any { it.hr > 0 }) " · Ø Puls" else "", fontSize = 12.sp, color = Muted)
+            Text("Blau = schneller als dein Mittel, rot = langsamer · je kräftiger, desto größer der Unterschied", fontSize = 12.sp, color = Muted)
             Spacer(Modifier.height(8.dp))
             val full = s.splits.filter { it.km >= 0.99 }
+            val med = full.map { it.pace }.sorted().let { if (it.isEmpty()) 0.0 else it[it.size / 2] }
             val mn = full.minOfOrNull { it.pace } ?: 0.0; val mx = s.splits.maxOfOrNull { it.pace } ?: 1.0
+            val hasHr = s.splits.any { it.hr > 0 }; val hasCad = s.splits.any { it.cad > 0 }; val hasEl = s.altSeries.size > 2
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("km", fontSize = 11.sp, color = Muted, modifier = Modifier.width(30.dp), textAlign = TextAlign.End)
+                Spacer(Modifier.weight(1f))
+                Text("Zeit", fontSize = 11.sp, color = Muted, modifier = Modifier.width(46.dp), textAlign = TextAlign.End)
+                if (hasHr) Text("Puls", fontSize = 11.sp, color = Muted, modifier = Modifier.width(36.dp), textAlign = TextAlign.End)
+                if (hasCad) Text("Schr./min", fontSize = 10.sp, color = Muted, modifier = Modifier.width(44.dp), textAlign = TextAlign.End, maxLines = 1)
+                if (hasEl) Text("Höhe", fontSize = 11.sp, color = Muted, modifier = Modifier.width(42.dp), textAlign = TextAlign.End)
+            }
             s.splits.forEachIndexed { i, sp ->
                 val g = grow(200 + i * 70, 600)
                 val isF = sp == fast; val isS = sp == slow
-                val col = when { isF -> Color(0xFF34A853); isS -> Color(0xFFEA4335); sp.km < 0.99 -> Color(0xFFDADCE0); else -> Color(0xFFFBBC05) }
+                val d = sp.pace - med
+                val k = (kotlin.math.abs(d) / 72.0).coerceIn(0.0, 1.0).toFloat()
+                val col = when {
+                    sp.km < 0.99 -> Color(0xFFDADCE0)
+                    isF -> Color(0xFF1A73E8); isS -> Color(0xFFD93025)
+                    d < -3 -> Color(0xFF1A73E8).copy(alpha = 0.25f + 0.55f * k)
+                    d > 3 -> Color(0xFFD93025).copy(alpha = 0.25f + 0.55f * k)
+                    else -> Color(0xFFBDC1C6)
+                }
                 val frac = if (sp.km < 0.99) (0.25f + 0.75f * sp.km.toFloat()) * 0.5f else (0.4f + 0.6f * ((sp.pace - mn + 20) / (mx - mn + 20)).toFloat()).coerceIn(0.2f, 1f)
                 Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (sp.km < 0.99) "%.2f".format(Locale.GERMANY, sp.km) else "${sp.n}", fontSize = 13.sp, color = Muted,
-                        modifier = Modifier.width(36.dp), textAlign = TextAlign.End)
+                        modifier = Modifier.width(30.dp), textAlign = TextAlign.End, maxLines = 1)
                     Spacer(Modifier.width(8.dp))
-                    Box(Modifier.weight(1f).height(16.dp)) {
-                        Box(Modifier.fillMaxWidth(frac * g).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(col), contentAlignment = Alignment.CenterEnd) {
+                    Box(Modifier.weight(1f).height(18.dp)) {
+                        Box(Modifier.fillMaxWidth(frac * g).fillMaxHeight().clip(RoundedCornerShape(9.dp)).background(col), contentAlignment = Alignment.CenterEnd) {
                             if ((isF || isS) && g > 0.9f) Text(if (isF) "schnellster" else "langsamster", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
-                                color = Color.White, maxLines = 1, modifier = Modifier.padding(end = 8.dp))
+                                color = Color.White, maxLines = 1, modifier = Modifier.padding(end = 6.dp))
                         }
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Text(TourStats.mmss(sp.secs), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.width(48.dp), textAlign = TextAlign.End)
-                    if (s.splits.any { it.hr > 0 }) Text(if (sp.hr > 0) "${sp.hr}" else "–", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Red,
-                        modifier = Modifier.width(38.dp), textAlign = TextAlign.End)
+                    Text(TourStats.mmss(sp.secs), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.width(46.dp), textAlign = TextAlign.End)
+                    if (hasHr) Text(if (sp.hr > 0) "${sp.hr}" else "–", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Red, modifier = Modifier.width(36.dp), textAlign = TextAlign.End)
+                    if (hasCad) Text(if (sp.cad > 0) "${sp.cad}" else "–", fontSize = 13.sp, color = GreenDark, modifier = Modifier.width(44.dp), textAlign = TextAlign.End)
+                    if (hasEl) Text((if (sp.elev > 0) "+" else if (sp.elev < 0) "−" else "") + "${kotlin.math.abs(sp.elev)} m", fontSize = 12.sp, color = YellowDark,
+                        modifier = Modifier.width(42.dp), textAlign = TextAlign.End, maxLines = 1)
+                }
+            }
+        }
+        // Tempo-Zonen
+        val z = s.paceZones
+        if (z.sum() > 60) Card {
+            Text("Tempo-Zonen", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            Text("Wie viel Zeit du in welchem Tempo warst – gemessen an deinem Mittel dieser Tour", fontSize = 12.sp, color = Muted)
+            Spacer(Modifier.height(10.dp))
+            val names = listOf("sehr locker", "gemütlich", "zügig", "flott", "Power")
+            val cols = listOf(Color(0xFF9AA0A6), Color(0xFF4285F4), Color(0xFF34A853), Color(0xFFFBBC05), Color(0xFFEA4335))
+            val tot = z.sum()
+            val g = grow(200, 900)
+            Row(Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(13.dp))) {
+                z.forEachIndexed { i, v -> if (v > 0) Box(Modifier.weight((v / tot * g).toFloat().coerceAtLeast(0.001f)).fillMaxHeight().background(cols[i])) }
+                if (g < 1f) Box(Modifier.weight((1 - g).coerceAtLeast(0.001f)).fillMaxHeight().background(Track))
+            }
+            Spacer(Modifier.height(8.dp))
+            z.forEachIndexed { i, v ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(cols[i]))
+                    Text("  " + names[i], fontSize = 13.sp, color = Ink, modifier = Modifier.weight(1f))
+                    Text("${(v / 60).toInt()} min · ${(v * 100 / tot).toInt()} %", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Ink)
                 }
             }
         }
@@ -167,6 +209,7 @@ fun SplitsPage(w: Walk, s: TourStats, onBack: () -> Unit) {
             TimeChart(ser, Color(0xFFFF7A00), w.start.coerceAtMost(s.pts.first().t), w.end.coerceAtLeast(s.pts.last().t), invert = true,
                 pauses = s.pauses, label = { TourStats.mmss(it) })
         }
+        if (prev != null) CompareCard(w, s, prev.first, prev.second)
     }
 }
 
@@ -263,5 +306,49 @@ fun MoreAboutTour(w: Walk, s: TourStats) {
         Text("Schritte pro Minute", fontSize = 12.sp, color = Muted)
         Spacer(Modifier.height(8.dp))
         TimeChart(smooth(s.cadence.filter { it.second > 30 }, 90), GreenDark, w.start, w.end, fill = false)
+    }
+}
+
+
+/** Vergleich mit dem letzten Mal auf derselben Runde. */
+@Composable
+private fun CompareCard(w: Walk, s: TourStats, p: Walk, ps: TourStats?) {
+    Card {
+        Text("Gleiche Runde wie am " + Instant.ofEpochMilli(p.start).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d.M.", Locale.GERMANY)),
+            fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        Text("Blau = heute, grau = letztes Mal", fontSize = 12.sp, color = Muted)
+        Spacer(Modifier.height(8.dp))
+        val now = if (s.moving > 0) s.moving else (w.end - w.start) / 1000.0
+        val then = if (ps != null && ps.moving > 0) ps.moving else (p.end - p.start) / 1000.0
+        val paceNow = now / w.km.coerceAtLeast(0.1); val paceThen = then / p.km.coerceAtLeast(0.1)
+        // Tempo über die Strecke: beide Kurven übereinander (x = Anteil der Strecke)
+        if (ps != null && ps.splits.size >= 2 && s.splits.size >= 2) {
+            val g = grow(200, 1200)
+            Canvas(Modifier.fillMaxWidth().height(110.dp)) {
+                val all = (s.splits + ps.splits).filter { it.km >= 0.99 }.map { it.pace }
+                if (all.isEmpty()) return@Canvas
+                val lo = all.minOrNull()!! - 15; val hi = all.maxOrNull()!! + 15
+                fun line(sp: List<Split>, col: Color) {
+                    val list = sp.filter { it.km >= 0.99 }
+                    if (list.size < 2) return
+                    val path = androidx.compose.ui.graphics.Path()
+                    list.forEachIndexed { i, x -> val px = size.width * i / (list.size - 1); val py = (size.height * (x.pace - lo) / (hi - lo)).toFloat(); if (i == 0) path.moveTo(px, py) else path.lineTo(px, py) }
+                    clipRect(right = size.width * g) { drawPath(path, col, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+                }
+                line(ps.splits, Color(0xFFC4C7CC)); line(s.splits, Color(0xFF1A73E8))
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val d = (paceNow - paceThen) * w.km
+            Tile((if (d <= 0) "−" else "+") + TourStats.mmss(kotlin.math.abs(d)), if (d <= 0) "schneller als damals" else "langsamer als damals",
+                if (d <= 0) GreenTint else RedTint, if (d <= 0) GreenDark else Red, Modifier.weight(1f))
+            if (w.avgHr > 0 && p.avgHr > 0) {
+                val h = (w.avgHr - p.avgHr).toInt()
+                Tile((if (h > 0) "+" else if (h < 0) "−" else "") + "${kotlin.math.abs(h)}", "Puls Ø " + if (h <= 0) "niedriger" else "höher",
+                    if (h <= 0) GreenTint else RedTint, if (h <= 0) GreenDark else Red, Modifier.weight(1f))
+            }
+        }
+        Text("Damals ${TourStats.mmss(paceThen)} min/km, heute ${TourStats.mmss(paceNow)} min/km.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
     }
 }

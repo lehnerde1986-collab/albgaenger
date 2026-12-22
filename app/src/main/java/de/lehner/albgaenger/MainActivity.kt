@@ -1627,8 +1627,12 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, startKm: Boolean 
     val ctx = LocalContext.current
     var stats by remember(w.id) { mutableStateOf<TourStats?>(null) }
     var page by remember(w.id) { mutableStateOf("") }
+    var prev by remember(w.id) { mutableStateOf<Pair<Walk, TourStats?>?>(null) }
     LaunchedEffect(w.id) {
         stats = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { TourStats.load(ctx, store, w) }
+        prev = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            TourStats.previousSame(store, w)?.let { p -> p to TourStats.load(ctx, store, p).takeIf { it.splits.isNotEmpty() } }
+        }
         if (startKm) { if (stats?.splits.isNullOrEmpty()) android.widget.Toast.makeText(ctx, "Kilometerzeiten gibt es nur bei Touren, die die App selbst aufgezeichnet hat.", android.widget.Toast.LENGTH_LONG).show() else page = "km" }
     }
     fun openKm() {
@@ -1727,7 +1731,7 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, startKm: Boolean 
         var shown by remember { mutableStateOf(page) }
         if (page != "") shown = page
         if (st != null) {
-            if (shown == "km") SplitsPage(w, st) { if (startKm) onClose() else page = "" } else HeartPage(store, w, st) { page = "" }
+            if (shown == "km") SplitsPage(w, st, prev) { if (startKm) onClose() else page = "" } else HeartPage(store, w, st) { page = "" }
         }
     }
     }

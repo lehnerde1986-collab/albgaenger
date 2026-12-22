@@ -1,0 +1,197 @@
+package de.lehner.albgaenger
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.IsoFields
+import kotlin.math.exp
+
+/**
+ * Fitness, Ermüdung und Form – wie bei Suunto: Jede Tour/jedes Training gibt Belastung (aus Dauer und Puls).
+ * Fitness = 42-Tage-Schnitt, Ermüdung = 7-Tage-Schnitt, Form = Fitness − Ermüdung.
+ */
+class FormCalc(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
+    val days: List<LocalDate>
+    val load = HashMap<LocalDate, Double>()
+    val fitness = ArrayList<Double>(); val fatigue = ArrayList<Double>(); val form = ArrayList<Double>()
+
+    init {
+        val zone = ZoneId.systemDefault()
+        walks.forEach { w ->
+            val min = (w.end - w.start) / 60000.0
+            if (min <= 0 || min > 600) return@forEach
+            val l = if (w.avgHr > 0 && maxHr > restHr) {
+                val r = ((w.avgHr - restHr).toDouble() / (maxHr - restHr)).coerceIn(0.0, 1.0)
+                min * r * 0.64 * exp(1.92 * r)
+            } else min * if (w.running) 1.0 else 0.35
+            val d = Instant.ofEpochMilli(w.start).atZone(zone).toLocalDate()
+            load[d] = (load[d] ?: 0.0) + l
+        }
+        Training.sessions(store.context).filter { !it.test }.forEach { s ->
+            val d = Instant.ofEpochMilli(s.start).atZone(zone).toLocalDate()
+            load[d] = (load[d] ?: 0.0) + 15.0
+        }
+        val today = LocalDate.now()
+        val first = (load.keys.minOrNull() ?: today).coerceAtLeast(today.minusDays(365))
+        days = generateSequence(first) { it.plusDays(1) }.takeWhile { !it.isAfter(today) }.toList()
+        var ctl = 0.0; var atl = 0.0
+        days.forEach { d ->
+            val l = load[d] ?: 0.0
+            form.add(ctl - atl)   // Form am Morgen: Stand von gestern
+            ctl += (l - ctl) / 42.0; atl += (l - atl) / 7.0
+            fitness.add(ctl); fatigue.add(atl)
+        }
+    }
+
+    val formNow get() = form.lastOrNull() ?: 0.0
+    val fitnessNow get() = fitness.lastOrNull() ?: 0.0
+
+    /** 0 = zu wenig (Fitness sinkt), 1 = halten, 2 = wirst fitter, 3 = zu viel. */
+    fun zone(f: Double, fit: Double): Int {
+        val r = if (fit > 1) f / fit else f / 10
+        return when { r > 0.10 -> 0; r > -0.10 -> 1; r > -0.30 -> 2; else -> 3 }
+    }
+
+    fun weekLoad(monday: LocalDate) = (0 until 7).sumOf { load[monday.plusDays(it.toLong())] ?: 0.0 }
+}
+
+private val ZoneNames = listOf("Zu wenig – Fitness sinkt", "Fitness halten", "Du wirst fitter", "Zu viel – lieber Pause")
+private val ZoneCols = listOf(Color(0xFFE8F0FE), Color(0xFFF1F3F4), Color(0xFFE6F4EA), Color(0xFFFCE8E6))
+private val ZoneInk = listOf(Color(0xFF1967D2), Color(0xFF5F6368), Color(0xFF188038), Color(0xFFC5221F))
+
+@Composable
+fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
+    val f = remember(walks, restHr) { FormCalc(store, walks.filter { store.counts(it) || it.end > System.currentTimeMillis() - 400L * 86_400_000 }, restHr, maxHr) }
+    var range by remember { mutableIntStateOf(90) }
+    Text("Form", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
+    if (f.days.size < 7) { Card { Text("Für die Form braucht die App erst ein paar Tage mit Touren.", fontSize = 14.sp, color = Muted) }; return }
+    val z = f.zone(f.formNow, f.fitnessNow)
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Deine Form heute: ", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            Text(ZoneNames[z], fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ZoneInk[z])
+        }
+        Text(when (z) {
+            0 -> "Du hast zuletzt wenig gemacht. Eine längere Runde würde dir guttun."
+            1 -> "Alles im Gleichgewicht. Für mehr Fitness darf es etwas mehr sein."
+            2 -> "Genau richtig: Du trainierst und wirst fitter. Weiter so!"
+            else -> "Viel Belastung in den letzten Tagen. Ein ruhiger Tag hilft dir."
+        }, fontSize = 14.sp, color = Ink, modifier = Modifier.padding(top = 4.dp))
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(30, 90, 365).forEach { r ->
+                Text(if (r == 365) "Jahr" else "$r Tage", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (range == r) Color.White else Ink,
+                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (range == r) Ink else Track)
+                        .then(Modifier.clickableNoRipple { range = r }).padding(horizontal = 12.dp, vertical = 7.dp))
+            }
+        }
+    }
+    val n = minOf(range, f.days.size)
+    val fit = f.fitness.takeLast(n); val fat = f.fatigue.takeLast(n); val form = f.form.takeLast(n)
+    val p = growAnim(range)
+    Card {
+        Text("Fitness & Ermüdung", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        Spacer(Modifier.height(8.dp))
+        Canvas(Modifier.fillMaxWidth().height(140.dp)) {
+            val hi = ((fit + fat).maxOrNull() ?: 1.0).coerceAtLeast(1.0) * 1.1
+            fun path(v: List<Double>) = Path().apply { v.forEachIndexed { i, x -> val px = size.width * i / (v.size - 1).coerceAtLeast(1); val py = (size.height * (1 - x / hi)).toFloat(); if (i == 0) moveTo(px, py) else lineTo(px, py) } }
+            clipRect(right = size.width * p) {
+                drawPath(path(fat), Color(0xFFFF8A65), style = Stroke(2.5f.dp.toPx(), join = StrokeJoin.Round))
+                drawPath(path(fit), Color(0xFF1A73E8), style = Stroke(3.5f.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
+        Row(Modifier.padding(top = 6.dp)) {
+            Text("━ Fitness (6 Wochen)", fontSize = 12.sp, color = Color(0xFF1A73E8), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("━ Ermüdung (7 Tage)", fontSize = 12.sp, color = Color(0xFFE8710A), fontWeight = FontWeight.Bold)
+        }
+        Text("Steigt die blaue Linie, wirst du fitter. Belastung = Dauer × Puls jeder Tour (ohne Puls nach Tempo geschätzt), Krafttraining zählt mit.",
+            fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
+    }
+    Card {
+        Text("Form-Verlauf", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(140.dp)) {
+            Canvas(Modifier.fillMaxSize()) {
+                val ref = fit.maxOrNull()?.coerceAtLeast(5.0) ?: 5.0
+                val lo = -0.5 * ref; val hi = 0.25 * ref
+                fun y(v: Double) = (size.height * (1 - (v.coerceIn(lo, hi) - lo) / (hi - lo))).toFloat()
+                val bounds = listOf(hi, 0.10 * ref, -0.10 * ref, -0.30 * ref, lo)
+                for (i in 0 until 4) drawRect(ZoneCols[i], Offset(0f, y(bounds[i])), Size(size.width, y(bounds[i + 1]) - y(bounds[i])))
+                val path = Path().apply { form.forEachIndexed { i, x -> val px = size.width * i / (form.size - 1).coerceAtLeast(1); if (i == 0) moveTo(px, y(x)) else lineTo(px, y(x)) } }
+                clipRect(right = size.width * p) { drawPath(path, Ink, style = Stroke(2.5f.dp.toPx(), join = StrokeJoin.Round)) }
+            }
+            Column(Modifier.align(Alignment.TopEnd).padding(end = 6.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.End) {
+                listOf("zu wenig", "halten", "fitter", "zu viel").forEachIndexed { i, t -> Text(t, fontSize = 10.sp, color = ZoneInk[i], fontWeight = FontWeight.Bold) }
+            }
+        }
+    }
+    // Woche gegen 6-Wochen-Schnitt und gegen letzte Woche
+    val monday = LocalDate.now().with(DayOfWeek.MONDAY)
+    val weeks = (6 downTo 0).map { monday.minusWeeks(it.toLong()) }
+    val loads = weeks.map { f.weekLoad(it) }
+    val avg6 = loads.dropLast(1).average()
+    val last = loads[5]; val now = loads[6]
+    // diese Woche hochrechnen auf eine ganze Woche zum fairen Vergleich
+    val daysIn = LocalDate.now().dayOfWeek.value
+    Card {
+        Text("Belastung pro Woche", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(150.dp)) {
+            Canvas(Modifier.fillMaxSize().padding(bottom = 18.dp)) {
+                val hi = (loads.maxOrNull() ?: 1.0).coerceAtLeast(avg6).coerceAtLeast(1.0) * 1.1
+                val bw = size.width / 7
+                loads.forEachIndexed { i, v ->
+                    val h = (size.height * v / hi * p).toFloat()
+                    drawRoundRect(if (i == 6) Color(0xFF1A73E8) else Color(0xFFAECBFA), Offset(i * bw + bw * 0.2f, size.height - h), Size(bw * 0.6f, h), CornerRadius(8.dp.toPx()))
+                }
+                val ay = (size.height * (1 - avg6 / hi)).toFloat()
+                drawLine(Color(0xFF34A853), Offset(0f, ay), Offset(size.width, ay), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
+            }
+            Row(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
+                weeks.forEachIndexed { i, w -> Text(if (i == 6) "diese" else "KW ${w.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}", fontSize = 10.sp, color = Muted,
+                    modifier = Modifier.weight(1f), textAlign = TextAlign.Center) }
+            }
+        }
+        val vsLast = if (last > 0) ((now / daysIn * 7) / last - 1) * 100 else 0.0
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            Tile("%+.0f %%".format(vsLast), "zur letzten Woche (hochgerechnet)", if (vsLast >= 0) GreenTint else YellowTint, if (vsLast >= 0) GreenDark else YellowDark, Modifier.weight(1f))
+            Tile("%+.0f %%".format(if (avg6 > 0) ((now / daysIn * 7) / avg6 - 1) * 100 else 0.0), "zum 6-Wochen-Schnitt", BlueTint, BlueDark, Modifier.weight(1f))
+        }
+        Text("Grüne Linie = Schnitt der letzten 6 Wochen. Über 30 % mehr als sonst ist für die Erholung zu viel.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+private fun growAnim(key: Any): Float {
+    val a = remember(key) { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(key) { a.animateTo(1f, androidx.compose.animation.core.tween(1200)) }
+    return a.value
+}
+
+private fun Modifier.clickableNoRipple(onClick: () -> Unit) = this.clickable(onClick = onClick)

@@ -98,7 +98,7 @@ fun SleepPage(store: Store, date: LocalDate?, connect: () -> Unit, onBack: () ->
     LaunchedEffect(night) {
         if (night == null) return@LaunchedEffect
         val h = Health(c, store)
-        stages = h.sleepSessions(night.start - 60_000, night.end + 60_000).orEmpty().flatMap { it.third }.sortedBy { it.first }
+        stages = Sleep.dedupe(h.sleepSessions(night.start - 3 * 3_600_000L, night.end + 3_600_000L).orEmpty().filter { it.second > night.start && it.first < night.end }.flatMap { it.third })
         hr = h.hrSamples(night.start, night.end)
         oxy = h.oxygen(night.start, night.end)
         oxyOk = h.hasOxygenPermission()

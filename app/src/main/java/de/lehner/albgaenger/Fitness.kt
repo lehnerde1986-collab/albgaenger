@@ -119,7 +119,7 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
         Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Statistik", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Überblick", "Verlauf", "Herz", "Schlaf", "Rekorde", "Körper").forEachIndexed { i, n ->
+                listOf("Überblick", "Verlauf", "Form", "Herz", "Schlaf", "Rekorde", "Körper").forEachIndexed { i, n ->
                     val on = seg == i
                     Text(n, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else Ink,
                         modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (on) Ink else Color.White)
@@ -132,9 +132,10 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
             when (seg) {
                 0 -> { RingsCard(f); MinutesCard(f); TrendsCard(f, hrDaily, limit = 3) { seg = 1 } }
                 1 -> { HistoryCard(f); TrendsCard(f, hrDaily) }
-                2 -> HeartCard(hrDaily, zones, maxHr)
-                3 -> SleepStats(onNight, connect)
-                4 -> RecordsCard(f)
+                2 -> FormSection(store, walks, hrDaily.values.sorted().let { if (it.isEmpty()) 60 else it[it.size / 2].toInt() }, maxHr)
+                3 -> HeartCard(hrDaily, zones, maxHr)
+                4 -> SleepStats(onNight, connect)
+                5 -> RecordsCard(f)
                 else -> BodyCard(f, sleep, connect)
             }
         }
@@ -147,14 +148,11 @@ private fun RingsCard(f: FitCalc) {
     val goal = f.store.dailyGoal
     val s = f.steps(f.today); val a = f.activeMin(f.today); val k = f.kcal(f.today)
     Card {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Rings(listOf(s.toFloat() / goal to GBlue, a.toFloat() / ACTIVE_GOAL to GRed, k.toFloat() / KCAL_GOAL to GYellow), 150.dp, 15.dp)
-            Spacer(Modifier.width(16.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                RingLine("Schritte", "${fmt(s)} / ${fmt(goal.toLong())}", GBlue)
-                RingLine("Aktive Minuten", "$a / $ACTIVE_GOAL", GRed)
-                RingLine("Kalorien", "$k / $KCAL_GOAL kcal", Color(0xFFC98F00))
-            }
+        MountainProgress(f.store, s, goal.toLong())
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Tile("$a / $ACTIVE_GOAL", "aktive Minuten", Color(0xFFFFF1E6), Color(0xFFC2410C), Modifier.weight(1f))
+            Tile("$k / $KCAL_GOAL", "kcal", Color(0xFFF1EDFF), Color(0xFF6D28D9), Modifier.weight(1f))
         }
         Spacer(Modifier.height(14.dp))
         Text("Diese Woche", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -164,8 +162,7 @@ private fun RingsCard(f: FitCalc) {
             (0 until 7).forEach { i ->
                 val d = monday.plusDays(i.toLong())
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (d.isAfter(f.today)) Rings(listOf(0f to GBlue, 0f to GRed, 0f to GYellow), 38.dp, 4.dp)
-                    else Rings(listOf(f.steps(d).toFloat() / f.store.goalOn(d) to GBlue, f.activeMin(d).toFloat() / ACTIVE_GOAL to GRed, f.kcal(d).toFloat() / KCAL_GOAL to GYellow), 38.dp, 4.dp)
+                    MiniMountain(d, f.steps(d).toFloat() / f.store.goalOn(d), d.isAfter(f.today), Modifier.size(38.dp, 30.dp))
                     Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.GERMANY).take(2), fontSize = 12.sp, color = if (d == f.today) Ink else Muted,
                         fontWeight = if (d == f.today) FontWeight.Bold else FontWeight.Normal)
                 }

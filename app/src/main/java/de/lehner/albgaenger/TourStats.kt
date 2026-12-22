@@ -8,7 +8,7 @@ import kotlin.math.min
 data class TP(val lat: Double, val lon: Double, val t: Long, val alt: Double?)
 
 /** Ein Kilometer: Nummer, Länge in km (letzter ist meist kürzer), Zeit in Bewegung, Ø-Puls. */
-data class Split(val n: Int, val km: Double, val secs: Double, val hr: Int) {
+data class Split(val n: Int, val km: Double, val secs: Double, val hr: Int, val a: Long = 0, val b: Long = 0, val cad: Int = 0, val elev: Int = 0) {
     /** Sekunden pro km (auch für das kurze Reststück hochgerechnet). */
     val pace get() = if (km > 0) secs / km else 0.0
 }
@@ -57,7 +57,7 @@ class TourStats(
                     val tAt = mov + dt * ((nextKm - dist) / dd) * (dd / d)
                     val movAt = segStartMov + dt * f
                     val wall = a.t + ((b.t - a.t) * f).toLong()
-                    splits.add(Split(splits.size + 1, 1.0, movAt - kmStartMov, avgHr(kmStartT, wall)))
+                    splits.add(Split(splits.size + 1, 1.0, movAt - kmStartMov, avgHr(kmStartT, wall), kmStartT, wall))
                     kmStartMov = movAt; kmStartT = wall
                     nextKm += 1000.0
                 }
@@ -76,7 +76,7 @@ class TourStats(
             }
             moving = mov
             val rest = (dist - (nextKm - 1000.0)) / 1000.0
-            if (rest > 0.02) splits.add(Split(splits.size + 1, rest, mov - kmStartMov, avgHr(kmStartT, pts.last().t)))
+            if (rest > 0.02) splits.add(Split(splits.size + 1, rest, mov - kmStartMov, avgHr(kmStartT, pts.last().t), kmStartT, pts.last().t))
             // Höhe glätten und Anstieg zählen (erst ab 4 m Änderung)
             val alts = pts.filter { it.alt != null }
             if (alts.size >= 10) {
@@ -88,6 +88,32 @@ class TourStats(
                 for (i in alts.indices step step) altSeries.add(alts[i].t to sm[i])
             }
         }
+    }
+
+    init {
+        // Schrittfrequenz und Höhenänderung je Kilometer ergänzen
+        for (i in splits.indices) {
+            val sp = splits[i]
+            val c = cadence.filter { it.first in sp.a..sp.b && it.second > 30 }.map { it.second }
+            fun altAt(t: Long) = altSeries.minByOrNull { kotlin.math.abs(it.first - t) }?.second
+            val e = if (altSeries.size > 2) { val x = altAt(sp.a); val y = altAt(sp.b); if (x != null && y != null) (y - x).toInt() else 0 } else 0
+            splits[i] = sp.copy(cad = if (c.isEmpty()) 0 else c.average().toInt(), elev = e)
+        }
+    }
+
+    /** Zeit (Sekunden) in fünf Tempo-Zonen, gemessen an deinem mittleren Tempo dieser Tour. */
+    val paceZones: DoubleArray by lazy {
+        val out = DoubleArray(5)
+        val v = paceSeries.map { it.second }
+        if (v.size < 3) return@lazy out
+        val med = v.sorted()[v.size / 2]
+        var prevT = pts.firstOrNull()?.t ?: 0L
+        paceSeries.forEach { (t, p) ->
+            val dt = ((t - prevT) / 1000.0).coerceIn(0.0, 600.0); prevT = t
+            val r = p / med
+            out[when { r > 1.15 -> 0; r > 1.05 -> 1; r >= 0.95 -> 2; r >= 0.85 -> 3; else -> 4 }] += dt
+        }
+        out
     }
 
     private fun avgHr(a: Long, b: Long): Int {
@@ -120,6 +146,19 @@ class TourStats(
             val h = Health(c, store)
             val pts = points(c, w)
             return TourStats(pts, h.hrSamples(w.start, w.end), h.stepsPerMinute(w.start, w.end))
+        }
+
+        /** Die letzte frühere Tour auf (fast) derselben Runde: ähnliche Länge, gleicher Start und Ziel, viele gleiche Wege. */
+        fun previousSame(store: Store, w: Walk): Walk? {
+            val r = store.route(w.id); if (r.size < 5) return null
+            val cells = r.map { Places.cellOf(it.first, it.second) }.toSet()
+            return store.walks().filter { it.id != w.id && it.start < w.start && it.hasRoute && it.running == w.running && kotlin.math.abs(it.km - w.km) <= w.km * 0.15 }
+                .sortedByDescending { it.start }.firstOrNull { o ->
+                    val q = store.route(o.id); if (q.size < 5) return@firstOrNull false
+                    if (haversine(q.first(), r.first()) > 250 || haversine(q.last(), r.last()) > 250) return@firstOrNull false
+                    val oc = q.map { Places.cellOf(it.first, it.second) }.toSet()
+                    oc.count { it in cells } >= 0.7 * minOf(oc.size, cells.size)
+                }
         }
 
         fun mmss(secs: Double): String { val s = secs.toInt(); return "%d:%02d".format(s / 60, s % 60) }

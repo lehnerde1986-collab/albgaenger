@@ -48,19 +48,43 @@ object Sleep {
         return sessions.filter { Instant.ofEpochMilli(it.second).atZone(zone).hour in 3..14 && it.second - it.first >= 2 * 3_600_000L }
             .groupBy { Instant.ofEpochMilli(it.second).atZone(zone).toLocalDate() }
             .map { (d, list) ->
-                val stages = list.flatMap { it.third }.sortedBy { it.first }
+                // Samsung schickt manchmal dieselbe Nacht doppelt (z. B. Uhr und Handy) – Überlappungen nur einmal zählen
+                val stages = dedupe(list.flatMap { it.third })
                 fun mins(f: (Int) -> Boolean) = (stages.filter { f(it.third) }.sumOf { it.second - it.first } / 60000).toInt()
-                val total = (list.sumOf { it.second - it.first } / 60000).toInt()
-                if (stages.isEmpty()) Night(d, list.minOf { it.first }, list.maxOf { it.second }, total, 0, 0, 0, 0, 0, false)
+                val total = (union(list.map { it.first to it.second }) / 60000).toInt()
+                val start = list.minOf { it.first }; val end = list.maxOf { it.second }
+                if (stages.isEmpty()) Night(d, start, end, total, 0, 0, 0, 0, 0, false)
                 else {
                     val awake = mins(::isAwake)
+                    val asleep = mins { !isAwake(it) }
                     // Aufwachen zählen: Wach-Abschnitte zwischen zwei Schlafabschnitten
                     var wu = 0; var slept = false; var inAwake = false
                     stages.forEach { s -> if (isAwake(s.third)) { if (slept && !inAwake) { inAwake = true } } else { if (inAwake) wu++; inAwake = false; slept = true } }
-                    Night(d, list.minOf { it.first }, list.maxOf { it.second }, total - awake, mins { it == DEEP }, mins { it == LIGHT || it == SLEEPING },
+                    // Einschlafen = erste Schlafphase, Aufwachen = letzte Schlafphase
+                    val sleepSt = stages.filter { !isAwake(it.third) }
+                    Night(d, sleepSt.firstOrNull()?.first ?: start, sleepSt.lastOrNull()?.second ?: end, asleep, mins { it == DEEP }, mins { it == LIGHT || it == SLEEPING },
                         mins { it == REM }, awake, wu, true)
                 }
             }.sortedBy { it.date }
+    }
+
+    /** Phasen ohne Überlappung: was schon abgedeckt ist, wird nicht nochmal gezählt. */
+    fun dedupe(stages: List<Triple<Long, Long, Int>>): List<Triple<Long, Long, Int>> {
+        val out = ArrayList<Triple<Long, Long, Int>>()
+        var covered = Long.MIN_VALUE
+        stages.sortedBy { it.first }.forEach { (a, b, t) ->
+            val s = maxOf(a, covered)
+            if (b > s) { out.add(Triple(s, b, t)); covered = b }
+        }
+        return out
+    }
+
+    /** Gesamtdauer mehrerer Zeiträume ohne doppelte Überlappung. */
+    fun union(list: List<Pair<Long, Long>>): Long {
+        var total = 0L; var a = -1L; var b = -1L
+        list.sortedBy { it.first }.forEach { (s, e) -> if (s > b) { if (b > a) total += b - a; a = s; b = e } else b = maxOf(b, e) }
+        if (b > a) total += b - a
+        return total
     }
 
     /** Daten von Samsung (über Health Connect) holen und merken. */
@@ -68,7 +92,8 @@ object Sleep {
         val now = System.currentTimeMillis()
         val s = Health(c, store).sleepSessions(now - days * 86_400_000L, now) ?: return false
         val fresh = build(s)
-        val keep = nights(c).filter { n -> fresh.none { it.date == n.date } }
+        val keep = if (prefs(c).getInt("v", 0) < 2) emptyList() else nights(c).filter { n -> fresh.none { it.date == n.date } }
+        prefs(c).edit().putInt("v", 2).apply()
         val all = (keep + fresh).sortedBy { it.date }.takeLast(400)
         val a = JSONArray(); all.forEach { a.put(it.toJson()) }
         prefs(c).edit().putString("nights", a.toString()).apply()

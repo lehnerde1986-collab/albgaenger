@@ -404,6 +404,8 @@ class Health(private val context: Context, private val store: Store) {
                 val pts = t.pts.map { it.first to it.second }
                 val dist = routeLength(pts)
                 val secs = ((t.end - t.start) / 1000).coerceAtLeast(1)
+                // Schneller als 12 km/h im Schnitt: das war Auto oder Rad, kein Spaziergang
+                if (dist / secs * 3.6 > 12.0) { t.file.renameTo(java.io.File(t.file.parentFile, t.file.nameWithoutExtension + ".done")); return@forEach }
                 val id = "albg-${t.start}"
                 store.saveRoute(id, pts)
                 val steps = try { sessionSteps(Instant.ofEpochMilli(t.start), Instant.ofEpochMilli(t.end)) ?: 0L } catch (_: Exception) { 0L }
@@ -413,6 +415,20 @@ class Health(private val context: Context, private val store: Store) {
             t.file.renameTo(java.io.File(t.file.parentFile, t.file.nameWithoutExtension + ".done"))
         }
         mergeOwnWalks()
+        fixOwnWalks()
+    }
+
+    /** Eigene Aufnahmen nachbessern: Schritte kommen bei Samsung oft erst später an; Autofahrten entfernen. */
+    private suspend fun fixOwnWalks() {
+        val since = System.currentTimeMillis() - 3 * 86_400_000L
+        store.walks().filter { it.id.startsWith("albg-") }.forEach { w ->
+            val kmh = w.km / ((w.end - w.start) / 3_600_000.0).coerceAtLeast(0.001)
+            if (kmh > 14.0) { store.remove(w.id); return@forEach }
+            if (w.mergedSteps == 0L && w.end >= since) {
+                val steps = try { sessionSteps(Instant.ofEpochMilli(w.start), Instant.ofEpochMilli(w.end)) ?: 0L } catch (_: Exception) { 0L }
+                if (steps > 0) store.upsert(w.copy(mergedSteps = steps))
+            }
+        }
     }
 
     private fun giveRoute(w: Walk, pts: List<Pair<Double, Double>>) {
