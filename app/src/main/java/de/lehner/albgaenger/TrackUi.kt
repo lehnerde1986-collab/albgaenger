@@ -246,6 +246,26 @@ fun TrackSettings() {
         if (Build.VERSION.SDK_INT >= 29) perms += Manifest.permission.ACTIVITY_RECOGNITION
         if (Tracker.hasActivityPermission(c) && Tracker.hasFineLocation(c)) { Tracker.setAuto(c, true); auto = true } else launcher.launch(perms.toTypedArray())
     }
+    // Pause und Ende einstellen
+    var pause by remember { mutableStateOf(Tracker.autoPause(c)) }
+    var end by remember { mutableStateOf(Tracker.autoEnd(c)) }
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Automatische Pause", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Text("Pausiert nach ${Tracker.PAUSE_SECS} Sekunden Stehen, geht beim ersten Schritt weiter", fontSize = 13.sp, color = Muted)
+            }
+            Switch(pause, { pause = it; Tracker.setAutoPause(c, it); Haptics.tick(c) }, colors = SwitchDefaults.colors(checkedTrackColor = Green))
+        }
+        Spacer(Modifier.padding(top = 12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Nach langer Pause beenden", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Text("Steht die Aufnahme ${Tracker.END_MIN} Minuten in der Pause, wird sie gespeichert und beendet", fontSize = 13.sp, color = Muted)
+            }
+            Switch(end, { end = it; Tracker.setAutoEnd(c, it); Haptics.tick(c) }, colors = SwitchDefaults.colors(checkedTrackColor = Green))
+        }
+    }
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

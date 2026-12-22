@@ -51,6 +51,14 @@ object Tracker {
     fun isManual(c: Context) = prefs(c).getBoolean("manual", false)
     fun liveSteps(c: Context) = prefs(c).getInt("steps", 0)
     fun pausedAt(c: Context) = prefs(c).getLong("pausedAt", 0L)
+    /** Automatische Pause beim Stehenbleiben (nach wenigen Sekunden). */
+    fun autoPause(c: Context) = prefs(c).getBoolean("autoPause", true)
+    fun setAutoPause(c: Context, v: Boolean) = prefs(c).edit().putBoolean("autoPause", v).apply()
+    /** Nach langer Pause die Aufnahme automatisch beenden. */
+    fun autoEnd(c: Context) = prefs(c).getBoolean("autoEnd", true)
+    fun setAutoEnd(c: Context, v: Boolean) = prefs(c).edit().putBoolean("autoEnd", v).apply()
+    const val PAUSE_SECS = 3
+    const val END_MIN = 5
     fun pausedTotal(c: Context) = prefs(c).getLong("pausedTotal", 0L)
     /** Genauigkeit des letzten GPS-Fixes in Metern, -1 = noch keiner. */
     fun gpsAccuracy(c: Context) = prefs(c).getFloat("acc", -1f)
@@ -150,7 +158,11 @@ class TrackService : Service(), android.hardware.SensorEventListener {
     private var manual = false
     private var stillAt = 0L
     private var stepBase = -1f
-    // Automatische Pause: 30 s kaum Bewegung -> Pause, ab 10 m Bewegung geht's weiter
+    // Automatische Pause: ~3 s keine Schritte und kein GPS-Tempo -> Pause; erste Schritte oder Bewegung -> weiter
+    private var lastStepAt = 0L
+    private var lastGpsMoveAt = 0L
+    private var resumeSteps = 0
+    private var resumeStepAt = 0L
     private var pausedAt = 0L
     private var pausedTotal = 0L
     private var pausePos: Pair<Double, Double>? = null
@@ -165,12 +177,11 @@ class TrackService : Service(), android.hardware.SensorEventListener {
                 val p = l.latitude to l.longitude
                 val prev = last
                 val d = if (prev == null) 0.0 else haversine(prev, p)
+                if (l.hasSpeed() && l.speed >= 0.7f) lastGpsMoveAt = System.currentTimeMillis()
                 if (pausedAt > 0) {
-                    // in der Pause: erst ab 10 m vom Pausenort wieder aufzeichnen
-                    if (haversine(pausePos ?: p, p) < 10.0) return@forEach
-                    pausedTotal += System.currentTimeMillis() - pausedAt
-                    pausedAt = 0L
-                    Tracker.prefs(this@TrackService).edit().putLong("pausedAt", 0L).putLong("pausedTotal", pausedTotal).apply()
+                    // in der Pause: erst ab 8 m vom Pausenort wieder aufzeichnen (oder wenn Schritte kommen, siehe Sensor)
+                    if (haversine(pausePos ?: p, p) < 8.0) return@forEach
+                    resume()
                     last = p; lastMoveAt = System.currentTimeMillis()
                     file?.appendText("%.6f,%.6f,%d,%s;".format(java.util.Locale.US, p.first, p.second, l.time, if (l.hasAltitude()) "%.1f".format(java.util.Locale.US, l.altitude) else ""))
                     return@forEach
@@ -188,13 +199,30 @@ class TrackService : Service(), android.hardware.SensorEventListener {
     private val pauseCheck = object : Runnable {
         override fun run() {
             val now = System.currentTimeMillis()
-            if (since != 0L && pausedAt == 0L && last != null && now - lastMoveAt > 30_000L) {
-                pausedAt = lastMoveAt; pausePos = last
-                Tracker.prefs(this@TrackService).edit().putLong("pausedAt", pausedAt).apply()
-                notifyNow()
+            if (since != 0L && pausedAt == 0L && Tracker.autoPause(this@TrackService) && now - since > 10_000L) {
+                // Stehen = seit PAUSE_SECS keine Schritte und kein GPS-Tempo (Handy im Kinderwagen: dann zählt nur GPS)
+                val lastMotion = maxOf(lastStepAt, lastGpsMoveAt, since)
+                if (now - lastMotion > Tracker.PAUSE_SECS * 1000L) {
+                    pausedAt = lastMotion; pausePos = last
+                    resumeSteps = 0
+                    Tracker.prefs(this@TrackService).edit().putLong("pausedAt", pausedAt).apply()
+                    notifyNow()
+                }
             }
-            if (since != 0L) handler.postDelayed(this, 5_000L)
+            // Lange Pause: Aufnahme beenden
+            if (since != 0L && pausedAt > 0 && Tracker.autoEnd(this@TrackService) && now - pausedAt > Tracker.END_MIN * 60_000L) { finish(); return }
+            if (since != 0L) handler.postDelayed(this, 1_000L)
         }
+    }
+
+    private fun resume() {
+        if (pausedAt == 0L) return
+        val now = System.currentTimeMillis()
+        pausedTotal += now - pausedAt
+        pausedAt = 0L
+        lastGpsMoveAt = now
+        Tracker.prefs(this).edit().putLong("pausedAt", 0L).putLong("pausedTotal", pausedTotal).apply()
+        notifyNow()
     }
 
     private val watchdog = object : Runnable {
@@ -209,6 +237,17 @@ class TrackService : Service(), android.hardware.SensorEventListener {
 
     // Schritte vom Handy-Schrittzähler (Handy in der Tasche) – live während der Aufnahme
     override fun onSensorChanged(e: android.hardware.SensorEvent) {
+        if (e.sensor.type == android.hardware.Sensor.TYPE_STEP_DETECTOR) {
+            val now = System.currentTimeMillis()
+            lastStepAt = now
+            if (pausedAt > 0) {
+                // 2 Schritte innerhalb von 3 s: es geht weiter
+                resumeSteps = if (now - resumeStepAt < 3000L) resumeSteps + 1 else 1
+                resumeStepAt = now
+                if (resumeSteps >= 2) resume()
+            }
+            return
+        }
         val v = e.values.firstOrNull() ?: return
         if (stepBase < 0) stepBase = v
         Tracker.prefs(this).edit().putInt("steps", (v - stepBase).toInt()).apply()
@@ -257,12 +296,14 @@ class TrackService : Service(), android.hardware.SensorEventListener {
         handler.postDelayed(watchdog, 30_000L)
         pausedAt = 0L; pausedTotal = 0L; pausePos = null
         Tracker.prefs(this).edit().putLong("pausedAt", 0L).putLong("pausedTotal", 0L).apply()
-        handler.postDelayed(pauseCheck, 5_000L)
+        lastStepAt = 0L; lastGpsMoveAt = since
+        handler.postDelayed(pauseCheck, 1_000L)
         stepBase = -1f
         Tracker.prefs(this).edit().putInt("steps", 0).apply()
         try {
             val sm = getSystemService(android.hardware.SensorManager::class.java)
             sm.getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER)?.let { sm.registerListener(this, it, android.hardware.SensorManager.SENSOR_DELAY_NORMAL) }
+            sm.getDefaultSensor(android.hardware.Sensor.TYPE_STEP_DETECTOR)?.let { sm.registerListener(this, it, android.hardware.SensorManager.SENSOR_DELAY_FASTEST) }
         } catch (_: Exception) { }
     }
 
