@@ -77,14 +77,12 @@ object WalkStart { var requested by mutableStateOf(false) }
 
 // ---------------------------------------------------------------- Reiter „Heute“
 @Composable
-fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, last: Walk? = null, onOpen: (String) -> Unit = {}, onStroller: (String, Int) -> Unit = { _, _ -> }) {
+fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -> Unit = {}, last: Walk? = null, onOpen: (String) -> Unit = {}, onStroller: (String, Int) -> Unit = { _, _ -> }) {
     val c = LocalContext.current
     val now = java.time.LocalDateTime.now()
     val hello = when (now.hour) { in 5..10 -> "Guten Morgen"; in 11..17 -> "Hallo"; else -> "Guten Abend" }
     val name = store.profileName.ifBlank { "" }
     val sug = remember(TrainingRun.tick) { Training.suggest(c, store) }
-    var sleep by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(Unit) { sleep = Health(c, store).sleepNights(2)?.let { it[LocalDate.now()] ?: it[LocalDate.now().minusDays(1)] } }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding()
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 110.dp),
@@ -108,7 +106,7 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, last: Walk? =
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Tile(sleep?.let { "${it / 60} h %02d".format(it % 60) } ?: "–", "Schlaf letzte Nacht", Color(0xFFE5DEFA), Color(0xFF4A2C82), Modifier.weight(1f))
+                SleepTile(Modifier.weight(1f)) { onSleep() }
                 Tile("${(progress.percent * 100).toInt()} %", "Sonnenbühl entdeckt", GreenTint, GreenDark, Modifier.weight(1f))
             }
             BigButton("▶  Los geht's – Spaziergang", Color(0xFF34A853)) { WalkStart.requested = true; onWalk() }

@@ -52,10 +52,10 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /** Etwas, das gefeiert werden soll: ein neues Abzeichen oder ein neuer Stempel. */
-data class Win(val stamp: Boolean, val name: String, val sub: String, val color: Long, val icon: String, val stars: Int = 0, val repeat: Boolean = false)
+data class Win(val stamp: Boolean, val name: String, val sub: String, val color: Long, val icon: String, val stars: Int = 0, val repeat: Boolean = false, val level: Int = 0)
 
 object Celebrate {
-    val TRAINING_BADGES = setOf("Erstes Training", "Echter Liegestütz", "1 Minute Plank", "10 Trainings")
+    val TRAINING_BADGES = setOf("Erstes Training", "Echter Liegestütz", "1 Minute Plank", "10 Trainings") + Sleep.BADGES
 
     /** Neue Abzeichen, Stempel und Wiederbesuche seit dem letzten Blick. */
     fun check(store: Store, progress: Progress): List<Win> {
@@ -71,6 +71,11 @@ object Celebrate {
             .putStringSet("stamps", stamps + (seenS ?: emptySet()))
             .putString("visits", visits.entries.joinToString(";") { "${it.key}=${it.value}" }).apply()
         val out = mutableListOf<Win>()
+        // Neues Level (beim ersten Mal nach dem Update das aktuelle Level einmal nachträglich zeigen)
+        val level = Points.level(progress.points)
+        val seenLevel = prefs.getInt("level", -1)
+        prefs.edit().putInt("level", maxOf(level, seenLevel)).apply()
+        if ((seenLevel == -1 && level >= 2) || (seenLevel in 1 until level)) out += Win(false, "Level $level", Points.levelName(level), 0xFF4285F4, "", level = level)
         fun stampWin(n: String, repeat: Boolean): Win {
             val p = Places.pois.first { it.name == n }
             val v = visits[n] ?: 1
@@ -162,7 +167,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.confetti(t: Float, 
 
 /** Großes Feier-Fenster: „Achtung, neue Auszeichnung“, „neuer Stempel“ oder „neuer Stern“. */
 @Composable
-fun CelebrationOverlay(win: Win, progress: Progress, onDone: () -> Unit) {
+fun CelebrationOverlay(win: Win, progress: Progress, walks: List<Walk> = emptyList(), onDone: () -> Unit) {
+    if (win.level > 0) { LevelUpOverlay(win.level, progress, walks, onDone); return }
     androidx.activity.compose.BackHandler { onDone() }
     val anim = remember(win) { Animatable(0f) }
     val view = LocalView.current
@@ -416,5 +422,143 @@ fun StampDisc(name: String, kind: String, col: Color, s: Float, rot: Float, alph
             }
         }
         Canvas(Modifier.size(size * 0.44f)) { drawBadgeIcon(kind, col) }
+    }
+}
+
+
+/** Neues Level: großes Abzeichen mit Zahl, dann Aufschlüsselung, woher die Punkte kommen. */
+@Composable
+fun LevelUpOverlay(level: Int, progress: Progress, walks: List<Walk>, onDone: () -> Unit) {
+    androidx.activity.compose.BackHandler { onDone() }
+    val anim = remember(level) { Animatable(0f) }
+    val view = LocalView.current
+    LaunchedEffect(level) { anim.snapTo(0f); anim.animateTo(30f, tween(30000, easing = LinearEasing)) }
+    val t = anim.value
+    var buzzed by remember(level) { mutableStateOf(false) }
+    if (!buzzed && t >= 1.1f) { buzzed = true; view.performHapticFeedback(HapticFeedbackConstants.CONFIRM) }
+    var origin by remember { mutableStateOf(Offset.Unspecified) }
+    var rootPos by remember { mutableStateOf(Offset.Zero) }
+    val gold = Color(0xFFFBBC05)
+    Box(
+        Modifier.fillMaxSize().onGloballyPositioned { rootPos = it.positionInWindow() }
+            .background(Color(0xFF0B1A33).copy(alpha = 0.9f * ease(t * 3)))
+            .clickable(remember { MutableInteractionSource() }, null) {},
+    ) {
+        if (origin.isSpecified) Canvas(Modifier.fillMaxSize()) {
+            val c = origin - rootPos
+            val ro = ease((t - 0.6f) * 2f) * 0.9f
+            val r = size.maxDimension * 0.6f
+            rotate(t * 14f, c) {
+                for (i in 0 until 24) {
+                    val a0 = (i * 15f) * PI.toFloat() / 180f; val a1 = a0 + 6f * PI.toFloat() / 180f
+                    val p = androidx.compose.ui.graphics.Path().apply { moveTo(c.x, c.y); lineTo(c.x + cos(a0) * r, c.y + sin(a0) * r); lineTo(c.x + cos(a1) * r, c.y + sin(a1) * r); close() }
+                    drawPath(p, Brush.radialGradient(listOf(Color(0xFF4285F4).copy(alpha = 0.4f * ro), Color.Transparent), c, r))
+                }
+            }
+        }
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(Modifier.widthIn(max = 440.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                val bt = back((t - 0.15f) * 2.2f)
+                Box(
+                    Modifier.fillMaxWidth().graphicsLayer { translationY = (1f - bt) * -500f }.shadow(12.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp))
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF4285F4), Color(0xFF8E5CF7)))).padding(vertical = 15.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text("ACHTUNG · NEUES LEVEL", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, letterSpacing = 1.5.sp, maxLines = 1) }
+                Spacer(Modifier.height(30.dp))
+                // Level-Abzeichen: Zahl zählt von der alten zur neuen Stufe hoch
+                val ms = back((t - 0.5f) * 1.8f)
+                val shown = if (t < 1.1f) level - 1 else level
+                Box(
+                    Modifier.size(170.dp).onGloballyPositioned { c -> origin = c.positionInWindow() + Offset(c.size.width / 2f, c.size.height / 2f) }
+                        .graphicsLayer { scaleX = ms; scaleY = ms; rotationZ = (1f - ease((t - 0.5f) * 1.5f)) * -200f },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val r = size.minDimension / 2
+                        val hex = androidx.compose.ui.graphics.Path()
+                        for (i in 0 until 6) { val a = -PI.toFloat() / 2 + i * PI.toFloat() / 3; val x = center.x + cos(a) * r; val y = center.y + sin(a) * r; if (i == 0) hex.moveTo(x, y) else hex.lineTo(x, y) }
+                        hex.close()
+                        drawPath(hex, Brush.linearGradient(listOf(Color(0xFF6FA8FF), Color(0xFF4285F4), Color(0xFF6A3FD8)), Offset.Zero, Offset(size.width, size.height)))
+                        drawPath(hex, Color.White, style = Stroke(5.dp.toPx()))
+                        // Fortschrittsrand füllt sich beim Aufsteigen
+                        val f = cl((t - 0.7f) / 0.4f)
+                        drawArc(gold, -90f, 360f * f, false, Offset(14.dp.toPx(), 14.dp.toPx()), Size(size.width - 28.dp.toPx(), size.height - 28.dp.toPx()), style = Stroke(6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    }
+                    val pop = if (t in 1.1f..1.4f) 1f + 0.35f * sin((t - 1.1f) / 0.3f * PI.toFloat()) else 1f
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer { scaleX = pop; scaleY = pop }) {
+                        Text("LEVEL", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                        Text("$shown", color = Color.White, fontSize = 64.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 64.sp)
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                val a1 = ease((t - 1.3f) * 2.5f)
+                Text("Du bist jetzt „${Points.levelName(level)}“", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
+                    modifier = Modifier.graphicsLayer { alpha = a1; translationY = (1 - a1) * 60f })
+                Text("${progress.points} Punkte insgesamt · alle 500 Punkte ein Level", color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 4.dp).graphicsLayer { alpha = a1 })
+                Spacer(Modifier.height(18.dp))
+                // Aufschlüsselung
+                val a2 = ease((t - 1.7f) * 2f)
+                Column(
+                    Modifier.fillMaxWidth().graphicsLayer { alpha = a2; translationY = (1 - a2) * 200f }.clip(RoundedCornerShape(24.dp)).background(Color.White).padding(18.dp),
+                ) {
+                    Text("So kamen deine Punkte zusammen", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                    Spacer(Modifier.height(10.dp))
+                    val rows = listOf(
+                        Triple("🚶 Spaziergänge & Läufe", progress.walkPointsAll, Color(0xFF4285F4)),
+                        Triple("📍 Stempel", progress.stampPoints, Color(0xFFEA4335)),
+                        Triple("🎁 Wochenquests", progress.questPoints, Color(0xFFFBBC05)),
+                        Triple("💪 Krafttraining", progress.trainingPoints, Color(0xFF34A853)),
+                        Triple("🌙 Schlaf-Serie", progress.sleepPoints, Color(0xFF6D4AFF)),
+                    ).filter { it.second > 0 }
+                    val mx = rows.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
+                    rows.forEachIndexed { i, (n, v, col) ->
+                        val g = ease((t - 2.0f - i * 0.15f) * 1.6f)
+                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(n, fontSize = 14.sp, color = Ink, modifier = Modifier.width(150.dp), maxLines = 1)
+                            Box(Modifier.weight(1f).height(12.dp)) {
+                                Box(Modifier.fillMaxWidth((v.toFloat() / mx * g).coerceIn(0.02f, 1f)).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(col))
+                            }
+                            Text("${(v * g).toInt()}", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.width(56.dp), textAlign = TextAlign.End)
+                        }
+                    }
+                    Text("Spaziergang 10 Punkte pro km, Joggen 15, ab dem 7. km +5 extra. Stempel je 150. Bronze, Silber … geben Bonus.",
+                        fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
+                    // Zuletzt dazu
+                    val recent = walks.filter { it.km > 0 }.sortedByDescending { it.start }.take(3)
+                    if (recent.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text("Zuletzt dazugekommen", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                        recent.forEach { w ->
+                            Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                                Text(Instant.ofEpochMilli(w.start).atZone(ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("EE d.M.", Locale.GERMANY)) +
+                                    " · %.1f km".format(Locale.GERMANY, w.km) + (if (w.running) " gejoggt" else ""), fontSize = 14.sp, color = Ink, modifier = Modifier.weight(1f))
+                                Text("+${Points.forWalk(w)}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF188038))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text("Bis Level ${level + 1}: noch ${500 - progress.points % 500} Punkte – ca. ${Points.kmToNext(progress.points)} km",
+                        fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1967D2))
+                }
+                Spacer(Modifier.height(22.dp))
+                val bb = ease((t - 2.6f) * 2.5f)
+                Box(
+                    Modifier.padding(horizontal = 20.dp).fillMaxWidth().graphicsLayer { alpha = bb }
+                        .shadow(12.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp)).background(Color.White)
+                        .clickable(enabled = bb > 0.3f) { onDone() }.padding(vertical = 18.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text("Weiter", color = Color(0xFF0B1A33), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) }
+            }
+        }
+        if (origin.isSpecified) Canvas(Modifier.fillMaxSize()) {
+            val c = origin - rootPos
+            confetti(t - 1.1f, c, 110, 7)
+            confetti(t - 1.3f, Offset(30f * density, c.y - 100f * density), 35, 300)
+            confetti(t - 1.3f, Offset(size.width - 30f * density, c.y - 100f * density), 35, 500)
+        }
     }
 }

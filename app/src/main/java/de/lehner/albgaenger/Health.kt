@@ -35,6 +35,7 @@ class Health(private val context: Context, private val store: Store) {
             HealthPermission.getReadPermission(DistanceRecord::class),
             HealthPermission.getReadPermission(HeartRateRecord::class),
             HealthPermission.getReadPermission(androidx.health.connect.client.records.SleepSessionRecord::class),
+            HealthPermission.getReadPermission(androidx.health.connect.client.records.OxygenSaturationRecord::class),
             ROUTES_PERMISSION,
             HISTORY_PERMISSION,
             BACKGROUND_PERMISSION,
@@ -498,6 +499,25 @@ class Health(private val context: Context, private val store: Store) {
         r.records.forEach { val d = it.endTime.atZone(zone).toLocalDate(); m[d] = (m[d] ?: 0L) + java.time.Duration.between(it.startTime, it.endTime).toMinutes() }
         m
     } catch (_: SecurityException) { null } catch (_: Exception) { emptyMap() }
+
+    /** Schlafsitzungen mit Phasen: (Beginn, Ende, Phasen als (von, bis, Art)). Null = keine Erlaubnis. */
+    suspend fun sleepSessions(from: Long, to: Long): List<Triple<Long, Long, List<Triple<Long, Long, Int>>>>? = try {
+        client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.SleepSessionRecord::class,
+            TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to)))).records.map { r ->
+            Triple(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), r.stages.map { Triple(it.startTime.toEpochMilli(), it.endTime.toEpochMilli(), it.stage) })
+        }
+    } catch (_: SecurityException) { null } catch (_: Exception) { emptyList() }
+
+    /** Sauerstoff im Blut (Durchschnitt in %) in einem Zeitraum, null wenn nichts da oder keine Erlaubnis. */
+    suspend fun oxygen(from: Long, to: Long): Double? = try {
+        client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.OxygenSaturationRecord::class,
+            TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to)))).records.map { it.percentage.value }
+            .takeIf { it.isNotEmpty() }?.average()
+    } catch (_: Exception) { null }
+
+    suspend fun hasOxygenPermission(): Boolean = try {
+        client.permissionController.getGrantedPermissions().contains(HealthPermission.getReadPermission(androidx.health.connect.client.records.OxygenSaturationRecord::class))
+    } catch (_: Exception) { false }
 
     /** Letzter Pulswert der Uhr aus den letzten 15 Minuten (kommt mit etwas Verzögerung über Samsung Health). */
     suspend fun latestHeartRate(): Pair<Long, Instant>? = try {

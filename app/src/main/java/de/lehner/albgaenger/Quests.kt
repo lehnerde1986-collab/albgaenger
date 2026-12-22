@@ -23,7 +23,7 @@ object Quests {
 
     private class Def(val id: Int, val title: String, val target: Double, val fmt: (Double, Double) -> String, val calc: (Ctx) -> Double)
 
-    private class Ctx(val week: List<Walk>, val newCells: Int, val villagesHit: Int, val zone: ZoneId, val trainings: Int = 0, val levelUps: Int = 0)
+    private class Ctx(val week: List<Walk>, val newCells: Int, val villagesHit: Int, val zone: ZoneId, val trainings: Int = 0, val levelUps: Int = 0, val early: Int = 0)
 
     private fun km(v: Double, t: Double) = "%.1f von %.0f km".format(Locale.GERMANY, min(v, t), t)
     private fun count(v: Double, t: Double) = "${min(v, t).toInt()} von ${t.toInt()}"
@@ -54,6 +54,7 @@ object Quests {
         },
         Def(10, "2 Krafttrainings machen", 2.0, ::count) { c -> c.trainings.toDouble() },
         Def(11, "Im Training eine Stufe aufsteigen", 1.0, ::count) { c -> c.levelUps.toDouble() },
+        Def(12, "4× vor 23 Uhr eingeschlafen", 4.0, ::count) { c -> c.early.toDouble() },
     )
 
     fun weekStart(date: LocalDate): LocalDate = date.with(DayOfWeek.MONDAY)
@@ -62,7 +63,9 @@ object Quests {
     /** Drei Aufgaben pro Woche, immer dieselben für dieselbe Woche, aber jede Woche andere. */
     private fun pick(monday: LocalDate): List<Def> {
         val seed = monday.get(IsoFields.WEEK_BASED_YEAR) * 100L + monday.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
-        val shuffled = pool.shuffled(java.util.Random(seed * 7919L))
+        // Schlaf-Aufgabe erst ab der Woche nach dem 21.12.2026, damit sich laufende Wochen nicht ändern
+        val list = if (monday.isAfter(LocalDate.of(2026, 12, 21))) pool else pool.filter { it.id != 12 }
+        val shuffled = list.shuffled(java.util.Random(seed * 7919L))
         // nicht zwei reine Kilometer-Aufgaben in derselben Woche
         val out = mutableListOf<Def>()
         for (d in shuffled) {
@@ -92,7 +95,7 @@ object Quests {
             }
         }
         val tw = Training.sessions(store.context).filter { !it.test && it.start in from until to }
-        val ctx = Ctx(week, inWeek.count { it !in before }, villages.size, zone, tw.size, tw.sumOf { it.levelUps.size })
+        val ctx = Ctx(week, inWeek.count { it !in before }, villages.size, zone, tw.size, tw.sumOf { it.levelUps.size }, Sleep.earlyNights(store.context, monday))
         return pick(monday).map { d -> val v = d.calc(ctx); State(d.title, v, d.target, d.fmt(v, d.target)) }
     }
 

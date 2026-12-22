@@ -57,6 +57,7 @@ class StepsWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         WidgetDraw.updateAll(applicationContext)
         try { WeighReminder.check(applicationContext, store) } catch (_: Exception) { }
         try { TrainingReminder.check(applicationContext, store) } catch (_: Exception) { }
+        try { Sleep.refresh(applicationContext, store) } catch (_: Exception) { }
         return Result.success()
     }
 

@@ -169,6 +169,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
     var showWeigh by remember { mutableStateOf(openWeigh && store.hasProfile) }
     var openWalk by remember { mutableStateOf<String?>(null) }
     var openSplits by remember { mutableStateOf(false) }
+    var openSleep by remember { mutableStateOf<String?>(null) }
     val locLauncher = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { res ->
         if (res.values.any { it }) {
             homeMsg = "Standort wird bestimmt …"
@@ -244,6 +245,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
 
     LaunchedEffect(Unit) {
         sync()
+        if (Sleep.refresh(context, store)) chestTick++
         update = Updater.check()
     }
 
@@ -258,8 +260,8 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                     onStroller = { id, v -> store.setStroller(id, v); reload() },
                     onRoute = { id -> routeFor = id; routeLauncher.launch(id) },
                     onOpen = { openWalk = it }, progress = progress, onSplits = { openWalk = it; openSplits = true })
-                4 -> FitnessTab(store, walks, ::connect, onActivities = { tab = 1 })
-                5 -> TodayTab(store, progress, onWalk = { tab = 0 }, last = walks.firstOrNull(), onOpen = { openWalk = it },
+                4 -> FitnessTab(store, walks, ::connect, onActivities = { tab = 1 }, onNight = { openSleep = it.toString() })
+                5 -> TodayTab(store, progress, onWalk = { tab = 0 }, onSleep = { openSleep = "" }, last = walks.firstOrNull(), onOpen = { openWalk = it },
                     onStroller = { id, v -> store.setStroller(id, v); reload() })
                 6 -> TrainingTab(store)
                 2 -> BadgesTab(store, walks, progress, onChest = { key -> store.openChest(key); chestTick++ }, tick = profileTick, onOpen = { openWalk = it })
@@ -323,7 +325,14 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                     onAnswer = { v -> StrollerAsk.answer(context, ask.first, ask.second, v); reload(); strollerTick++ },
                     onLater = { later.add(ask.first); Tracker.prefs(context).edit().remove("askStroller").apply(); strollerTick++ })
             if (wins.isNotEmpty() && !(Live.since != 0L && Live.open) && !TrainingRun.open && openWalk == null)
-                CelebrationOverlay(wins.first(), progress) { wins = wins.drop(1) }
+                CelebrationOverlay(wins.first(), progress, walks.filter { store.counts(it) }) { wins = wins.drop(1) }
+            androidx.compose.animation.AnimatedVisibility(openSleep != null,
+                enter = androidx.compose.animation.slideInHorizontally { it } + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.slideOutHorizontally { it } + androidx.compose.animation.fadeOut()) {
+                var shown by remember { mutableStateOf("") }
+                if (openSleep != null) shown = openSleep!!
+                SleepPage(store, shown.takeIf { it.isNotEmpty() }?.let { java.time.LocalDate.parse(it) }, ::connect) { openSleep = null }
+            }
             if (dlProgress >= 0) UpdateProgress(dlProgress)
             var roundTick by remember { mutableIntStateOf(0) }
             if (store.roundUpPending && roundTick >= 0) RoundUpDialog(store) { store.roundUpPending = false; roundTick++ }
@@ -1102,6 +1111,7 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
                                 val id = badgeWalk[b.name]
                                 when {
                                     id != null -> onOpen(id)
+                                    b.name in Sleep.BADGES -> tip("Im Schlaf geschafft – ohne Spaziergang.")
                                     b.name in Celebrate.TRAINING_BADGES -> tip("Im Krafttraining geschafft – ohne Spaziergang.")
                                     else -> tip("Wird noch berechnet …")
                                 }
@@ -1167,6 +1177,9 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBadgeIcon(icon: String,
         "flame" -> { line(12f, 4f, 15f, 9f, 16f, 14f, 12f, 19f, 8f, 14f, 9f, 10f, 11f, 12f, 12f, 4f) }
         "home" -> { line(5f, 12f, 12f, 6f, 19f, 12f); line(7f, 11f, 7f, 18f, 17f, 18f, 17f, 11f) }
         "route" -> { line(6f, 18f, 9f, 12f, 14f, 13f, 18f, 6f); drawCircle(c, 1.8f * u, P(18f, 6f)) }
+        "bed" -> { line(4f, 7f, 4f, 18f); line(4f, 14f, 20f, 14f, 20f, 18f); line(4f, 11f, 9f, 11f); line(11f, 14f, 11f, 10f, 18f, 10f, 20f, 12f, 20f, 14f) }
+        "clock" -> { drawCircle(c, 8f * u, P(12f, 12f), style = st); line(12f, 7.5f, 12f, 12f, 15.5f, 14f) }
+        "wave" -> { line(3f, 10f, 6f, 8f, 9f, 10f, 12f, 8f, 15f, 10f, 18f, 8f, 21f, 10f); line(3f, 15f, 6f, 13f, 9f, 15f, 12f, 13f, 15f, 15f, 18f, 13f, 21f, 15f) }
         "walker" -> { drawCircle(c, 1.9f * u, P(13f, 4.5f)); line(13f, 8f, 11.5f, 13f, 14f, 16f, 14.5f, 20f); line(11.5f, 13f, 9f, 20f); line(12.5f, 9f, 15.5f, 11.5f, 17f, 11.5f); line(12.5f, 9f, 9.5f, 11f, 8.5f, 14f) }
         "run" -> { drawCircle(c, 1.8f * u, P(14f, 5f)); line(9f, 19f, 11f, 14f, 13f, 9f, 16f, 12f); line(13f, 9f, 9f, 10f); line(11f, 14f, 15f, 17f) }
         "secret" -> { line(9f, 9f, 10f, 6.5f, 12f, 5.5f, 14f, 6.5f, 15f, 9f, 14f, 11f, 12f, 12.5f, 12f, 15f); drawCircle(c, 1.4f * u, P(12f, 18.5f)) }

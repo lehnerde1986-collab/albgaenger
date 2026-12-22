@@ -97,7 +97,7 @@ private class FitCalc(val store: Store, walks: List<Walk>) {
 }
 
 @Composable
-fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivities: () -> Unit = {}) {
+fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivities: () -> Unit = {}, onNight: (LocalDate) -> Unit = {}) {
     val c = LocalContext.current
     val f = remember(walks) { FitCalc(store, walks) }
     var hrDaily by remember { mutableStateOf<Map<LocalDate, Long>>(emptyMap()) }
@@ -119,7 +119,7 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
         Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Statistik", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Überblick", "Verlauf", "Herz", "Rekorde", "Körper").forEachIndexed { i, n ->
+                listOf("Überblick", "Verlauf", "Herz", "Schlaf", "Rekorde", "Körper").forEachIndexed { i, n ->
                     val on = seg == i
                     Text(n, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else Ink,
                         modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (on) Ink else Color.White)
@@ -133,7 +133,8 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
                 0 -> { RingsCard(f); MinutesCard(f); TrendsCard(f, hrDaily, limit = 3) { seg = 1 } }
                 1 -> { HistoryCard(f); TrendsCard(f, hrDaily) }
                 2 -> HeartCard(hrDaily, zones, maxHr)
-                3 -> RecordsCard(f)
+                3 -> SleepStats(onNight, connect)
+                4 -> RecordsCard(f)
                 else -> BodyCard(f, sleep, connect)
             }
         }
@@ -492,33 +493,6 @@ private fun BodyCard(f: FitCalc, sleep: Map<LocalDate, Long>?, connect: () -> Un
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Tile(fmt(f.kcal(f.today).toLong()), "kcal heute (aktiv, ca.)", GYellowT, YellowDark, Modifier.weight(1f))
         Tile(lastNight?.let { "${it / 60} h %02d".format(it % 60) } ?: "–", "Schlaf letzte Nacht", Color(0xFFE5DEFA), Color(0xFF4A2C82), Modifier.weight(1f))
-    }
-    Card {
-        Text("Schlaf · letzte 7 Nächte", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
-        when {
-            sleep == null -> {
-                Text("Für Schlafdaten braucht die App noch die Erlaubnis in Health Connect.", fontSize = 13.sp, color = Muted, modifier = Modifier.padding(vertical = 8.dp))
-                PrimaryButton("Schlaf freigeben", connect)
-            }
-            sleep.isEmpty() -> Text("Keine Schlafdaten gefunden. Samsung Health gibt sie nur weiter, wenn die Uhr nachts getragen wird.", fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
-            else -> {
-                val days = (6 downTo 0).map { f.today.minusDays(it.toLong()) }
-                val vals = days.map { (sleep[it] ?: 0L).toFloat() }
-                val mx = (vals.maxOrNull() ?: 0f).coerceAtLeast(480f)
-                Spacer(Modifier.height(10.dp))
-                Canvas(Modifier.fillMaxWidth().height(90.dp)) {
-                    val bw = size.width / 7f
-                    vals.forEachIndexed { i, v ->
-                        val x = i * bw + bw * 0.2f; val bwid = bw * 0.6f; val h = size.height * v / mx
-                        if (h > 0) drawRoundRect(GBlue, Offset(x, size.height - h), Size(bwid, h), CornerRadius(bwid / 3))
-                    }
-                    val gy = size.height * (1 - 420f / mx)
-                    drawLine(GGreen, Offset(0f, gy), Offset(size.width, gy), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 9f)))
-                }
-                DayLabels(days)
-                Text("Grüne Linie: 7 Stunden", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
-            }
-        }
     }
 }
 

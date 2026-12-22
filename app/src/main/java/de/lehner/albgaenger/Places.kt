@@ -94,6 +94,11 @@ class Progress(private val store: Store, private val walks: List<Walk>, chestTic
     val walkPoints: Int
     val questPoints: Int
     val points: Int
+    /** Aufschlüsselung der Punkte (über alle Runden, mit Runden-Bonus). */
+    val walkPointsAll: Int
+    val stampPoints: Int
+    val trainingPoints: Int
+    val sleepPoints: Int
 
     init {
         val cells = HashSet<Long>()
@@ -126,11 +131,17 @@ class Progress(private val store: Store, private val walks: List<Walk>, chestTic
         walkPoints = game.sumOf { Points.forWalk(it) }
         questPoints = if (withPoints) Quests.points(store, walks) else 0
         // Punkte über alle Runden, jede Runde mit ihrem Bonus (Bronze +8 %, Silber +16 % …)
-        points = if (!withPoints) 0 else store.roundBounds().sumOf { (a, b, mult) ->
+        var wp = 0; var sp = 0
+        if (withPoints) store.roundBounds().forEach { (a, b, mult) ->
             val inRound = walks.filter { store.counts(it) && it.end >= a && it.end < b }
             val stampCount = if (a == from) stamps.size else Progress(store, inRound, from = a, withPoints = false).stamps.size
-            Math.round((inRound.sumOf { Points.forWalk(it) } + stampCount * Places.STAMP_POINTS) * mult).toInt()
-        } + questPoints + Training.points(store.context)
+            wp += Math.round(inRound.sumOf { Points.forWalk(it) } * mult).toInt()
+            sp += Math.round(stampCount * Places.STAMP_POINTS * mult).toInt()
+        }
+        walkPointsAll = wp; stampPoints = sp
+        trainingPoints = if (withPoints) Training.points(store.context) else 0
+        sleepPoints = if (withPoints) Sleep.points(store.context, store.gameStart) else 0
+        points = if (!withPoints) 0 else wp + sp + questPoints + trainingPoints + sleepPoints
     }
 
     // ---------------------------------------------------------------- Gesamtfortschritt der Runde
@@ -193,6 +204,7 @@ class Progress(private val store: Store, private val walks: List<Walk>, chestTic
 
     fun badges(): List<Badge> {
         val trainings = Training.sessions(store.context).count { !it.test }
+        val nights = Sleep.nights(store.context)
         val streak = maxStreak()
         val km = game.sumOf { it.km }
         val all4 = Places.villages.all { v -> villages.any { it.first.name == v.name } }
@@ -218,6 +230,11 @@ class Progress(private val store: Store, private val walks: List<Walk>, chestTic
             Badge("Echter Liegestütz", "Liegestütze auf Stufe „Normal“", Training.level(store.context, "push") >= 3, 0xFF4285F4, "run"),
             Badge("1 Minute Plank", "Plank-Stufe „Unterarm · 60 s“", Training.level(store.context, "plank") >= 3, 0xFFEA4335, "flame"),
             Badge("10 Trainings", "Zehnmal Krafttraining", trainings >= 10, 0xFF34A853, "flame"),
+            Badge("Ausgeschlafen", "7 Nächte am Stück im Schlafziel", Sleep.maxStreak(nights) >= 7, 0xFF6D4AFF, "bed"),
+            Badge("Uhrwerk", "5 Abende am Stück zur gleichen Zeit ins Bett (±30 min)", Sleep.clockwork(nights), 0xFF2F80ED, "clock"),
+            Badge("Tiefseetaucher", "Über 1:30 h Tiefschlaf in einer Nacht", nights.any { it.deep >= 90 }, 0xFF00A3A3, "wave"),
+            Badge("Papa-Nacht überstanden", "4× oder öfter wach und trotzdem über 7 h geschlafen", nights.any { it.wakeups >= 4 && it.asleep >= 420 }, 0xFFF2A600, "moon"),
+            Badge("Schlaf + Schritte", "Am selben Tag Schlafziel und Schrittziel", nights.any { Sleep.inGoal(it) && store.stepsOn(it.date) >= store.goalOn(it.date) }, 0xFFFF5A5F, "flame"),
         )
         return list
     }
