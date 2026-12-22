@@ -529,10 +529,7 @@ fun StrollerQuestion(w: Walk, onStroller: (String, Int) -> Unit) {
         Text("Kinderwagen dabei?", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
         Text("Uhr: %,d Schritte · Handy: %,d Schritte".format(Locale.GERMANY, w.watchSteps, w.phoneSteps), fontSize = 14.sp, color = Ink)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = { onStroller(w.id, 1) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Blue),
-            ) { Text("Ja, Kinderwagen", maxLines = 1) }
+            GlowButton("Ja, Kinderwagen", Modifier.weight(1f), height = 50.dp) { onStroller(w.id, 1) }
             OutlinedButton(onClick = { onStroller(w.id, 2) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                 Text("Nein", color = Ink)
             }
@@ -783,8 +780,7 @@ fun MeTab(
             }
             if (store.weighInDue && store.hasProfile) {
                 Spacer(Modifier.height(10.dp))
-                Button(onClick = onWeigh, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Green)) { Text("Wiegetag: Gewicht eintragen", fontWeight = FontWeight.SemiBold) }
+                GlowButton("Wiegetag: Gewicht eintragen", onClick = onWeigh)
             }
         }
         if (store.hasProfile) Card {
@@ -1015,10 +1011,7 @@ fun Tile(value: String, label: String, bg: Color, fg: Color, modifier: Modifier)
 
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Blue),
-    ) { Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+    GlowButton(text, onClick = onClick)
 }
 
 /** Level-Fortschritt auf der Karte, in Blau, mit Profilbild. */
@@ -1234,10 +1227,14 @@ fun UpdateProgress(percent: Int) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(
-                    progress = { percent / 100f }, modifier = Modifier.size(132.dp),
-                    color = Blue, trackColor = Track, strokeWidth = 10.dp, strokeCap = StrokeCap.Round,
-                )
+                Canvas(Modifier.size(132.dp)) {
+                    val sw = 11.dp.toPx(); val r = size.minDimension / 2 - sw / 2
+                    drawCircle(Track, r, style = Stroke(sw))
+                    rotate(-90f) {
+                        drawArc(androidx.compose.ui.graphics.Brush.sweepGradient(listOf(ChartStart, ChartEnd, Neon, ChartStart)), 0f, 360f * percent / 100f, false,
+                            Offset(sw / 2, sw / 2), androidx.compose.ui.geometry.Size(r * 2, r * 2), style = Stroke(sw, cap = StrokeCap.Round))
+                    }
+                }
                 Text("$percent %", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Ink)
             }
             Spacer(Modifier.height(16.dp))
@@ -1905,9 +1902,7 @@ fun StrollerAskDialog(start: Long, km: Double, onAnswer: (Int) -> Unit, onLater:
             Text("Spaziergang · " + st.format(DateTimeFormatter.ofPattern("EEEE d.M. · HH:mm", Locale.GERMANY)) + " Uhr · " + "%.1f km".format(Locale.GERMANY, km),
                 fontSize = 14.sp, color = Muted, textAlign = TextAlign.Center)
             Spacer(Modifier.height(18.dp))
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)).background(Blue).clickable { onAnswer(1) }.padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
-                Text("Ja, mit Kinderwagen", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-            }
+            GlowButton("Ja, mit Kinderwagen") { onAnswer(1) }
             Spacer(Modifier.height(8.dp))
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)).background(Track).clickable { onAnswer(2) }.padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
                 Text("Nein, ohne", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)

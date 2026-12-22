@@ -328,10 +328,7 @@ fun WeightCard(store: Store, tick: Int, onWeigh: () -> Unit) {
         Text("Start %.1f kg am %s · %d Einträge".format(Locale.GERMANY, start, Instant.ofEpochMilli(list.first().time).atZone(zone).format(fmt), list.size),
             fontSize = 12.sp, color = Muted)
         Spacer(Modifier.height(10.dp))
-        androidx.compose.material3.Button(onClick = onWeigh, modifier = Modifier.fillMaxWidth().height(48.dp),
-            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Green)) {
-            Text("Gewicht eintragen", fontWeight = FontWeight.SemiBold)
-        }
+        GlowButton("Gewicht eintragen", onClick = onWeigh)
     }
 }
 

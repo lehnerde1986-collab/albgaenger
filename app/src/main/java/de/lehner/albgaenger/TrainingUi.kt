@@ -119,10 +119,7 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
 
 @Composable
 fun BigButton(text: String, color: Color, onClick: () -> Unit) {
-    Pressable(onClick, Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(999.dp), spotColor = color).clip(RoundedCornerShape(999.dp))
-        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(color, Purple)))) {
-        Text(text, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, modifier = Modifier.padding(vertical = 15.dp))
-    }
+    GlowButton(text.replace("▶  ", "▶ "), height = 58.dp, onClick = onClick)
 }
 
 // ---------------------------------------------------------------- Reiter „Training“
