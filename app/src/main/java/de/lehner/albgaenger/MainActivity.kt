@@ -180,7 +180,9 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
         } else homeMsg = "Ohne Standort-Erlaubnis geht das leider nicht."
     }
     var chestTick by remember { mutableIntStateOf(0) }
-    val progress = remember(walks, chestTick) { Progress(store, walks, chestTick) }
+    val progress = remember(walks, chestTick, TrainingRun.open) { Progress(store, walks, chestTick) }
+    var wins by remember { mutableStateOf(listOf<Win>()) }
+    LaunchedEffect(progress) { val n = Celebrate.check(store, progress); if (n.isNotEmpty()) wins = wins + n }
     // 100 % geschafft: nächste Runde (Bronze, Silber …) starten
     androidx.compose.runtime.LaunchedEffect(progress) {
         if (progress.percent >= 1f && progress.game.isNotEmpty() && store.round < Tiers.all.size - 1) { store.startNextRound(); chestTick++ }
@@ -258,7 +260,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                 5 -> TodayTab(store, progress, onWalk = { tab = 0 }, last = walks.firstOrNull(), onOpen = { openWalk = it },
                     onStroller = { id, v -> store.setStroller(id, v); reload() })
                 6 -> TrainingTab(store)
-                2 -> BadgesTab(store, walks, progress, onChest = { key -> store.openChest(key); chestTick++ }, tick = profileTick)
+                2 -> BadgesTab(store, walks, progress, onChest = { key -> store.openChest(key); chestTick++ }, tick = profileTick, onOpen = { openWalk = it })
                 else -> MeTab(store, walks, progress, connected, status, update, updateMsg, ::connect, ::sync,
                     onIcon = { v -> store.iconVariant = v; AppIcon.set(context, v) },
                     onCheckUpdate = {
@@ -306,6 +308,8 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                     onStroller = { id, v -> store.setStroller(id, v); reload() },
                     onRoute = { id -> routeFor = id; routeLauncher.launch(id) })
             }
+            if (wins.isNotEmpty() && !(Live.since != 0L && Live.open) && !TrainingRun.open && openWalk == null)
+                CelebrationOverlay(wins.first(), progress) { wins = wins.drop(1) }
             if (dlProgress >= 0) UpdateProgress(dlProgress)
             var roundTick by remember { mutableIntStateOf(0) }
             if (store.roundUpPending && roundTick >= 0) RoundUpDialog(store) { store.roundUpPending = false; roundTick++ }
@@ -903,7 +907,11 @@ fun VillageRow(v: Village, p: Float) {
 }
 
 @Composable
-fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (String) -> Unit, tick: Int) {
+fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (String) -> Unit, tick: Int, onOpen: (String) -> Unit = {}) {
+    val ctx = LocalContext.current
+    var badgeWalk by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    LaunchedEffect(walks) { badgeWalk = Celebrate.badgeWalks(store, walks) }
+    fun tip(msg: String) = android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show()
     val points = progress.points
     val level = Points.level(points)
     val badges = progress.allBadges()
@@ -967,7 +975,9 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
                             p.name,
                             at?.let { "Gestempelt " + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d.M.", Locale.GERMANY)) }
                                 ?: "ca. %.1f km".format(Locale.GERMANY, footKm(here, p)),
-                            at != null, poiColor(p.kind), p.kind, Modifier.weight(1f), dashed = true,
+                            at != null, poiColor(p.kind), p.kind,
+                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(enabled = at != null) { progress.stampWalk[p.name]?.let(onOpen) },
+                            dashed = true,
                         )
                     }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -979,7 +989,17 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
         Card {
             badges.chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                    row.forEach { b -> BadgeCell(b.name, if (b.earned) "geschafft" else b.hint, b.earned, Color(b.color), b.icon, Modifier.weight(1f)) }
+                    row.forEach { b ->
+                        BadgeCell(b.name, if (b.earned) "geschafft" else b.hint, b.earned, Color(b.color), b.icon,
+                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(enabled = b.earned) {
+                                val id = badgeWalk[b.name]
+                                when {
+                                    id != null -> onOpen(id)
+                                    b.name in Celebrate.TRAINING_BADGES -> tip("Im Krafttraining geschafft – ohne Spaziergang.")
+                                    else -> tip("Wird noch berechnet …")
+                                }
+                            })
+                    }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }

@@ -86,6 +86,8 @@ class Progress(private val store: Store, private val walks: List<Walk>, chestTic
     val stampsByDay = HashMap<LocalDate, MutableList<String>>()
     val discovered: Set<Long>
     val stamps: Map<String, Long> // Name -> Zeitpunkt
+    /** Name -> Spaziergang, mit dem der Stempel geholt wurde. */
+    val stampWalk = HashMap<String, String>()
     val secretRevealed: Boolean
     val linksDone: Set<Pair<String, String>>
     val villages: List<Pair<Village, Float>>
@@ -111,6 +113,7 @@ class Progress(private val store: Store, private val walks: List<Walk>, chestTic
             Places.pois.forEach { p ->
                 if (p.name !in st && r.any { haversine(it, p.lat to p.lon) <= Places.STAMP_RADIUS_M }) {
                     st[p.name] = w.start
+                    stampWalk[p.name] = w.id
                     stampsByDay.getOrPut(day) { mutableListOf() }.add(p.name)
                 }
             }
