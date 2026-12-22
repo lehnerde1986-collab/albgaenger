@@ -101,13 +101,19 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
     val c = LocalContext.current
     val f = remember(walks) { FitCalc(store, walks) }
     var hrDaily by remember { mutableStateOf<Map<LocalDate, Long>>(emptyMap()) }
+    var realRest by remember { mutableStateOf(false) }
+    var vo2 by remember { mutableStateOf<List<Pair<Long, Double>>>(emptyList()) }
     var zones by remember { mutableStateOf(LongArray(4)) }
     var sleep by remember { mutableStateOf<Map<LocalDate, Long>?>(emptyMap()) }
     val maxHr = 220 - (store.profileAge.takeIf { it in 10..99 } ?: 40)
     var seg by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(walks) {
         val h = Health(c, store)
-        hrDaily = h.dailyMinHeartRate(365).filterValues { it in 35..120 }
+        // Liefert Samsung einen echten Ruhepuls, wird der genommen – sonst der tiefste Wert des Tages
+        val rest = h.restingHeartRate(365)
+        realRest = rest.size >= 3
+        hrDaily = if (realRest) rest else h.dailyMinHeartRate(365).filterValues { it in 35..120 }
+        vo2 = h.vo2max(365)
         zones = h.heartZones(walks.filter { day(it.start) >= f.today.minusDays(30) }, maxHr)
         sleep = h.sleepNights(8)
     }
@@ -132,8 +138,8 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
             when (seg) {
                 0 -> { RingsCard(f); MinutesCard(f); TrendsCard(f, hrDaily, limit = 3) { seg = 1 } }
                 1 -> { HistoryCard(f); TrendsCard(f, hrDaily) }
-                2 -> FormSection(store, walks, hrDaily.values.sorted().let { if (it.isEmpty()) 62 else (it[it.size / 2].toInt() + 10).coerceIn(50, 75) }, maxHr)
-                3 -> HeartCard(hrDaily, zones, maxHr)
+                2 -> FormSection(store, walks, hrDaily.values.sorted().let { if (it.isEmpty()) 62 else (it[it.size / 2].toInt() + if (realRest) 0 else 10).coerceIn(45, 80) }, maxHr)
+                3 -> HeartCard(hrDaily, zones, maxHr, realRest, vo2)
                 4 -> SleepStats(onNight, connect)
                 5 -> RecordsCard(f)
                 else -> BodyCard(f, sleep, connect)
@@ -365,14 +371,27 @@ private fun TrendsCard(f: FitCalc, hr: Map<LocalDate, Long>, limit: Int = 99, on
 
 // ---------------------------------------------------------------- 5 · Herz
 @Composable
-private fun HeartCard(hr: Map<LocalDate, Long>, zones: LongArray, maxHr: Int) {
+private fun HeartCard(hr: Map<LocalDate, Long>, zones: LongArray, maxHr: Int, realRest: Boolean = false, vo2: List<Pair<Long, Double>> = emptyList()) {
     Text("Herz", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
+    if (vo2.isNotEmpty()) Card {
+        val now = vo2.last().second; val first = vo2.first().second
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Text("AUSDAUER · VO2MAX (VON DER UHR)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
+                Text("%.1f".format(Locale.GERMANY, now), fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = GBlue)
+                Text("ml/kg/min · höher ist besser", fontSize = 13.sp, color = Muted)
+            }
+            if (vo2.size > 1) Text("%+.1f seit %s".format(Locale.GERMANY, now - first,
+                java.time.Instant.ofEpochMilli(vo2.first().first).atZone(java.time.ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d. MMM", Locale.GERMANY))),
+                fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (now >= first) GGreen else GRed, modifier = Modifier.padding(bottom = 10.dp))
+        }
+    }
     Card {
         val last = hr.toSortedMap().entries.toList().takeLast(60)
         val now = last.takeLast(7).map { it.value }.average().takeIf { !it.isNaN() }
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("RUHEPULS · TIEFSTER WERT (Ø 7 TAGE)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
+                Text(if (realRest) "RUHEPULS (Ø 7 TAGE)" else "RUHEPULS · TIEFSTER WERT (Ø 7 TAGE)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(now?.toInt()?.toString() ?: "–", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = GRed)
                     Text("  Schläge/min", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(bottom = 8.dp))

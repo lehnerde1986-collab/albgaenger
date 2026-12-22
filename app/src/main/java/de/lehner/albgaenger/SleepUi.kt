@@ -95,6 +95,7 @@ fun SleepPage(store: Store, date: LocalDate?, connect: () -> Unit, onBack: () ->
     var hr by remember { mutableStateOf<List<Pair<Long, Int>>>(emptyList()) }
     var oxy by remember { mutableStateOf<Double?>(null) }
     var oxyOk by remember { mutableStateOf(true) }
+    var hrv by remember { mutableStateOf<Double?>(null) }
     LaunchedEffect(night) {
         if (night == null) return@LaunchedEffect
         val h = Health(c, store)
@@ -102,6 +103,7 @@ fun SleepPage(store: Store, date: LocalDate?, connect: () -> Unit, onBack: () ->
         hr = h.hrSamples(night.start, night.end)
         oxy = h.oxygen(night.start, night.end)
         oxyOk = h.hasOxygenPermission()
+        hrv = h.hrv(night.start, night.end)
     }
     val a = anim(0, 1200)
     Column(
@@ -187,6 +189,12 @@ fun SleepPage(store: Store, date: LocalDate?, connect: () -> Unit, onBack: () ->
                     Tile(if (night.hasStages) "${night.wakeups}×" else "–", "wach geworden", SleepTint, SleepInk, Modifier.weight(1f))
                     Tile(hr.minOfOrNull { it.second }?.toString() ?: "–", "tiefster Puls", RedTint, Red, Modifier.weight(1f))
                     Tile(oxy?.let { "%.0f %%".format(it) } ?: "–", "Sauerstoff Ø", BlueTint, BlueDark, Modifier.weight(1f))
+                }
+                hrv?.let { v ->
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Tile("%.0f ms".format(v), "HRV (Erholung) – höher ist besser", GreenTint, GreenDark, Modifier.weight(1f))
+                    }
                 }
                 if (!oxyOk) {
                     Spacer(Modifier.height(8.dp))

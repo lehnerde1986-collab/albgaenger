@@ -36,6 +36,9 @@ class Health(private val context: Context, private val store: Store) {
             HealthPermission.getReadPermission(HeartRateRecord::class),
             HealthPermission.getReadPermission(androidx.health.connect.client.records.SleepSessionRecord::class),
             HealthPermission.getReadPermission(androidx.health.connect.client.records.OxygenSaturationRecord::class),
+            HealthPermission.getReadPermission(androidx.health.connect.client.records.RestingHeartRateRecord::class),
+            HealthPermission.getReadPermission(androidx.health.connect.client.records.Vo2MaxRecord::class),
+            HealthPermission.getReadPermission(androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord::class),
             ROUTES_PERMISSION,
             HISTORY_PERMISSION,
             BACKGROUND_PERMISSION,
@@ -418,9 +421,16 @@ class Health(private val context: Context, private val store: Store) {
         fixOwnWalks()
     }
 
-    /** Eigene Aufnahmen nachbessern: Schritte kommen bei Samsung oft erst später an; Autofahrten entfernen. */
+    /** Eigene Aufnahmen nachbessern: Schritte kommen bei Samsung oft erst später an; Autofahrten entfernen.
+     *  Außerdem: Puls der Uhr kommt oft erst Minuten bis Stunden später – drei Tage lang nachfragen. */
     private suspend fun fixOwnWalks() {
         val since = System.currentTimeMillis() - 3 * 86_400_000L
+        store.walks().filter { it.avgHr == 0L && it.end >= since }.forEach { w ->
+            val hr = try {
+                client.aggregate(AggregateRequest(setOf(HeartRateRecord.BPM_AVG), TimeRangeFilter.between(Instant.ofEpochMilli(w.start), Instant.ofEpochMilli(w.end))))[HeartRateRecord.BPM_AVG] ?: 0L
+            } catch (_: Exception) { 0L }
+            if (hr > 0) store.upsert(w.copy(avgHr = hr))
+        }
         store.walks().filter { it.id.startsWith("albg-") }.forEach { w ->
             val kmh = w.km / ((w.end - w.start) / 3_600_000.0).coerceAtLeast(0.001)
             if (kmh > 14.0) { store.remove(w.id); return@forEach }
@@ -461,6 +471,29 @@ class Health(private val context: Context, private val store: Store) {
             ),
         ).mapNotNull { r -> r.result[HeartRateRecord.BPM_MIN]?.let { r.startTime.toLocalDate() to it } }.toMap()
     } catch (_: Exception) { emptyMap() }
+
+    /** Echter Ruhepuls pro Tag, falls Samsung ihn liefert (sonst leer). */
+    suspend fun restingHeartRate(days: Int): Map<LocalDate, Long> = try {
+        val zone = ZoneId.systemDefault()
+        client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.RestingHeartRateRecord::class,
+            TimeRangeFilter.between(Instant.now().minusSeconds(days * 86400L), Instant.now()))).records
+            .groupBy { it.time.atZone(zone).toLocalDate() }.mapValues { e -> e.value.map { it.beatsPerMinute }.average().toLong() }
+            .filterValues { it in 35..110 }
+    } catch (_: Exception) { emptyMap() }
+
+    /** VO2max-Werte (Zeit, ml/kg/min), falls Samsung sie liefert. */
+    suspend fun vo2max(days: Int): List<Pair<Long, Double>> = try {
+        client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.Vo2MaxRecord::class,
+            TimeRangeFilter.between(Instant.now().minusSeconds(days * 86400L), Instant.now()))).records
+            .map { it.time.toEpochMilli() to it.vo2MillilitersPerMinuteKilogram }.filter { it.second in 10.0..90.0 }.sortedBy { it.first }
+    } catch (_: Exception) { emptyList() }
+
+    /** Herzfrequenzvariabilität (RMSSD, ms) im Zeitraum, falls geliefert. */
+    suspend fun hrv(from: Long, to: Long): Double? = try {
+        client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord::class,
+            TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to)))).records
+            .map { it.heartRateVariabilityMillis }.takeIf { it.isNotEmpty() }?.average()
+    } catch (_: Exception) { null }
 
     /** Einzelne Pulswerte (Zeit, Schläge) in einem Zeitraum. */
     suspend fun hrSamples(start: Long, end: Long): List<Pair<Long, Int>> = try {
