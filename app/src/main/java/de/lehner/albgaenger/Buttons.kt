@@ -103,3 +103,8 @@ fun GlassButton(text: String, modifier: Modifier = Modifier.fillMaxWidth(), heig
         Text(text, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 14.dp))
     }
 }
+
+
+/** Seitenrand der Bildschirme: aufgeklappt (breit) 10 dp, zugeklappt 5 dp. */
+@Composable
+fun edge(): Dp = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 10.dp else 5.dp

@@ -66,11 +66,11 @@ fun LiveScreen(store: Store, progress: Progress) {
     Box(Modifier.fillMaxSize().background(Color(0xFFE9EBEE))) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = edge(), vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Kopf: Minimieren, Aufnahme-Punkt, Uhrzeit
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Pressable({ Live.open = false }, Modifier.gloss(Color.White, Ink, radius = 999.dp)) {

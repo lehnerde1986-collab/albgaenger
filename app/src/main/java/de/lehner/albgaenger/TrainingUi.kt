@@ -86,10 +86,10 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
     val sug = remember(TrainingRun.tick) { Training.suggest(c, store) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 110.dp),
+            .padding(start = edge(), end = edge(), top = 16.dp, bottom = 110.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY)), fontSize = 15.sp, color = Muted)
             Text(if (name.isNotEmpty()) "$hello, $name" else hello, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             TodayRings(store)
@@ -132,10 +132,10 @@ fun TrainingTab(store: Store) {
     val trained = remember(t) { Training.daysTrained(c) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 110.dp),
+            .padding(start = edge(), end = edge(), top = 16.dp, bottom = 110.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Training", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             Card {
                 val week = trained.count { it >= LocalDate.now().with(DayOfWeek.MONDAY) }

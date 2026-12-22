@@ -72,10 +72,10 @@ private fun PageFrame(title: String, sub: String, onBack: () -> Unit, content: @
     Column(
         Modifier.fillMaxSize().background(Ground)
             .clickable0()
-            .verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(16.dp),
+            .verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(horizontal = edge(), vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 Pressable(onBack, Modifier.size(44.dp).gloss(Color.White, Ink, radius = 22.dp)) { Text("‹", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink) }
                 Spacer(Modifier.width(12.dp))

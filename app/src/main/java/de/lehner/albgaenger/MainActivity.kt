@@ -446,7 +446,7 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
             enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
             Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 104.dp, start = 16.dp, end = 16.dp),
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 104.dp, start = edge(), end = edge()),
             ) {
                 if (!connected && walks.isEmpty()) {
                     Card {
@@ -470,7 +470,7 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
         }
         // Oben im freien Bereich: Aufnahme starten und Karte an/aus – bleibt auch bei „nur Karte“ sichtbar
         Row(
-            Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 6.dp).fillMaxWidth(),
+            Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = edge(), end = edge(), top = 6.dp).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TrackButton()
@@ -591,7 +591,7 @@ fun WalksTab(
     }
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 120.dp),
+        contentPadding = PaddingValues(start = edge(), end = edge(), top = 24.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
@@ -756,7 +756,7 @@ fun MeTab(
     if (page != null) androidx.activity.compose.BackHandler { page = null }
     Box(Modifier.fillMaxSize()) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = edge(), vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Spacer(Modifier.height(8.dp))
@@ -951,7 +951,7 @@ fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
     val sel = when (tab) { 2 -> 0; 1 -> 4; else -> tab }
     val navCtx = LocalContext.current
     Row(
-        modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp).fillMaxWidth().height(72.dp)
+        modifier.navigationBarsPadding().padding(start = edge(), end = edge(), bottom = 16.dp).fillMaxWidth().height(72.dp)
             .shadow(14.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp)).background(CardBg).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1065,7 +1065,7 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
     val open = Places.pois.filter { it.name !in progress.stamps && (it.kind != "secret" || progress.secretRevealed) }
         .sortedBy { haversine(here, it.lat to it.lon) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = edge(), vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Spacer(Modifier.height(8.dp))
@@ -1716,7 +1716,7 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, startKm: Boolean 
                 }
             }
         }
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(horizontal = edge(), vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (w.running) "Joggen" else "Spaziergang", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = if (w.running) OrangeDark else BlueDark)
             Text(st.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", Locale.GERMANY)) + " · " +
                 st.format(DateTimeFormatter.ofPattern("HH:mm")) + "–" + en.format(DateTimeFormatter.ofPattern("HH:mm")) + " Uhr",
@@ -1842,7 +1842,7 @@ fun MenuRow(icon: String, bg: Color, title: String, info: String, last: Boolean 
 fun SubPage(title: String, onBack: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxSize().background(Ground).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}
-            .verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp),
+            .verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = edge(), vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
