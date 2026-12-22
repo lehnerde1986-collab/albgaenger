@@ -47,39 +47,19 @@ private fun grow(delayMs: Int = 0, dur: Int = 900): Float {
 @Composable
 fun TimeChart(series: List<Pair<Long, Double>>, color: Color, start: Long, end: Long, invert: Boolean = false, fill: Boolean = true,
               pauses: List<Pair<Long, Long>> = emptyList(), marker: Pair<Long, Double>? = null, label: (Double) -> String = { "%.0f".format(it) }) {
-    val p = grow(150, 1400)
     if (series.size < 2) { Text("Keine Daten für diese Tour.", fontSize = 14.sp, color = Muted); return }
-    val lo = series.minOf { it.second }; val hi = series.maxOf { it.second }
-    val span = (hi - lo).takeIf { it > 0 } ?: 1.0
-    val pad = span * 0.12
+    val span = (end - start).coerceAtLeast(1).toFloat()
+    val pts = series.map { ((it.first - start) / span).coerceIn(0f, 1f) to it.second }
     Column {
-        Row(Modifier.fillMaxWidth()) {
-            Text(label(if (invert) lo else hi), fontSize = 11.sp, color = Muted, modifier = Modifier.weight(1f))
-        }
-        Canvas(Modifier.fillMaxWidth().height(150.dp)) {
-            val w = size.width; val h = size.height
-            fun x(t: Long) = ((t - start).toFloat() / (end - start).coerceAtLeast(1)) * w
-            fun y(v: Double): Float { val f = ((v - lo + pad) / (span + 2 * pad)).toFloat(); return if (invert) f * h else h - f * h }
-            pauses.forEach { (a, b) -> drawRect(Color(0xFFE8EAED), Offset(x(a), 0f), Size((x(b) - x(a)).coerceAtLeast(2f), h)) }
-            drawLine(Color(0xFFE8EAED), Offset(0f, h / 2), Offset(w, h / 2), 1.dp.toPx(),
-                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
-            val line = Path()
-            series.forEachIndexed { i, (t, v) -> if (i == 0) line.moveTo(x(t), y(v)) else line.lineTo(x(t), y(v)) }
-            clipRect(right = w * p) {
-                if (fill) {
-                    val area = Path().apply { addPath(line); lineTo(x(series.last().first), h); lineTo(x(series.first().first), h); close() }
-                    drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = 0.32f), color.copy(alpha = 0f))))
+        SmoothChart(listOf(ChartLine(pts, fmt = label)), xLabel = { f -> hm(start + (f * span).toLong()) }, invert = invert, height = 180.dp,
+            background = if (pauses.isEmpty()) null else { _, x ->
+                pauses.forEach { (a, b) ->
+                    val xa = x(((a - start) / span).coerceIn(0f, 1f)); val xb = x(((b - start) / span).coerceIn(0f, 1f))
+                    drawRect(Color(0xFFDDE5E8), Offset(xa, 0f), Size((xb - xa).coerceAtLeast(2f), size.height))
                 }
-                drawPath(line, color, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                marker?.let { (t, v) ->
-                    drawCircle(Color.White, 7.dp.toPx(), Offset(x(t), y(v)))
-                    drawCircle(color, 5.dp.toPx(), Offset(x(t), y(v)))
-                }
-            }
-        }
+            })
         Row(Modifier.fillMaxWidth()) {
             Text(hm(start), fontSize = 11.sp, color = Muted, modifier = Modifier.weight(1f))
-            Text(label(if (invert) hi else lo), fontSize = 11.sp, color = Muted, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
             Text(hm(end), fontSize = 11.sp, color = Muted)
         }
     }
@@ -323,20 +303,9 @@ private fun CompareCard(w: Walk, s: TourStats, p: Walk, ps: TourStats?) {
         val paceNow = now / w.km.coerceAtLeast(0.1); val paceThen = then / p.km.coerceAtLeast(0.1)
         // Tempo über die Strecke: beide Kurven übereinander (x = Anteil der Strecke)
         if (ps != null && ps.splits.size >= 2 && s.splits.size >= 2) {
-            val g = grow(200, 1200)
-            Canvas(Modifier.fillMaxWidth().height(110.dp)) {
-                val all = (s.splits + ps.splits).filter { it.km >= 0.99 }.map { it.pace }
-                if (all.isEmpty()) return@Canvas
-                val lo = all.minOrNull()!! - 15; val hi = all.maxOrNull()!! + 15
-                fun line(sp: List<Split>, col: Color) {
-                    val list = sp.filter { it.km >= 0.99 }
-                    if (list.size < 2) return
-                    val path = androidx.compose.ui.graphics.Path()
-                    list.forEachIndexed { i, x -> val px = size.width * i / (list.size - 1); val py = (size.height * (x.pace - lo) / (hi - lo)).toFloat(); if (i == 0) path.moveTo(px, py) else path.lineTo(px, py) }
-                    clipRect(right = size.width * g) { drawPath(path, col, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
-                }
-                line(ps.splits, Color(0xFFC4C7CC)); line(s.splits, Color(0xFF00A396))
-            }
+            fun line(sp: List<Split>) = sp.filter { it.km >= 0.99 }.let { l -> l.mapIndexed { i, x -> (if (l.size > 1) i / (l.size - 1f) else 0f) to x.pace } }
+            SmoothChart(listOf(ChartLine(line(s.splits), fmt = { TourStats.mmss(it) }), ChartLine(line(ps.splits), Color(0xFFA9B4BA), primary = false, fmt = { TourStats.mmss(it) })),
+                xLabel = { f -> "km " + (1 + (f * (s.splits.count { it.km >= 0.99 } - 1)).toInt()) }, invert = true, height = 150.dp)
             Spacer(Modifier.height(8.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

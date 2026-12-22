@@ -169,8 +169,8 @@ fun BioAgeCard(store: Store, walks: List<Walk>, onOpen: () -> Unit) {
                 if (last.size < 2) return@Canvas
                 val lo = last.minOf { it.second } - 0.2; val hi = last.maxOf { it.second } + 0.2
                 fun y(v: Double) = (size.height * (1 - (v - lo) / (hi - lo))).toFloat()
-                val p = Path(); last.forEachIndexed { k, (_, v) -> val x = size.width * k / (last.size - 1); if (k == 0) p.moveTo(x, y(v)) else p.lineTo(x, y(v)) }
-                clipRect(right = size.width * g.value) { drawPath(p, Blue, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+                val p = smoothPath(last.mapIndexed { k, (_, v) -> Offset(size.width * k / (last.size - 1), y(v)) })
+                clipRect(right = size.width * g.value) { drawPath(p, androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(ChartStart, ChartEnd)), style = Stroke(3.5f.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
                 if (g.value > 0.98f) {
                     val e = Offset(size.width, y(now))
                     drawCircle(BInk, 7.dp.toPx(), e); drawCircle(Neon, 5.dp.toPx(), e)
@@ -223,15 +223,13 @@ fun BioAgeSection(store: Store, walks: List<Walk>) {
         Spacer(Modifier.height(10.dp))
         val list = hist.takeLast(range)
         val real = store.profileAge.toDouble()
-        val g = remember(range) { Animatable(0f) }
-        LaunchedEffect(range) { g.animateTo(1f, tween(1000)) }
-        Canvas(Modifier.fillMaxWidth().height(140.dp)) {
-            if (list.size < 2) return@Canvas
+        if (list.size >= 2) {
             val lo = minOf(list.minOf { it.second }, real) - 0.5; val hi = maxOf(list.maxOf { it.second }, real) + 0.5
-            fun y(v: Double) = (size.height * (1 - (v - lo) / (hi - lo))).toFloat()
-            drawLine(Purple, Offset(0f, y(real)), Offset(size.width, y(real)), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
-            val p = Path(); list.forEachIndexed { k, (_, v) -> val x = size.width * k / (list.size - 1); if (k == 0) p.moveTo(x, y(v)) else p.lineTo(x, y(v)) }
-            clipRect(right = size.width * g.value) { drawPath(p, Blue, style = Stroke(3.5f.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+            SmoothChart(listOf(ChartLine(list.mapIndexed { k, (_, v) -> k / (list.size - 1f) to v }, fmt = { "%.1f".format(Locale.GERMANY, it) })),
+                xLabel = { f -> list[(f * (list.size - 1)).toInt().coerceIn(0, list.size - 1)].first.format(java.time.format.DateTimeFormatter.ofPattern("EE d.M.", Locale.GERMANY)) },
+                lo = lo, hi = hi, height = 180.dp, animKey = range, background = { y, _ ->
+                    drawLine(Purple, Offset(0f, y(real)), Offset(size.width, y(real)), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
+                })
         }
         Text("Lila Linie = dein echtes Alter (${store.profileAge})", fontSize = 12.sp, color = Purple, modifier = Modifier.padding(top = 6.dp))
     }

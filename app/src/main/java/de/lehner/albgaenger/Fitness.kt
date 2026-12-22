@@ -232,8 +232,8 @@ private fun MinutesCard(f: FitCalc) {
                 val x = i * bw + bw * 0.2f; val w = bw * 0.6f
                 val h = size.height * all / mx; val hh = size.height * hard / mx
                 drawRoundRect(GBlueT, Offset(x, 0f), Size(w, size.height), CornerRadius(w / 3))
-                if (h > 0) drawRoundRect(GBlue, Offset(x, size.height - h), Size(w, h), CornerRadius(w / 3))
-                if (hh > 0) drawRoundRect(GRed, Offset(x, size.height - hh), Size(w, hh), CornerRadius(w / 3))
+                if (h > 0) drawRoundRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(ChartEnd, ChartStart), startY = size.height - h, endY = size.height), Offset(x, size.height - h), Size(w, h), CornerRadius(w / 3))
+                if (hh > 0) drawRoundRect(Color(0xFFFF4FB0), Offset(x, size.height - hh), Size(w, hh), CornerRadius(w / 3))
             }
         }
         DayLabels(days)
@@ -298,7 +298,7 @@ private fun HistoryCard(f: FitCalc) {
                 val w = bw * if (bars.size > 12) 0.7f else 0.6f
                 val x = i * bw + (bw - w) / 2
                 val h = size.height * v / mx
-                if (h > 0) drawRoundRect(if (v >= goal) GBlue else GBlue.copy(alpha = 0.4f), Offset(x, size.height - h), Size(w, h), CornerRadius(w / 3))
+                if (h > 0) drawRoundRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(ChartEnd, ChartStart), startY = size.height - h, endY = size.height), Offset(x, size.height - h), Size(w, h), CornerRadius(w / 3), alpha = if (v >= goal) 1f else 0.4f)
             }
             val gy = size.height * (1 - goal / mx)
             drawLine(GRed, Offset(0f, gy), Offset(size.width, gy), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 9f)))
@@ -406,13 +406,8 @@ private fun HeartCard(hr: Map<LocalDate, Long>, zones: LongArray, maxHr: Int, re
             }
         }
         if (last.size > 1) {
-            val vals = last.map { it.value.toFloat() }
-            val lo = vals.min() - 3; val hi = vals.max() + 3
-            Canvas(Modifier.fillMaxWidth().height(100.dp)) {
-                val p = Path()
-                vals.forEachIndexed { i, v -> val x = size.width * i / (vals.size - 1); val y = size.height * (1 - (v - lo) / (hi - lo)); if (i == 0) p.moveTo(x, y) else p.lineTo(x, y) }
-                drawPath(p, GRed, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-            }
+            SmoothChart(listOf(ChartLine(last.mapIndexed { i, e -> i / (last.size - 1f) to e.value.toDouble() }, fmt = { "${it.toInt()}" })),
+                xLabel = { f -> last[(f * (last.size - 1)).toInt().coerceIn(0, last.size - 1)].key.format(DateTimeFormatter.ofPattern("EE d.M.", Locale.GERMANY)) }, height = 160.dp)
         } else Text("Noch keine Pulsdaten. Sie kommen von der Uhr über Samsung Health.", fontSize = 13.sp, color = Muted)
         Text("Niedrigster Puls pro Tag. Sinkt er über Wochen, wirst du fitter.", fontSize = 12.sp, color = Muted)
     }
@@ -497,13 +492,9 @@ private fun BodyCard(f: FitCalc, sleep: Map<LocalDate, Long>?, connect: () -> Un
                 modifier = Modifier.padding(bottom = 8.dp))
         }
         if (w.size > 1) {
-            val lo = w.minOf { it.kg } - 1; val hi = w.maxOf { it.kg } + 1
             val t0 = w.first().time; val t1 = w.last().time.coerceAtLeast(t0 + 1)
-            Canvas(Modifier.fillMaxWidth().height(90.dp)) {
-                val p = Path()
-                w.forEachIndexed { i, x -> val px = size.width * (x.time - t0) / (t1 - t0); val py = size.height * (1 - ((x.kg - lo) / (hi - lo)).toFloat()); if (i == 0) p.moveTo(px, py) else p.lineTo(px, py) }
-                drawPath(p, GGreen, style = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round))
-            }
+            SmoothChart(listOf(ChartLine(w.map { ((it.time - t0).toFloat() / (t1 - t0)) to it.kg }, fmt = { "%.1f kg".format(Locale.GERMANY, it) })),
+                xLabel = { f -> java.time.Instant.ofEpochMilli(t0 + (f * (t1 - t0)).toLong()).atZone(java.time.ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d. MMM", Locale.GERMANY)) }, height = 160.dp)
         }
     }
     val lastNight = sleep?.get(f.today) ?: sleep?.get(f.today.minusDays(1))

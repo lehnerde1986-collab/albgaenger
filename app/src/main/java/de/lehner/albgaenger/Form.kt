@@ -125,14 +125,11 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
     Card {
         Text("Fitness & Ermüdung", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         Spacer(Modifier.height(8.dp))
-        Canvas(Modifier.fillMaxWidth().height(140.dp)) {
-            val hi = ((fit + fat).maxOrNull() ?: 1.0).coerceAtLeast(1.0) * 1.1
-            fun path(v: List<Double>) = Path().apply { v.forEachIndexed { i, x -> val px = size.width * i / (v.size - 1).coerceAtLeast(1); val py = (size.height * (1 - x / hi)).toFloat(); if (i == 0) moveTo(px, py) else lineTo(px, py) } }
-            clipRect(right = size.width * p) {
-                drawPath(path(fat), Color(0xFFFF4FB0), style = Stroke(2.5f.dp.toPx(), join = StrokeJoin.Round))
-                drawPath(path(fit), Color(0xFF00A396), style = Stroke(3.5f.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            }
-        }
+        val dd = f.days.takeLast(n)
+        fun dl(x: Float) = dd[(x * (dd.size - 1)).toInt().coerceIn(0, dd.size - 1)].format(java.time.format.DateTimeFormatter.ofPattern("EE d.M.", java.util.Locale.GERMANY))
+        fun pts(v: List<Double>) = v.mapIndexed { i, x -> (if (v.size > 1) i / (v.size - 1f) else 0f) to x }
+        SmoothChart(listOf(ChartLine(pts(fit), fmt = { "%.1f".format(java.util.Locale.GERMANY, it) }), ChartLine(pts(fat), Color(0xFFFF4FB0), primary = false, fmt = { "%.1f".format(java.util.Locale.GERMANY, it) })),
+            xLabel = ::dl, height = 180.dp, animKey = range)
         Row(Modifier.padding(top = 6.dp)) {
             Text("━ Fitness (6 Wochen)", fontSize = 12.sp, color = Color(0xFF00A396), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text("━ Ermüdung (7 Tage)", fontSize = 12.sp, color = Color(0xFFFF4FB0), fontWeight = FontWeight.Bold)
@@ -143,17 +140,18 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
     Card {
         Text("Form-Verlauf", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(140.dp)) {
-            Canvas(Modifier.fillMaxSize()) {
-                val ref = fit.maxOrNull()?.coerceAtLeast(5.0) ?: 5.0
-                val lo = -0.7 * ref; val hi = 0.3 * ref
-                fun y(v: Double) = (size.height * (1 - (v.coerceIn(lo, hi) - lo) / (hi - lo))).toFloat()
-                val bounds = listOf(hi, 0.15 * ref, -0.15 * ref, -0.50 * ref, lo)
-                for (i in 0 until 4) drawRect(ZoneCols[i], Offset(0f, y(bounds[i])), Size(size.width, y(bounds[i + 1]) - y(bounds[i])))
-                val path = Path().apply { form.forEachIndexed { i, x -> val px = size.width * i / (form.size - 1).coerceAtLeast(1); if (i == 0) moveTo(px, y(x)) else lineTo(px, y(x)) } }
-                clipRect(right = size.width * p) { drawPath(path, Ink, style = Stroke(2.5f.dp.toPx(), join = StrokeJoin.Round)) }
-            }
-            Column(Modifier.align(Alignment.TopEnd).padding(end = 6.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.End) {
+        val dd = f.days.takeLast(n)
+        fun dl(x: Float) = dd[(x * (dd.size - 1)).toInt().coerceIn(0, dd.size - 1)].format(java.time.format.DateTimeFormatter.ofPattern("EE d.M.", java.util.Locale.GERMANY))
+        fun pts(v: List<Double>) = v.mapIndexed { i, x -> (if (v.size > 1) i / (v.size - 1f) else 0f) to x }
+        val ref = fit.maxOrNull()?.coerceAtLeast(5.0) ?: 5.0
+        val flo = -0.7 * ref; val fhi = 0.3 * ref
+        Box(Modifier.fillMaxWidth()) {
+            SmoothChart(listOf(ChartLine(pts(form.map { it.coerceIn(flo, fhi) }), fmt = { "%+.1f".format(java.util.Locale.GERMANY, it) })), xLabel = ::dl, height = 180.dp,
+                lo = flo, hi = fhi, animKey = range, background = { y, _ ->
+                    val bounds = listOf(fhi, 0.15 * ref, -0.15 * ref, -0.50 * ref, flo)
+                    for (i in 0 until 4) drawRect(ZoneCols[i], Offset(0f, y(bounds[i])), Size(size.width, y(bounds[i + 1]) - y(bounds[i])))
+                })
+            Column(Modifier.align(Alignment.TopEnd).padding(end = 6.dp, top = 30.dp, bottom = 30.dp).height(120.dp), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.End) {
                 listOf("Luft nach oben", "halten", "fitter", "sehr viel").forEachIndexed { i, t -> Text(t, fontSize = 10.sp, color = ZoneInk[i], fontWeight = FontWeight.Bold) }
             }
         }
@@ -175,7 +173,7 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
                 val bw = size.width / 7
                 loads.forEachIndexed { i, v ->
                     val h = (size.height * v / hi * p).toFloat()
-                    drawRoundRect(if (i == 6) Color(0xFF00A396) else Color(0xFF9FE3DA), Offset(i * bw + bw * 0.2f, size.height - h), Size(bw * 0.6f, h), CornerRadius(8.dp.toPx()))
+                    drawRoundRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(ChartEnd, ChartStart), startY = size.height - h, endY = size.height), Offset(i * bw + bw * 0.2f, size.height - h), Size(bw * 0.6f, h), CornerRadius(8.dp.toPx()), alpha = if (i == 6) 1f else 0.4f)
                 }
                 val ay = (size.height * (1 - avg6 / hi)).toFloat()
                 drawLine(Color(0xFF00C2A8), Offset(0f, ay), Offset(size.width, ay), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
