@@ -106,7 +106,7 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
     var zones by remember { mutableStateOf(LongArray(4)) }
     var sleep by remember { mutableStateOf<Map<LocalDate, Long>?>(emptyMap()) }
     val maxHr = 220 - (store.profileAge.takeIf { it in 10..99 } ?: 40)
-    var seg by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    var seg by StatsNav::seg
     LaunchedEffect(walks) {
         val h = Health(c, store)
         // Liefert Samsung einen echten Ruhepuls, wird der genommen – sonst der tiefste Wert des Tages
@@ -125,7 +125,7 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
         Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Statistik", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Überblick", "Verlauf", "Form", "Herz", "Schlaf", "Rekorde", "Körper").forEachIndexed { i, n ->
+                listOf("Überblick", "Verlauf", "Form", "Bio-Alter", "Herz", "Schlaf", "Rekorde", "Körper").forEachIndexed { i, n ->
                     val on = seg == i
                     Text(n, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else Ink,
                         modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (on) Ink else Color.White)
@@ -139,9 +139,10 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
                 0 -> { RingsCard(f); MinutesCard(f); TrendsCard(f, hrDaily, limit = 3) { seg = 1 } }
                 1 -> { HistoryCard(f); TrendsCard(f, hrDaily) }
                 2 -> FormSection(store, walks, hrDaily.values.sorted().let { if (it.isEmpty()) 62 else (it[it.size / 2].toInt() + if (realRest) 0 else 10).coerceIn(45, 80) }, maxHr)
-                3 -> HeartCard(hrDaily, zones, maxHr, realRest, vo2)
-                4 -> SleepStats(onNight, connect)
-                5 -> RecordsCard(f)
+                3 -> BioAgeSection(store, walks)
+                4 -> HeartCard(hrDaily, zones, maxHr, realRest, vo2)
+                5 -> SleepStats(onNight, connect)
+                6 -> RecordsCard(f)
                 else -> BodyCard(f, sleep, connect)
             }
         }
@@ -515,3 +516,6 @@ private fun BodyCard(f: FitCalc, sleep: Map<LocalDate, Long>?, connect: () -> Un
 /** Die Ringe für die Startseite „Heute“. */
 @Composable
 fun TodayRings(store: Store) { RingsCard(remember { FitCalc(store, store.walks()) }) }
+
+/** Welcher Bereich in der Statistik offen ist (damit „Heute“ direkt dorthin springen kann). */
+object StatsNav { var seg by androidx.compose.runtime.mutableIntStateOf(0) }

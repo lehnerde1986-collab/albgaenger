@@ -267,7 +267,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                     onRoute = { id -> routeFor = id; routeLauncher.launch(id) },
                     onOpen = { openWalk = it }, progress = progress, onSplits = { openWalk = it; openSplits = true })
                 4 -> FitnessTab(store, walks, ::connect, onActivities = { tab = 1 }, onNight = { openSleep = it.toString() })
-                5 -> TodayTab(store, progress, onWalk = { tab = 0 }, onSleep = { openSleep = "" }, last = walks.firstOrNull(), onOpen = { openWalk = it },
+                5 -> TodayTab(store, progress, onWalk = { tab = 0 }, onSleep = { openSleep = "" }, walks = walks, onBio = { StatsNav.seg = 3; tab = 4 }, last = walks.firstOrNull(), onOpen = { openWalk = it },
                     onStroller = { id, v -> store.setStroller(id, v); reload() })
                 6 -> TrainingTab(store)
                 2 -> BadgesTab(store, walks, progress, onChest = { key -> store.openChest(key); chestTick++ }, tick = profileTick, onOpen = { openWalk = it })

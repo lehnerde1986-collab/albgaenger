@@ -78,7 +78,7 @@ object WalkStart { var requested by mutableStateOf(false) }
 
 // ---------------------------------------------------------------- Reiter „Heute“
 @Composable
-fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -> Unit = {}, last: Walk? = null, onOpen: (String) -> Unit = {}, onStroller: (String, Int) -> Unit = { _, _ -> }) {
+fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -> Unit = {}, walks: List<Walk> = emptyList(), onBio: () -> Unit = {}, last: Walk? = null, onOpen: (String) -> Unit = {}, onStroller: (String, Int) -> Unit = { _, _ -> }) {
     val c = LocalContext.current
     val now = java.time.LocalDateTime.now()
     val hello = when (now.hour) { in 5..10 -> "Guten Morgen"; in 11..17 -> "Hallo"; else -> "Guten Abend" }
@@ -110,6 +110,7 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
                 SleepTile(Modifier.weight(1f)) { onSleep() }
                 Tile("${(progress.percent * 100).toInt()} %", "Sonnenbühl entdeckt", GreenTint, GreenDark, Modifier.weight(1f))
             }
+            BioAgeCard(store, walks, onBio)
             BigButton("▶  Los geht's – Spaziergang", Color(0xFF00C2A8)) { WalkStart.requested = true; onWalk() }
             if (last != null) Box(Modifier.clickable(remember { MutableInteractionSource() }, null) { onOpen(last.id) }) { LastWalkCard(store, last, onStroller) }
         }
