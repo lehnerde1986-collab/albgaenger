@@ -79,7 +79,15 @@ private class FitCalc(val store: Store, walks: List<Walk>) {
     val all = walks
     val kg = store.weights.lastOrNull()?.kg ?: 80.0
     fun steps(d: LocalDate) = store.stepsOn(d)
-    fun activeMin(d: LocalDate) = all.filter { day(it.start) == d }.sumOf { (it.end - it.start) / 60000 }.toInt()
+    fun activeMin(d: LocalDate): Int {
+        // Zeiträume zusammenführen, damit sich überlappende Einträge nicht doppelt zählen
+        var total = 0L; var curA = -1L; var curB = -1L
+        all.filter { day(it.start) == d }.sortedBy { it.start }.forEach { w ->
+            if (w.start > curB) { if (curB > curA) total += curB - curA; curA = w.start; curB = w.end } else curB = maxOf(curB, w.end)
+        }
+        if (curB > curA) total += curB - curA
+        return (total / 60000).toInt()
+    }
     fun intenseMin(d: LocalDate) = all.filter { day(it.start) == d && (it.running || (it.km > 0.3 && (it.end - it.start) / 60000.0 / it.km <= 11.5)) }
         .sumOf { (it.end - it.start) / 60000 }.toInt()
     fun kcal(d: LocalDate) = (steps(d) * kg * 0.0005).toInt()
@@ -99,7 +107,7 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
     var seg by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(walks) {
         val h = Health(c, store)
-        hrDaily = h.dailyMinHeartRate(365)
+        hrDaily = h.dailyMinHeartRate(365).filterValues { it in 35..120 }
         zones = h.heartZones(walks.filter { day(it.start) >= f.today.minusDays(30) }, maxHr)
         sleep = h.sleepNights(8)
     }
@@ -308,14 +316,25 @@ private fun HistoryCard(f: FitCalc) {
 private fun TrendsCard(f: FitCalc, hr: Map<LocalDate, Long>, limit: Int = 99, onAll: (() -> Unit)? = null) {
     fun avgDays(n: Int, v: (LocalDate) -> Double) = f.avg(f.daysBack(n).filter { it != f.today }.map(v))
     data class T(val name: String, val now: Double, val year: Double, val text: String, val higherIsBetter: Boolean)
-    val paceOf = { from: LocalDate -> f.all.filter { !it.running && it.km > 0.5 && day(it.start) >= from }.map { (it.end - it.start) / 60.0 / it.km }.let { if (it.isEmpty()) 0.0 else it.average() } }
-    val weekMin = { n: Int -> avgDays(n) { f.activeMin(it).toDouble() } * 7 }
+    // Gehtempo in Minuten pro km: Gesamtzeit durch Gesamtstrecke, nur Spaziergänge mit plausiblem Tempo (5–30 min/km)
+    val paceOf = { from: LocalDate ->
+        val ok = f.all.filter { !it.running && it.km > 0.5 && day(it.start) >= from }
+            .filter { val p = (it.end - it.start) / 60000.0 / it.km; p in 5.0..30.0 }
+        val km = ok.sumOf { it.km }
+        if (km <= 0) 0.0 else ok.sumOf { (it.end - it.start) / 60000.0 } / km
+    }
+    // Aktive Minuten pro Woche: alle Tage zählen mit (auch Tage ohne Spaziergang), erst ab dem ersten Spaziergang
+    val firstDay = f.all.minOfOrNull { day(it.start) }
+    val weekMin = { n: Int ->
+        val days = f.daysBack(n).filter { it != f.today && (firstDay == null || !it.isBefore(firstDay)) }
+        if (days.isEmpty()) 0.0 else days.sumOf { f.activeMin(it).toDouble() } / days.size * 7
+    }
     val list = listOf(
         T("Schritte pro Tag", avgDays(90) { f.steps(it).toDouble() }, avgDays(365) { f.steps(it).toDouble() }, fmt(avgDays(90) { f.steps(it).toDouble() }.toLong()), true),
         T("Strecke pro Tag", avgDays(90) { f.km(it) }, avgDays(365) { f.km(it) }, "%.1f km".format(Locale.GERMANY, avgDays(90) { f.km(it) }), true),
-        T("Gehtempo", paceOf(f.today.minusDays(90)), paceOf(f.today.minusDays(365)), paceOf(f.today.minusDays(90)).let { if (it <= 0) "–" else "%d:%02d /km".format(it.toInt(), ((it % 1) * 60).toInt()) }, false),
+        T("Gehtempo", paceOf(f.today.minusDays(90)), paceOf(f.today.minusDays(365)), paceOf(f.today.minusDays(90)).let { if (it <= 0) "–" else "%d:%02d min/km".format(it.toInt(), ((it - it.toInt()) * 60).toInt()) }, false),
         T("Aktive Minuten pro Woche", weekMin(90), weekMin(365), "${weekMin(90).toInt()} Min.", true),
-        T("Ruhepuls", f.avg(hr.filterKeys { it >= f.today.minusDays(90) }.values.map { it.toDouble() }), f.avg(hr.values.map { it.toDouble() }),
+        T("Ruhepuls (tiefster)", f.avg(hr.filterKeys { it >= f.today.minusDays(90) }.values.map { it.toDouble() }), f.avg(hr.values.map { it.toDouble() }),
             f.avg(hr.filterKeys { it >= f.today.minusDays(90) }.values.map { it.toDouble() }).let { if (it <= 0) "–" else "${it.toInt()}" }, false),
         T("Gewicht", f.store.weights.lastOrNull()?.kg ?: 0.0, f.store.weights.firstOrNull { it.time >= System.currentTimeMillis() - 365L * 86400000 }?.kg ?: 0.0,
             f.store.weights.lastOrNull()?.let { "%.1f kg".format(Locale.GERMANY, it.kg) } ?: "–", false),
@@ -355,7 +374,7 @@ private fun HeartCard(hr: Map<LocalDate, Long>, zones: LongArray, maxHr: Int) {
         val now = last.takeLast(7).map { it.value }.average().takeIf { !it.isNaN() }
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("RUHEPULS (Ø 7 TAGE)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
+                Text("RUHEPULS · TIEFSTER WERT (Ø 7 TAGE)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(now?.toInt()?.toString() ?: "–", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = GRed)
                     Text("  Schläge/min", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(bottom = 8.dp))
@@ -409,7 +428,7 @@ private fun RecordsCard(f: FitCalc) {
     val daily = f.store.dailySteps.mapNotNull { (k, v) -> try { LocalDate.parse(k) to v } catch (_: Exception) { null } }
     val bestDay = daily.maxByOrNull { it.second }
     val longest = f.all.maxByOrNull { it.km }
-    val fastest = f.all.filter { it.km >= 1.0 }.minByOrNull { (it.end - it.start) / it.km }
+    val fastest = f.all.filter { it.km >= 1.0 && (it.end - it.start) / 1000.0 / it.km >= 180 }.minByOrNull { (it.end - it.start) / it.km }
     val weeks = daily.groupBy { it.first.get(IsoFields.WEEK_BASED_YEAR) * 100 + it.first.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR) }.mapValues { e -> e.value.sumOf { it.second } }
     val bestWeek = weeks.maxByOrNull { it.value }
     val kmDay = f.all.groupBy { day(it.start) }.mapValues { e -> e.value.sumOf { it.km } }.maxByOrNull { it.value }

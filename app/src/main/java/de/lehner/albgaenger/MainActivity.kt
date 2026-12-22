@@ -69,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -167,6 +168,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
     var showProfile by remember { mutableStateOf(false) }
     var showWeigh by remember { mutableStateOf(openWeigh && store.hasProfile) }
     var openWalk by remember { mutableStateOf<String?>(null) }
+    var openSplits by remember { mutableStateOf(false) }
     val locLauncher = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { res ->
         if (res.values.any { it }) {
             homeMsg = "Standort wird bestimmt …"
@@ -255,7 +257,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                 1 -> WalksTab(store, walks, connected, status, ::connect, ::sync,
                     onStroller = { id, v -> store.setStroller(id, v); reload() },
                     onRoute = { id -> routeFor = id; routeLauncher.launch(id) },
-                    onOpen = { openWalk = it })
+                    onOpen = { openWalk = it }, progress = progress, onSplits = { openWalk = it; openSplits = true })
                 4 -> FitnessTab(store, walks, ::connect, onActivities = { tab = 1 })
                 5 -> TodayTab(store, progress, onWalk = { tab = 0 }, last = walks.firstOrNull(), onOpen = { openWalk = it },
                     onStroller = { id, v -> store.setStroller(id, v); reload() })
@@ -304,10 +306,22 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                 TrainingRunner(store)
             }
             walks.firstOrNull { it.id == openWalk }?.let { w ->
-                ActivityDetail(store, w, onClose = { openWalk = null },
+                ActivityDetail(store, w, onClose = { openWalk = null; openSplits = false }, startKm = openSplits,
                     onStroller = { id, v -> store.setStroller(id, v); reload() },
                     onRoute = { id -> routeFor = id; routeLauncher.launch(id) })
             }
+            // Nach der Tour: Kinderwagen dabei? (nur Spaziergänge)
+            var strollerTick by remember { mutableIntStateOf(0) }
+            val later = remember { androidx.compose.runtime.mutableStateListOf<Long>() }
+            val ask = remember(walks, strollerTick, Live.since) {
+                Tracker.prefs(context).getString("askStroller", null)?.split(",")?.takeIf { it.size >= 3 }
+                    ?.let { Triple(it[0].toLong(), it[1].toLong(), it[2].toDouble() / 1000) }
+                    ?: store.strollerOpen().firstOrNull { it.start !in later }?.let { Triple(it.start, it.end, it.km) }
+            }
+            if (ask != null && ask.first !in later && Live.since == 0L && !TrainingRun.open && openWalk == null && wins.isEmpty())
+                StrollerAskDialog(ask.first, ask.third,
+                    onAnswer = { v -> StrollerAsk.answer(context, ask.first, ask.second, v); reload(); strollerTick++ },
+                    onLater = { later.add(ask.first); Tracker.prefs(context).edit().remove("askStroller").apply(); strollerTick++ })
             if (wins.isNotEmpty() && !(Live.since != 0L && Live.open) && !TrainingRun.open && openWalk == null)
                 CelebrationOverlay(wins.first(), progress) { wins = wins.drop(1) }
             if (dlProgress >= 0) UpdateProgress(dlProgress)
@@ -517,7 +531,24 @@ fun WalksTab(
     store: Store, walks: List<Walk>, connected: Boolean, status: String,
     connect: () -> Unit, sync: () -> Unit,
     onStroller: (String, Int) -> Unit, onRoute: (String) -> Unit, onOpen: (String) -> Unit = {},
+    progress: Progress? = null, onSplits: (String) -> Unit = {},
 ) {
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var badgeWalk by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    LaunchedEffect(walks) { badgeWalk = Celebrate.badgeWalks(store, walks) }
+    val wins = remember(progress, badgeWalk) {
+        val out = HashMap<String, MutableList<TourWin>>()
+        progress?.stampWalk?.forEach { (name, id) ->
+            val p = Places.pois.firstOrNull { it.name == name } ?: return@forEach
+            out.getOrPut(id) { mutableListOf() }.add(TourWin(name, "gestempelt", poiColor(p.kind), p.kind))
+        }
+        val all = progress?.allBadges().orEmpty()
+        badgeWalk.forEach { (name, id) ->
+            val b = all.firstOrNull { it.name == name } ?: return@forEach
+            out.getOrPut(id) { mutableListOf() }.add(TourWin(name, "Abzeichen", Color(b.color), b.icon))
+        }
+        out
+    }
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 120.dp),
@@ -546,51 +577,124 @@ fun WalksTab(
                 else PrimaryButton("Mit Health Connect verbinden", connect)
             }
         }
-        items(walks, key = { it.id }) { w ->
-            Column(Modifier.clip(RoundedCornerShape(32.dp)).clickable { onOpen(w.id) }) { Card {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(40.dp).clip(CircleShape).background(if (w.running) OrangeTint else BlueTint),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(if (w.running) "J" else "S", fontWeight = FontWeight.Bold, color = if (w.running) OrangeDark else BlueDark)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            (if (w.running) "Joggen" else "Spaziergang") + " · %.1f km".format(Locale.GERMANY, w.km) + (if (w.running) " · " + paceText(w) + " min/km" else ""),
-                            fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                        val kcal = Calories.forWalk(store, w)
-                        Text(dateLine(w) + " · %,d Schritte".format(Locale.GERMANY, w.steps) + (if (kcal > 0) " · ca. $kcal kcal" else ""), fontSize = 13.sp, color = Muted, maxLines = 2)
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Column(horizontalAlignment = Alignment.End) {
-                        if (store.counts(w)) Text("+${Points.forWalk(w)}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = GreenDark)
-                        Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Track), contentAlignment = Alignment.Center) {
-                            Canvas(Modifier.size(11.dp)) {
-                                val p = Path().apply { moveTo(size.width * 0.3f, 0f); lineTo(size.width * 0.75f, size.height / 2); lineTo(size.width * 0.3f, size.height) }
-                                drawPath(p, Ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
-                            }
-                        }
-                    }
-                }
-                if (w.stroller == 1) {
-                    Spacer(Modifier.height(6.dp))
-                    Text("mit Kinderwagen", fontSize = 13.sp, color = YellowDark, fontWeight = FontWeight.SemiBold)
-                }
-                if (w.stroller == 0 && w.strollerSuspected) {
-                    Spacer(Modifier.height(10.dp))
-                    StrollerQuestion(w, onStroller)
-                }
-                if (w.routeNeedsConsent) {
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedButton(onClick = { onRoute(w.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
-                        Text("Route für die Karte freigeben", color = Ink)
-                    }
-                }
-            } }
+        val zone = ZoneId.systemDefault()
+        var currentMonth = ""
+        walks.forEach { w ->
+            val m = Instant.ofEpochMilli(w.start).atZone(zone).format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.GERMANY)).uppercase(Locale.GERMANY)
+            if (m != currentMonth) {
+                currentMonth = m
+                item(key = "m-$m") { Text(m, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Muted, letterSpacing = 1.sp, modifier = Modifier.padding(start = 4.dp, top = 8.dp)) }
+            }
+            item(key = w.id) {
+                TourRow(store, w, wins[w.id].orEmpty(), expanded == w.id, onToggle = { expanded = if (expanded == w.id) null else w.id },
+                    onOpen = onOpen, onSplits = onSplits, onStroller = onStroller, onRoute = onRoute)
+            }
         }
+    }
+}
+
+/** Ein Erfolg auf einer Tour: Stempel oder Abzeichen. */
+data class TourWin(val name: String, val what: String, val color: Color, val icon: String)
+
+/** Eine Tour in der Liste: zu – Symbol, km, Datum, kleine Stempel; auf – Karte, Werte, Erfolge, Knöpfe. */
+@Composable
+fun TourRow(store: Store, w: Walk, wins: List<TourWin>, open: Boolean, onToggle: () -> Unit, onOpen: (String) -> Unit, onSplits: (String) -> Unit,
+            onStroller: (String, Int) -> Unit, onRoute: (String) -> Unit) {
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, tween(300), label = "row")
+    val zone = ZoneId.systemDefault()
+    val st = Instant.ofEpochMilli(w.start).atZone(zone)
+    val mins = ((w.end - w.start) / 60000).toInt()
+    val accent = if (w.running) OrangeDark else BlueDark
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White).clickable { onToggle() }
+            .animateContentSize().padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(if (w.running) OrangeTint else BlueTint), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(30.dp)) { drawBadgeIcon(if (w.running) "run" else "walker", accent) }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("%.2f km · ".format(Locale.GERMANY, w.km) + (if (w.running) "Joggen" else "Spaziergang"),
+                    fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(st.format(DateTimeFormatter.ofPattern("EE d.M.", Locale.GERMANY)) + " · " + st.format(DateTimeFormatter.ofPattern("HH:mm")) + " Uhr · " +
+                    (if (mins >= 60) "%d:%02d h".format(mins / 60, mins % 60) else "$mins min") + (if (w.stroller == 1) " · Kinderwagen" else ""),
+                    fontSize = 13.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (wins.isNotEmpty()) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    wins.take(8).forEach { MiniStamp(it, 26.dp) }
+                    if (wins.size > 8) Text("+${wins.size - 8}", fontSize = 12.sp, color = Muted, modifier = Modifier.align(Alignment.CenterVertically))
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(Track), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(12.dp).rotate(turn)) {
+                    val p = Path().apply { moveTo(0f, size.height * 0.3f); lineTo(size.width / 2, size.height * 0.75f); lineTo(size.width, size.height * 0.3f) }
+                    drawPath(p, Ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                }
+            }
+        }
+        if (open) {
+            val route = remember(w.id, w.hasRoute) { store.route(w.id).map { GeoPoint(it.first, it.second) } }
+            if (route.size > 1) {
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(16.dp))) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { c ->
+                            createMap(c).also { m ->
+                                m.setMultiTouchControls(false)
+                                m.setOnTouchListener { _, _ -> true }
+                                m.overlays.add(RouteOverlay(route, if (w.running) android.graphics.Color.rgb(255, 122, 0) else android.graphics.Color.rgb(26, 115, 232), null))
+                                m.post { m.zoomToBoundingBox(BoundingBox.fromGeoPoints(route).increaseByScale(1.3f), false) }
+                            }
+                        },
+                    )
+                    Box(Modifier.matchParentSize().clickable { onOpen(w.id) })
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Tile(paceText(w), "min/km", OrangeTint, OrangeDark, Modifier.weight(1f))
+                Tile("%,d".format(Locale.GERMANY, w.steps), "Schritte", GreenTint, GreenDark, Modifier.weight(1f))
+                Tile(if (w.avgHr > 0) "${w.avgHr}" else "–", "Puls Ø", RedTint, Red, Modifier.weight(1f))
+            }
+            if (wins.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                wins.forEach { win ->
+                    Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        MiniStamp(win, 24.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(win.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
+                        Text("  " + win.what, fontSize = 14.sp, color = Muted)
+                    }
+                }
+            }
+            if (w.stroller == 0 && !w.running) { Spacer(Modifier.height(10.dp)); StrollerQuestion(w, onStroller) }
+            if (w.routeNeedsConsent) {
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(onClick = { onRoute(w.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) { Text("Route für die Karte freigeben", color = Ink) }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(999.dp)).background(OrangeTint).clickable { onSplits(w.id) }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
+                    Text("Kilometer-Zeiten", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = OrangeDark, maxLines = 1)
+                }
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(999.dp)).background(Ink).clickable { onOpen(w.id) }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
+                    Text("Ganze Tour ›", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MiniStamp(win: TourWin, size: androidx.compose.ui.unit.Dp) {
+    Canvas(Modifier.size(size).rotate(-8f)) {
+        val r = this.size.minDimension / 2
+        drawCircle(win.color.copy(alpha = 0.12f), r)
+        drawCircle(win.color, r - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
+        val inset = r * 0.45f
+        inset(inset) { drawBadgeIcon(win.icon, win.color) }
     }
 }
 
@@ -1063,6 +1167,7 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBadgeIcon(icon: String,
         "flame" -> { line(12f, 4f, 15f, 9f, 16f, 14f, 12f, 19f, 8f, 14f, 9f, 10f, 11f, 12f, 12f, 4f) }
         "home" -> { line(5f, 12f, 12f, 6f, 19f, 12f); line(7f, 11f, 7f, 18f, 17f, 18f, 17f, 11f) }
         "route" -> { line(6f, 18f, 9f, 12f, 14f, 13f, 18f, 6f); drawCircle(c, 1.8f * u, P(18f, 6f)) }
+        "walker" -> { drawCircle(c, 1.9f * u, P(13f, 4.5f)); line(13f, 8f, 11.5f, 13f, 14f, 16f, 14.5f, 20f); line(11.5f, 13f, 9f, 20f); line(12.5f, 9f, 15.5f, 11.5f, 17f, 11.5f); line(12.5f, 9f, 9.5f, 11f, 8.5f, 14f) }
         "run" -> { drawCircle(c, 1.8f * u, P(14f, 5f)); line(9f, 19f, 11f, 14f, 13f, 9f, 16f, 12f); line(13f, 9f, 9f, 10f); line(11f, 14f, 15f, 17f) }
         "secret" -> { line(9f, 9f, 10f, 6.5f, 12f, 5.5f, 14f, 6.5f, 15f, 9f, 14f, 11f, 12f, 12.5f, 12f, 15f); drawCircle(c, 1.4f * u, P(12f, 18.5f)) }
         "moon" -> { line(14f, 5f, 10f, 7f, 8.5f, 12f, 10f, 17f, 14f, 19f, 17f, 18f, 13f, 15f, 12f, 11f, 14f, 5f) }
@@ -1498,7 +1603,7 @@ fun addressOf(context: android.content.Context, p: Pair<Double, Double>): String
 // ---------------------------------------------------------------- Aktivität im Detail
 
 @Composable
-fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, onStroller: (String, Int) -> Unit, onRoute: (String) -> Unit) {
+fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, startKm: Boolean = false, onStroller: (String, Int) -> Unit, onRoute: (String) -> Unit) {
     androidx.activity.compose.BackHandler { onClose() }
     val route = remember(w.id, w.hasRoute) { store.route(w.id).map { GeoPoint(it.first, it.second) } }
     val zone = ZoneId.systemDefault()
@@ -1509,7 +1614,10 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, onStroller: (Stri
     val ctx = LocalContext.current
     var stats by remember(w.id) { mutableStateOf<TourStats?>(null) }
     var page by remember(w.id) { mutableStateOf("") }
-    LaunchedEffect(w.id) { stats = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { TourStats.load(ctx, store, w) } }
+    LaunchedEffect(w.id) {
+        stats = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { TourStats.load(ctx, store, w) }
+        if (startKm) { if (stats?.splits.isNullOrEmpty()) android.widget.Toast.makeText(ctx, "Kilometerzeiten gibt es nur bei Touren, die die App selbst aufgezeichnet hat.", android.widget.Toast.LENGTH_LONG).show() else page = "km" }
+    }
     fun openKm() {
         val s = stats
         when {
@@ -1606,7 +1714,7 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, onStroller: (Stri
         var shown by remember { mutableStateOf(page) }
         if (page != "") shown = page
         if (st != null) {
-            if (shown == "km") SplitsPage(w, st) { page = "" } else HeartPage(store, w, st) { page = "" }
+            if (shown == "km") SplitsPage(w, st) { if (startKm) onClose() else page = "" } else HeartPage(store, w, st) { page = "" }
         }
     }
     }
@@ -1727,6 +1835,31 @@ fun LevelMini(store: Store, progress: Progress, points: Int, level: Int, cells: 
             progress.villages.forEach { (v, p) -> Spacer(Modifier.height(6.dp)); VillageRow(v, p) }
             Spacer(Modifier.height(6.dp))
             Text("Aus dem Nebel geholt: ${"%.2f".format(Locale.GERMANY, cells * 0.01)} km²", fontSize = 13.sp, color = BlueDark)
+        }
+    }
+}
+
+/** Frage gleich nach der Tour: War der Kinderwagen dabei? */
+@Composable
+fun StrollerAskDialog(start: Long, km: Double, onAnswer: (Int) -> Unit, onLater: () -> Unit) {
+    val st = Instant.ofEpochMilli(start).atZone(ZoneId.systemDefault())
+    PadSheet(onLater) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            StrollerArt(Modifier.size(96.dp, 72.dp))
+            Spacer(Modifier.height(10.dp))
+            Text("War der Kinderwagen dabei?", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(4.dp))
+            Text("Spaziergang · " + st.format(DateTimeFormatter.ofPattern("EEEE d.M. · HH:mm", Locale.GERMANY)) + " Uhr · " + "%.1f km".format(Locale.GERMANY, km),
+                fontSize = 14.sp, color = Muted, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(18.dp))
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)).background(Blue).clickable { onAnswer(1) }.padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
+                Text("Ja, mit Kinderwagen", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+            }
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)).background(Track).clickable { onAnswer(2) }.padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
+                Text("Nein, ohne", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+            }
+            Text("Später", fontSize = 14.sp, color = Muted, modifier = Modifier.clickable { onLater() }.padding(12.dp))
         }
     }
 }

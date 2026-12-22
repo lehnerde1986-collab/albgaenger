@@ -277,7 +277,15 @@ class TrackService : Service(), android.hardware.SensorEventListener {
             // Per Knopf gestartet: ab 1 Minute immer behalten. Automatisch: ab 3 Minuten und 300 m (oder 400 Schritten).
             val steps = Tracker.liveSteps(this)
             val keep = if (manual) dur >= 60_000L else dur >= Tracker.MIN_MS && (meters >= Tracker.MIN_M || steps >= 400)
-            if (keep) f.renameTo(File(f.parentFile, "$since.txt")) else f.delete()
+            if (keep) {
+                f.renameTo(File(f.parentFile, "$since.txt"))
+                // Spaziergang (nicht gejoggt): gleich nach dem Kinderwagen fragen
+                val kmh = meters / 1000.0 / (dur / 3_600_000.0).coerceAtLeast(0.01)
+                if (meters >= 500 && kmh < 7.5) {
+                    Tracker.prefs(this).edit().putString("askStroller", "$since,${System.currentTimeMillis()},${meters.toInt()}").apply()
+                    StrollerAsk.notify(this, since, System.currentTimeMillis(), meters)
+                }
+            } else f.delete()
         }
         file = null
         since = 0L
@@ -319,5 +327,45 @@ class TrackService : Service(), android.hardware.SensorEventListener {
         const val STILL = "still"
         private const val CHANNEL = "aufzeichnung"
         private const val NOTE_ID = 43
+    }
+}
+
+/** Frage nach der Tour: „War der Kinderwagen dabei?“ – in der App und als Mitteilung mit zwei Knöpfen. */
+object StrollerAsk {
+    const val NOTE_ID = 45
+    const val ACTION = "de.lehner.albgaenger.STROLLER"
+
+    fun notify(c: Context, start: Long, end: Long, meters: Double) {
+        try {
+            val nm = c.getSystemService(android.app.NotificationManager::class.java)
+            fun pi(v: Int) = android.app.PendingIntent.getBroadcast(c, 450 + v,
+                Intent(c, StrollerReceiver::class.java).setAction(ACTION).putExtra("start", start).putExtra("end", end).putExtra("v", v),
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+            val open = android.app.PendingIntent.getActivity(c, 449, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+            if (android.os.Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel("frage") == null)
+                nm.createNotificationChannel(android.app.NotificationChannel("frage", "Fragen nach der Tour", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+            val n = androidx.core.app.NotificationCompat.Builder(c, "frage")
+                .setSmallIcon(R.drawable.ic_fg_v0)
+                .setContentTitle("Tour beendet · %.1f km".format(java.util.Locale.GERMANY, meters / 1000))
+                .setContentText("War der Kinderwagen dabei?")
+                .setContentIntent(open).setAutoCancel(true)
+                .addAction(0, "Ja, mit Kinderwagen", pi(1))
+                .addAction(0, "Nein, ohne", pi(2))
+                .build()
+            nm.notify(NOTE_ID, n)
+        } catch (_: Exception) { }
+    }
+
+    fun answer(c: Context, start: Long, end: Long, v: Int) {
+        Store(c).answerStroller(start, end, v)
+        Tracker.prefs(c).edit().remove("askStroller").apply()
+        try { c.getSystemService(android.app.NotificationManager::class.java).cancel(NOTE_ID) } catch (_: Exception) { }
+    }
+}
+
+class StrollerReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, intent: Intent) {
+        StrollerAsk.answer(c, intent.getLongExtra("start", 0), intent.getLongExtra("end", 0), intent.getIntExtra("v", 0))
     }
 }

@@ -237,7 +237,44 @@ class Store(val context: Context) {
 
     fun walks(): List<Walk> {
         val arr = JSONArray(prefs.getString("walks", "[]"))
-        return (0 until arr.length()).map { Walk.fromJson(arr.getJSONObject(it)) }.sortedByDescending { it.start }
+        val ranges = strollerRanges()
+        return (0 until arr.length()).map { Walk.fromJson(arr.getJSONObject(it)) }.map { w ->
+            // Antwort „Kinderwagen ja/nein“ direkt nach der Aufnahme gilt auch für die Samsung-Tour zur selben Zeit
+            if (w.stroller != 0) w else ranges.firstOrNull { (a, b, _) -> overlap(w.start, w.end, a, b) }?.let { w.copy(stroller = it.third) } ?: w
+        }.sortedByDescending { it.start }
+    }
+
+    private fun overlap(a1: Long, b1: Long, a2: Long, b2: Long): Boolean {
+        val o = minOf(b1, b2) - maxOf(a1, a2)
+        return o > 0 && o >= 0.5 * minOf(b1 - a1, b2 - a2)
+    }
+
+    /** Gespeicherte Antworten zum Kinderwagen: (von, bis, 1 = mit / 2 = ohne). */
+    fun strollerRanges(): List<Triple<Long, Long, Int>> = (prefs.getString("strollerRanges", "") ?: "").split(";").mapNotNull {
+        val p = it.split(","); if (p.size < 3) null else Triple(p[0].toLongOrNull() ?: return@mapNotNull null, p[1].toLongOrNull() ?: return@mapNotNull null, p[2].toIntOrNull() ?: 0)
+    }
+
+    fun answerStroller(start: Long, end: Long, value: Int) {
+        val list = strollerRanges().filter { !overlap(it.first, it.second, start, end) } + Triple(start, end, value)
+        prefs.edit().putString("strollerRanges", list.takeLast(200).joinToString(";") { "${it.first},${it.second},${it.third}" }).apply()
+        saveWalksRaw(walksRaw().map { if (overlap(it.start, it.end, start, end)) it.copy(stroller = value) else it })
+    }
+
+    private fun walksRaw(): List<Walk> {
+        val arr = JSONArray(prefs.getString("walks", "[]"))
+        return (0 until arr.length()).map { Walk.fromJson(arr.getJSONObject(it)) }
+    }
+    private fun saveWalksRaw(list: List<Walk>) = saveWalks(list)
+
+    /** Touren der letzten Tage, bei denen noch keiner gesagt hat, ob der Kinderwagen dabei war (nur Spaziergänge). */
+    fun strollerOpen(): List<Walk> {
+        val since = System.currentTimeMillis() - 4 * 86_400_000L
+        val ranges = strollerRanges()
+        return walks().filter { w ->
+            w.start >= since && w.stroller == 0 && !w.running && w.km >= 1.0 &&
+                w.km / ((w.end - w.start) / 3_600_000.0).coerceAtLeast(0.01) < 7.5 &&
+                ranges.none { overlap(w.start, w.end, it.first, it.second) }
+        }.sortedBy { it.start }
     }
 
     fun saveWalks(list: List<Walk>) {
@@ -254,7 +291,8 @@ class Store(val context: Context) {
     fun remove(id: String) { saveWalks(walks().filter { it.id != id }) }
 
     fun setStroller(id: String, value: Int) {
-        saveWalks(walks().map { if (it.id == id) it.copy(stroller = value) else it })
+        val w = walksRaw().firstOrNull { it.id == id } ?: return
+        answerStroller(w.start, w.end, value)
     }
 
     fun counts(w: Walk) = w.end >= gameStart
