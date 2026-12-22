@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 <color name="fog_v0">#0E1525</color>
-<color name="fog_v1">#0B5FF4</color>
-<color name="fog_v2">#0E6B4F</color>
-<color name="fog_v3">#F0533A</color>
+<color name="fog_v1">#2A1458</color>
+<color name="fog_v2">#141A3C</color>
+<color name="fog_v3">#1A1A1A</color>
+<color name="fog_v4">#CED8DC</color>
+<color name="fog_v5">#E6FF2E</color>
+<color name="fog_v6">#F4F7F8</color>
+<color name="fog_v7">#E9DDFF</color>
 </resources>

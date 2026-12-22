@@ -879,19 +879,24 @@ fun MeTab(
         }
                 "App-Logo" -> {
                     Card {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            AppIcon.logos.forEachIndexed { i, res ->
-                                Column(
-                                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { icon = i; onIcon(i) }.padding(4.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    Image(
-                                        painterResource(res), AppIcon.names[i],
-                                        Modifier.size(58.dp).clip(RoundedCornerShape(15.dp))
-                                            .then(if (icon == i) Modifier.border(3.dp, Blue, RoundedCornerShape(15.dp)) else Modifier),
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(AppIcon.names[i], fontSize = 11.sp, color = if (icon == i) Blue else Muted, textAlign = TextAlign.Center, maxLines = 2)
+                        listOf("Dunkel" to (0..3), "Hell" to (4..7)).forEach { (title, range) ->
+                            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Muted, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                range.forEach { i ->
+                                    val res = AppIcon.logos[i]
+                                    Column(
+                                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { icon = i; onIcon(i) }.padding(4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Image(
+                                            painterResource(res), AppIcon.names[i],
+                                            Modifier.size(58.dp).clip(RoundedCornerShape(15.dp))
+                                                .then(if (icon == i) Modifier.border(3.dp, Purple, RoundedCornerShape(15.dp)) else Modifier),
+                                        )
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(AppIcon.names[i], fontSize = 11.sp, color = if (icon == i) Ink else Muted, fontWeight = if (icon == i) FontWeight.Bold else FontWeight.Normal,
+                                            textAlign = TextAlign.Center, maxLines = 1)
+                                    }
                                 }
                             }
                         }

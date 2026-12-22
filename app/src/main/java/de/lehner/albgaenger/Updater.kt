@@ -123,9 +123,9 @@ class InstallReceiver : BroadcastReceiver() {
 }
 
 object AppIcon {
-    val names = listOf("Gipfelweg", "Google-Blau", "Albgrün", "Abendrot")
-    private val aliases = listOf("IconNachtwanderung", "IconGoogleBlau", "IconAlbgruen", "IconAbendrot")
-    val logos = listOf(R.drawable.logo_v0, R.drawable.logo_v1, R.drawable.logo_v2, R.drawable.logo_v3)
+    val names = listOf("Petrol-Nacht", "Lila-Nacht", "Nachtblau", "Graphit", "Nebel", "Neon-Gelb", "Schnee", "Lavendel")
+    private val aliases = listOf("IconNachtwanderung", "IconGoogleBlau", "IconAlbgruen", "IconAbendrot", "IconV4", "IconV5", "IconV6", "IconV7")
+    val logos = listOf(R.drawable.logo_v0, R.drawable.logo_v1, R.drawable.logo_v2, R.drawable.logo_v3, R.drawable.logo_v4, R.drawable.logo_v5, R.drawable.logo_v6, R.drawable.logo_v7)
 
     fun set(context: Context, variant: Int) {
         val pm = context.packageManager
