@@ -88,8 +88,8 @@ class FormCalc(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
 }
 
 private val ZoneNames = listOf("Luft nach oben", "Fitness halten", "Du wirst fitter", "Sehr viel – gönn dir Ruhe")
-private val ZoneCols = listOf(Color(0xFFCDEFEA), Color(0xFFF1F3F4), Color(0xFFCDF3EC), Color(0xFFFFD9E4))
-private val ZoneInk = listOf(Color(0xFF00756C), Color(0xFF5F6368), Color(0xFF00756C), Color(0xFFC21E52))
+private val ZoneCols = listOf(Color(0xFFE9DDFF), Color(0xFFE3E8EA), Color(0xFFCDF3EC), Color(0xFFFFD9E4))
+private val ZoneInk = listOf(Color(0xFF5B21B6), Color(0xFF5D6E75), Color(0xFF00756C), Color(0xFFC21E52))
 
 @Composable
 fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
@@ -151,8 +151,14 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
                     val bounds = listOf(fhi, 0.15 * ref, -0.15 * ref, -0.50 * ref, flo)
                     for (i in 0 until 4) drawRect(ZoneCols[i], Offset(0f, y(bounds[i])), Size(size.width, y(bounds[i + 1]) - y(bounds[i])))
                 })
-            Column(Modifier.align(Alignment.TopEnd).padding(end = 6.dp, top = 30.dp, bottom = 30.dp).height(120.dp), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.End) {
-                listOf("Luft nach oben", "halten", "fitter", "sehr viel").forEachIndexed { i, t -> Text(t, fontSize = 10.sp, color = ZoneInk[i], fontWeight = FontWeight.Bold) }
+        }
+        // Bereiche als Legende unter dem Diagramm, damit nichts die Kurve verdeckt
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Luft nach oben", "halten", "fitter", "sehr viel").forEachIndexed { i, t ->
+                Row(Modifier.weight(1f).clip(RoundedCornerShape(999.dp)).background(ZoneCols[i]).padding(horizontal = 6.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Text(t, fontSize = 10.sp, color = ZoneInk[i], fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                }
             }
         }
     }
