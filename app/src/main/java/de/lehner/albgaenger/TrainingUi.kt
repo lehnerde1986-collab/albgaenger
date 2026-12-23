@@ -80,7 +80,7 @@ object WalkStart { var requested by mutableStateOf(false) }
 
 // ---------------------------------------------------------------- Reiter „Heute“
 @Composable
-fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -> Unit = {}, walks: List<Walk> = emptyList(), onBio: () -> Unit = {}, last: Walk? = null, onOpen: (String) -> Unit = {}, onStroller: (String, Int) -> Unit = { _, _ -> }) {
+fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -> Unit = {}, walks: List<Walk> = emptyList(), onBio: () -> Unit = {}, last: Walk? = null, onOpen: (String) -> Unit = {}, onStroller: (String, Int) -> Unit = { _, _ -> }, onBadges: () -> Unit = {}) {
     val c = LocalContext.current
     val now = java.time.LocalDateTime.now()
     val hello = when (now.hour) { in 5..10 -> "Guten Morgen"; in 11..17 -> "Hallo"; else -> "Guten Abend" }
@@ -92,7 +92,7 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            HeroHeader(store, progress, walks)
+            HeroHeader(store, progress, walks, onBio)
             if (strollerBackfillDue(c, walks)) GlowButton("👶 Kinderwagen bei alten Touren nachtragen") { Backfill.open = true }
             TodayRings(store)
             Column(
@@ -110,7 +110,7 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SleepTile(Modifier.weight(1f)) { onSleep() }
-                Tile("${remember(walks, Collection.tick) { Collection.earnedCount(store, walks) }}", "Abzeichen gesammelt", GreenTint, GreenDark, Modifier.weight(1f))
+                Tile("${remember(walks, Collection.tick) { Collection.earnedCount(store, walks) }}", "Abzeichen gesammelt", GreenTint, GreenDark, Modifier.weight(1f), onClick = onBadges)
             }
             BioAgeCard(store, walks, onBio)
             BigButton("▶  Los geht's – Spaziergang", Color(0xFF00C2A8)) { WalkStart.requested = true; onWalk() }
@@ -527,7 +527,10 @@ private fun DrawScope.squatFigure(level: Int, k: Float, w: Float, h: Float, floo
 
 // ---------------------------------------------------------------- Kopf der Startseite (Vorschlag B1)
 @Composable
-fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>) {
+fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () -> Unit = {}) {
+    var expand by remember { mutableStateOf("") }
+    fun toggle(k: String) { expand = if (expand == k) "" else k }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     val c = LocalContext.current
     val t = StepsLive.tick
     val today = LocalDate.now()
@@ -580,22 +583,27 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>) {
                     Modifier.drawBehind { drawRoundRect(Neon.copy(alpha = 0.45f), topLeft = Offset(-4.dp.toPx(), -4.dp.toPx()),
                             size = androidx.compose.ui.geometry.Size(size.width + 8.dp.toPx(), size.height + 8.dp.toPx()),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(99.dp.toPx())) }
-                        .clip(RoundedCornerShape(99.dp)).background(Neon).padding(horizontal = 13.dp, vertical = 7.dp),
+                        .clip(RoundedCornerShape(99.dp)).background(Neon).clickable { Haptics.tick(c); toggle("steps") }.padding(horizontal = 13.dp, vertical = 7.dp),
                 ) {
                     Text(if (left > 0) "🚩 noch " + "%,d".format(Locale.GERMANY, left) else "🚩 Gipfel erreicht!",
                         fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                 }
-                HeroChip("🔥 $streak", Color(0xFFFFB36B))
-                HeroChip("Lvl $level", Color(0xFFE3D6FF))
-                if (bio != null) HeroChip("Bio " + "%.1f".format(Locale.GERMANY, bio), Color(0xFF9FF2E6))
+                HeroChip("🔥 $streak", Color(0xFFFFB36B), expand == "streak") { toggle("streak") }
+                HeroChip("Lvl $level ›", Color(0xFFE3D6FF)) { MetricNav.level = true }
+                if (bio != null) HeroChip("Bio " + "%.1f".format(Locale.GERMANY, bio) + " ›", Color(0xFF9FF2E6)) { onBio() }
             }
         }
+    }
+    androidx.compose.animation.AnimatedVisibility(expand == "steps") { MetricQuickCard("steps", store, walks) }
+    androidx.compose.animation.AnimatedVisibility(expand == "streak") { StreakQuickCard(store, walks) }
     }
 }
 
 @Composable
-private fun HeroChip(text: String, color: Color) {
-    Box(Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 11.dp, vertical = 8.dp)) {
+private fun HeroChip(text: String, color: Color, on: Boolean = false, onClick: () -> Unit) {
+    val c = LocalContext.current
+    Box(Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) color.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.14f))
+        .clickable { Haptics.tick(c); onClick() }.padding(horizontal = 11.dp, vertical = 8.dp)) {
         Text(text, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = color)
     }
 }

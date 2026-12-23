@@ -308,7 +308,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                     onOpen = { openWalk = it }, progress = progress, onSplits = { openWalk = it; openSplits = true })
                 4 -> FitnessTab(store, walks, ::connect, onActivities = { tab = 1 }, onNight = { openSleep = it.toString() })
                 5 -> TodayTab(store, progress, onWalk = { tab = 0 }, onSleep = { openSleep = "" }, walks = walks, onBio = { StatsNav.seg = 3; tab = 4 }, last = walks.firstOrNull(), onOpen = { openWalk = it },
-                    onStroller = { id, v -> store.setStroller(id, v); reload() })
+                    onStroller = { id, v -> store.setStroller(id, v); reload() }, onBadges = { tab = 2 })
                 6 -> TrainingTab(store)
                 2 -> BadgesTab(store, walks, progress, onChest = { key -> store.openChest(key); chestTick++ }, tick = profileTick, onOpen = { openWalk = it })
                 else -> MeTab(store, walks, progress, connected, status, update, updateMsg, ::connect, ::sync,
@@ -378,6 +378,20 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                 var shown by remember { mutableStateOf("") }
                 if (openSleep != null) shown = openSleep!!
                 SleepPage(store, shown.takeIf { it.isNotEmpty() }?.let { java.time.LocalDate.parse(it) }, ::connect) { openSleep = null }
+            }
+            androidx.compose.animation.AnimatedVisibility(MetricNav.open != null,
+                enter = androidx.compose.animation.slideInHorizontally { it } + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.slideOutHorizontally { it } + androidx.compose.animation.fadeOut()) {
+                var shown by remember { mutableStateOf("steps") }
+                MetricNav.open?.let { shown = it }
+                androidx.activity.compose.BackHandler { MetricNav.open = null }
+                MetricPage(shown, store, walks) { MetricNav.open = null }
+            }
+            androidx.compose.animation.AnimatedVisibility(MetricNav.level,
+                enter = androidx.compose.animation.slideInHorizontally { it } + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.slideOutHorizontally { it } + androidx.compose.animation.fadeOut()) {
+                androidx.activity.compose.BackHandler { MetricNav.level = false }
+                LevelPage(store, progress) { MetricNav.level = false }
             }
             if (Backfill.open) {
                 androidx.activity.compose.BackHandler { Backfill.open = false }
@@ -1005,7 +1019,8 @@ fun Chip(content: @Composable () -> Unit) {
  * Wird überall in der App verwendet, damit alles einheitlich aussieht.
  */
 @Composable
-fun Tile(value: String, label: String, bg: Color, fg: Color, modifier: Modifier) {
+fun Tile(value: String, label: String, bg: Color, fg: Color, modifier: Modifier, onClick: (() -> Unit)? = null) {
+    val ctx = LocalContext.current
     val top = androidx.compose.ui.graphics.lerp(bg, Color.White, 0.45f)
     val bottom = androidx.compose.ui.graphics.lerp(bg, fg, 0.12f)
     val shape = RoundedCornerShape(22.dp)
@@ -1013,14 +1028,15 @@ fun Tile(value: String, label: String, bg: Color, fg: Color, modifier: Modifier)
         modifier.shadow(6.dp, shape, ambientColor = fg.copy(alpha = 0.25f), spotColor = fg.copy(alpha = 0.25f))
             .clip(shape)
             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, bg, bottom)))
-            .border(1.dp, Color.White.copy(alpha = 0.7f), shape),
+            .border(1.dp, Color.White.copy(alpha = 0.7f), shape)
+            .let { if (onClick != null) it.clickable { Haptics.tick(ctx); onClick() } else it },
     ) {
         // Lichtstreifen oben für den Glanz
         Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
             0f to Color.White.copy(alpha = 0.55f), 0.45f to Color.White.copy(alpha = 0f))))
         Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
             Text(value, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = androidx.compose.ui.graphics.lerp(fg, Ink, 0.45f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label + if (onClick != null) " ›" else "", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = androidx.compose.ui.graphics.lerp(fg, Ink, 0.45f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

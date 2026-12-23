@@ -155,17 +155,17 @@ private fun RingsCard(f: FitCalc) {
     val goal = f.store.dailyGoal
     val s = f.steps(f.today); val a = f.activeMin(f.today); val k = f.kcal(f.today)
     Card {
-        MountainProgress(f.store, s, goal.toLong())
+        Box(Modifier.clickable { MetricNav.open = "steps" }) { MountainProgress(f.store, s, goal.toLong()) }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("$a / $ACTIVE_GOAL", "aktive Minuten", Color(0xFFE9DDFF), Color(0xFF5B21B6), Modifier.weight(1f))
-            Tile("$k / $KCAL_GOAL", "kcal", Color(0xFFF3FFB8), Color(0xFF5E6B00), Modifier.weight(1f))
+            Tile("$a / $ACTIVE_GOAL", "aktive Minuten", Color(0xFFE9DDFF), Color(0xFF5B21B6), Modifier.weight(1f)) { MetricNav.open = "active" }
+            Tile("$k / $KCAL_GOAL", "kcal", Color(0xFFF3FFB8), Color(0xFF5E6B00), Modifier.weight(1f)) { MetricNav.open = "kcal" }
         }
         Spacer(Modifier.height(14.dp))
         Text("Diese Woche", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
         Spacer(Modifier.height(8.dp))
         val monday = f.today.with(DayOfWeek.MONDAY)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().clickable { MetricNav.open = "steps" }, horizontalArrangement = Arrangement.SpaceBetween) {
             (0 until 7).forEach { i ->
                 val d = monday.plusDays(i.toLong())
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -207,7 +207,7 @@ private fun MinutesCard(f: FitCalc) {
     val monday = f.today.with(DayOfWeek.MONDAY)
     val days = (0 until 7).map { monday.plusDays(it.toLong()) }
     val week = days.filter { !it.isAfter(f.today) }.sumOf { f.activeMin(it) }
-    Card {
+    Box(Modifier.clickable { MetricNav.open = "active" }) { Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("BEWEGUNGSMINUTEN DIESE WOCHE", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
@@ -237,6 +237,7 @@ private fun MinutesCard(f: FitCalc) {
             }
         }
         DayLabels(days)
+    }
     }
 }
 
@@ -311,8 +312,8 @@ private fun HistoryCard(f: FitCalc) {
     }
     val sum = bars.sumOf { it.second } * (if (mode == 2) 30 else 1)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Tile("%.1f km".format(Locale.GERMANY, sum.toDouble() / f.store.stepsPerKm), "Strecke", GBlueT, BlueDark, Modifier.weight(1f))
-        Tile(fmt((sum * f.kg * 0.0005).toLong()), "kcal", GYellowT, YellowDark, Modifier.weight(1f))
+        Tile("%.1f km".format(Locale.GERMANY, sum.toDouble() / f.store.stepsPerKm), "Strecke", GBlueT, BlueDark, Modifier.weight(1f)) { MetricNav.open = "km" }
+        Tile(fmt((sum * f.kg * 0.0005).toLong()), "kcal", GYellowT, YellowDark, Modifier.weight(1f)) { MetricNav.open = "kcal" }
     }
 }
 
@@ -499,8 +500,8 @@ private fun BodyCard(f: FitCalc, sleep: Map<LocalDate, Long>?, connect: () -> Un
     }
     val lastNight = sleep?.get(f.today) ?: sleep?.get(f.today.minusDays(1))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Tile(fmt(f.kcal(f.today).toLong()), "kcal heute (aktiv, ca.)", GYellowT, YellowDark, Modifier.weight(1f))
-        Tile(lastNight?.let { "${it / 60} h %02d".format(it % 60) } ?: "–", "Schlaf letzte Nacht", Color(0xFFE5DEFA), Color(0xFF4A2C82), Modifier.weight(1f))
+        Tile(fmt(f.kcal(f.today).toLong()), "kcal heute (aktiv, ca.)", GYellowT, YellowDark, Modifier.weight(1f)) { MetricNav.open = "kcal" }
+        Tile(lastNight?.let { "${it / 60} h %02d".format(it % 60) } ?: "–", "Schlaf letzte Nacht", Color(0xFFE5DEFA), Color(0xFF4A2C82), Modifier.weight(1f)) { MetricNav.open = "sleep" }
     }
 }
 
