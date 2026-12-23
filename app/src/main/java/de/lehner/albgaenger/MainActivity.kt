@@ -286,6 +286,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
             kotlinx.coroutines.delay(60_000)
         }
     }
+    LaunchedEffect(Unit) { PoiFix.load(context); PoiFix.resolve(context); reload() }
     LaunchedEffect(walks) {
         if (store.importDone) { Weather.fetch(context, store, walks); Orte.refresh(context, store, walks) }
     }
@@ -1163,6 +1164,8 @@ fun poiColor(kind: String) = when (kind) {
     "castle" -> Red
     "cave" -> GreenDark
     "tower" -> Blue
+    "plane" -> Purple
+    "church" -> BlueDark
     else -> Color(0xFFE8960A)
 }
 
@@ -1204,6 +1207,8 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBadgeIcon(icon: String,
         "cave" -> { line(5f, 18f, 7f, 11f, 12f, 7f, 17f, 11f, 19f, 18f, 5f, 18f); line(10f, 18f, 10.5f, 14f, 13.5f, 14f, 14f, 18f) }
         "tower" -> { line(10f, 19f, 10.8f, 9f, 13.2f, 9f, 14f, 19f); line(9f, 9f, 15f, 9f); line(10.5f, 9f, 10.5f, 5f, 13.5f, 5f, 13.5f, 9f); line(8f, 19f, 16f, 19f) }
         "view" -> { line(5f, 17f, 9f, 11f, 12f, 14f, 15f, 8f, 19f, 17f, 5f, 17f) }
+        "plane" -> { line(4f, 12f, 20f, 12f); line(12f, 9f, 13f, 12f, 12f, 15f); line(17f, 12f, 18f, 9f); line(6f, 13f, 9f, 13f) }
+        "church" -> { line(12f, 4f, 12f, 8f); line(10f, 6f, 14f, 6f); line(8f, 19f, 8f, 12f, 12f, 8f, 16f, 12f, 16f, 19f, 8f, 19f); line(11f, 19f, 11f, 15f, 13f, 15f, 13f, 19f) }
         "walk" -> { drawCircle(c, 2.4f * u, P(9f, 9f)); drawCircle(c, 2.4f * u, P(15f, 15f)) }
         "stroller" -> { line(5f, 8f, 8f, 8f, 10f, 15f, 18f, 15f); line(12f, 8f, 18f, 15f); drawCircle(c, 1.8f * u, P(10f, 18f), style = st); drawCircle(c, 1.8f * u, P(17f, 18f), style = st) }
         "sun" -> { drawCircle(c, 3.5f * u, P(12f, 12f), style = st); line(12f, 4f, 12f, 6f); line(12f, 18f, 12f, 20f); line(4f, 12f, 6f, 12f); line(18f, 12f, 20f, 12f) }

@@ -449,3 +449,35 @@ object Collection {
 
     fun earnedCount(store: Store, walks: List<Walk>) = entries(store, walks).count { it.state.earned }
 }
+
+// ================================================================ Genaue Lage der Ausflugsziele (einmal nachschlagen)
+
+object PoiFix {
+    private fun prefs(c: Context) = c.getSharedPreferences("poifix", 0)
+
+    fun load(c: Context) {
+        val m = prefs(c).all.mapNotNull { (k, v) -> (v as? String)?.split(",")?.takeIf { it.size == 2 }?.let { k to (it[0].toDouble() to it[1].toDouble()) } }.toMap()
+        Places.applyFixes(m)
+    }
+
+    suspend fun resolve(c: Context) = withContext(Dispatchers.IO) {
+        val p = prefs(c)
+        var changed = false
+        Places.pois.filter { it.osm.isNotEmpty() && !p.contains(it.name) && !p.contains("tried:" + it.name) }.forEach { poi ->
+            val q = "[out:json][timeout:30];${poi.osm}(around:3000,${poi.lat},${poi.lon});out center 5;"
+            val txt = listOf("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")
+                .firstNotNullOfOrNull { Net.get(URL(it), q)?.takeIf { t -> t.trimStart().startsWith("{") } }
+            if (txt == null) return@forEach // später nochmal versuchen
+            val els = JSONObject(txt).optJSONArray("elements")
+            val best = (0 until (els?.length() ?: 0)).mapNotNull { i ->
+                val e = els!!.getJSONObject(i)
+                val la = e.optDouble("lat", e.optJSONObject("center")?.optDouble("lat") ?: Double.NaN)
+                val lo = e.optDouble("lon", e.optJSONObject("center")?.optDouble("lon") ?: Double.NaN)
+                if (la.isNaN() || lo.isNaN()) null else la to lo
+            }.minByOrNull { haversine(it, poi.lat to poi.lon) }
+            if (best != null) { p.edit().putString(poi.name, "${best.first},${best.second}").apply(); changed = true }
+            else p.edit().putBoolean("tried:" + poi.name, true).apply()
+        }
+        if (changed) { load(c); Collection.tick++ }
+    }
+}

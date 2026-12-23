@@ -8,7 +8,8 @@ import kotlin.math.floor
 import kotlin.math.max
 
 data class Village(val name: String, val lat: Double, val lon: Double, val color: Long, val radiusM: Double = 700.0)
-data class Poi(val name: String, val lat: Double, val lon: Double, val kind: String)
+/** Ausflugsziel. [osm] = Overpass-Filter, mit dem die App die genaue Lage einmal nachschlägt; [radiusM] = wie nah man kommen muss. */
+data class Poi(val name: String, val lat: Double, val lon: Double, val kind: String, val radiusM: Double = 150.0, val osm: String = "")
 
 object Places {
     // Die vier Ortsteile von Sonnenbühl (Ortsmitte laut OpenStreetMap)
@@ -20,14 +21,29 @@ object Places {
     )
 
     // Ausflugsziele für den Stempelpass
-    val pois = listOf(
+    private val base = listOf(
         Poi("Bärenhöhle", 48.37087, 9.21520, "cave"),
         Poi("Nebelhöhle", 48.41719, 9.22094, "cave"),
         Poi("Schloss Lichtenstein", 48.40667, 9.25831, "castle"),
         Poi("Traifelberg", 48.40806, 9.27592, "view"),
         Poi("Roßbergturm", 48.41788, 9.14287, "tower"),
         Poi("Wackerstein", 48.43215, 9.21849, "secret"),
+        // Rund um Münsingen-Dottingen
+        Poi("Segelflugplatz Eisberg", 48.4115, 9.4420, "plane", 450.0, "nwr[\"aeroway\"=\"aerodrome\"]"),
+        Poi("Georgskirche Dottingen", 48.4395, 9.4460, "church", 120.0, "nwr[\"amenity\"=\"place_of_worship\"]"),
+        Poi("Höhnriß-Neuben", 48.4430, 9.4455, "view", 350.0, "nwr[\"name\"~\"Höhnriß\"]"),
+        Poi("Burgruine Hohenwittlingen", 48.4630, 9.4400, "castle", 150.0, "nwr[\"name\"~\"Hohenwittlingen\"]"),
+        Poi("Schloss Münsingen", 48.4130, 9.4948, "castle", 120.0, "nwr[\"name\"~\"Schloss\"][\"historic\"]"),
+        Poi("Beutenlay", 48.4040, 9.4960, "view", 450.0, "nwr[\"name\"~\"Beutenlay\"]"),
+        Poi("Biosphärenzentrum", 48.4093, 9.5240, "tower", 150.0, "nwr[\"name\"~\"Biosphärenzentrum\"]"),
+        Poi("Altes Lager", 48.4167, 9.5361, "castle", 350.0, "nwr[\"name\"~\"Altes Lager\"]"),
+        Poi("Gänsewag", 48.4300, 9.5450, "view", 200.0, "nwr[\"name\"~\"Gänsewag\"]"),
+        Poi("Gruorn", 48.4494, 9.5038, "church", 200.0, "nwr[\"name\"~\"Stephanus|Schulhaus\"]"),
     )
+    /** Ausflugsziele, mit nachgeschlagener genauer Lage, sobald vorhanden. */
+    var pois = base
+        private set
+    fun applyFixes(fix: Map<String, Pair<Double, Double>>) { pois = base.map { p -> fix[p.name]?.let { p.copy(lat = it.first, lon = it.second) } ?: p } }
     const val SECRET_REVEAL_M = 1000.0
 
     /** Verbindungen zwischen den Ortsteilen fürs Abzeichen „Rund um Sonnenbühl“. */
@@ -116,7 +132,7 @@ class Progress(private val store: Store, val walks: List<Walk>, chestTick: Int =
             r.forEach { (lat, lon) -> if (cells.add(Places.cellOf(lat, lon))) fresh++ }
             if (fresh > 0) newCellsByDay[day] = (newCellsByDay[day] ?: 0) + fresh
             Places.pois.forEach { p ->
-                if (p.name !in st && r.any { haversine(it, p.lat to p.lon) <= Places.STAMP_RADIUS_M }) {
+                if (p.name !in st && r.any { haversine(it, p.lat to p.lon) <= p.radiusM }) {
                     st[p.name] = w.start
                     stampWalk[p.name] = w.id
                     stampsByDay.getOrPut(day) { mutableListOf() }.add(p.name)
@@ -169,7 +185,7 @@ class Progress(private val store: Store, val walks: List<Walk>, chestTick: Int =
         walks.filter { store.counts(it) && it.hasRoute }.forEach { w ->
             val r = store.route(w.id)
             val d = Instant.ofEpochMilli(w.start).atZone(zone).toLocalDate()
-            Places.pois.forEach { p -> if (r.any { haversine(it, p.lat to p.lon) <= Places.STAMP_RADIUS_M }) m.getOrPut(p.name) { mutableSetOf() }.add(d) }
+            Places.pois.forEach { p -> if (r.any { haversine(it, p.lat to p.lon) <= p.radiusM }) m.getOrPut(p.name) { mutableSetOf() }.add(d) }
         }
         m.mapValues { it.value.size }
     }
