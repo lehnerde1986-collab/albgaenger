@@ -393,6 +393,10 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                 androidx.activity.compose.BackHandler { MetricNav.level = false }
                 LevelPage(store, progress) { MetricNav.level = false }
             }
+            if (YearNav.open) {
+                androidx.activity.compose.BackHandler { YearNav.open = false }
+                YearReview(store, walks, progress) { YearNav.open = false }
+            }
             if (Backfill.open) {
                 androidx.activity.compose.BackHandler { Backfill.open = false }
                 StrollerBackfill(store, walks) { Backfill.open = false; reload() }
@@ -418,53 +422,29 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
     val cells = progress.discovered.size
     val streak = store.streak(walks)
     val last = walks.firstOrNull()
-    val overlay = remember { FogOverlay() }
-    var centered by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
-    var mapRef by remember { mutableStateOf<MapView?>(null) }
     fun centerOnMe() {
-        currentLocation(ctx) { loc ->
-            if (loc != null) {
-                overlay.me = GeoPoint(loc.first, loc.second)
-                mapRef?.let { m -> m.controller.setZoom(16.0); m.controller.setCenter(overlay.me); m.invalidate() }
-            }
-        }
+        currentLocation(ctx) { loc -> if (loc != null) { NeonCam.me = loc; NeonCam.center(loc.first, loc.second); NeonCam.scale = NeonCam.scale.coerceAtLeast(0.5f) } }
     }
     val locPerm = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { r ->
         if (r.values.any { it }) centerOnMe()
     }
-    LaunchedEffect(mapRef) {
-        if (mapRef == null) return@LaunchedEffect
-        centered = true
+    LaunchedEffect(Unit) {
         val ok = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (ok) centerOnMe() else locPerm.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION))
+        if (!ok) locPerm.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION))
     }
 
     Box(Modifier.fillMaxSize()) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { c -> createMap(c).also { it.overlays.add(overlay); mapRef = it } },
-            update = { map: MapView ->
-                overlay.gameRoutes = walks.filter { it.hasRoute }.map { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } }
-                overlay.oldRoutes = emptyList()
-                overlay.fogColor = android.graphics.Color.TRANSPARENT // kein Nebel mehr
-                val lastWithRoute = walks.firstOrNull { it.hasRoute }
-                overlay.latest = if (Live.since != 0L && Live.pts.size > 1) Live.pts.map { GeoPoint(it.first, it.second) }
-                    else lastWithRoute?.let { w -> store.route(w.id).map { GeoPoint(it.first, it.second) } } ?: emptyList()
-                overlay.pois = Places.pois.filter { it.kind != "secret" || progress.secretRevealed }.map { it to (it.name in progress.stamps) }
-                overlay.avatar = if (tick >= 0) AvatarCache.get(store) else null
-                if (!centered && overlay.latest.size > 1) {
-                    centered = true
-                    val box = BoundingBox.fromGeoPoints(overlay.latest)
-                    map.post { map.zoomToBoundingBox(box.increaseByScale(1.6f), false) }
-                }
-                map.invalidate()
-            },
-        )
+        NeonMap(store, walks, progress)
+        Box(
+            Modifier.align(Alignment.CenterEnd).padding(end = edge() + 4.dp).size(46.dp).clip(CircleShape).background(Color(0xCC0E1230))
+                .border(1.5.dp, Neon, CircleShape).clickable { centerOnMe() },
+            contentAlignment = Alignment.Center,
+        ) { Text("◎", fontSize = 22.sp, color = Neon, fontWeight = FontWeight.Bold) }
 
         Text(
-            "© OpenStreetMap-Mitwirkende", fontSize = 10.sp, color = Muted,
+            "© OpenStreetMap-Mitwirkende", fontSize = 10.sp, color = Color(0xFF8A92C0),
             modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 12.dp, bottom = 92.dp),
         )
 
