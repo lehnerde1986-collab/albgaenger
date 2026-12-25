@@ -56,6 +56,8 @@ object Tracker {
     fun setAutoPause(c: Context, v: Boolean) = prefs(c).edit().putBoolean("autoPause", v).apply()
     /** Nach langer Pause die Aufnahme automatisch beenden. */
     fun autoEnd(c: Context) = prefs(c).getBoolean("autoEnd", true)
+    fun announce(c: Context) = prefs(c).getBoolean("announce", true)
+    fun setAnnounce(c: Context, v: Boolean) = prefs(c).edit().putBoolean("announce", v).apply()
     fun setAutoEnd(c: Context, v: Boolean) = prefs(c).edit().putBoolean("autoEnd", v).apply()
     const val PAUSE_SECS = 3
     const val END_MIN = 5
@@ -166,6 +168,7 @@ class TrackService : Service(), android.hardware.SensorEventListener {
     private var pausedAt = 0L
     private var pausedTotal = 0L
     private var pausePos: Pair<Double, Double>? = null
+    private var announcer: Announcer? = null
 
     private val callback = object : LocationCallback() {
         override fun onLocationResult(res: LocationResult) {
@@ -187,7 +190,10 @@ class TrackService : Service(), android.hardware.SensorEventListener {
                     return@forEach
                 }
                 if (prev != null && d < 5.0) return@forEach        // Zittern im Stand ignorieren
-                if (prev != null) { meters += d; lastMoveAt = System.currentTimeMillis(); stillAt = 0L }
+                if (prev != null) {
+                    meters += d; lastMoveAt = System.currentTimeMillis(); stillAt = 0L
+                    announcer?.update(meters, (System.currentTimeMillis() - since - pausedTotal) / 1000)
+                }
                 last = p
                 file?.appendText("%.6f,%.6f,%d,%s;".format(java.util.Locale.US, p.first, p.second, l.time, if (l.hasAltitude()) "%.1f".format(java.util.Locale.US, l.altitude) else ""))
             }
@@ -274,6 +280,7 @@ class TrackService : Service(), android.hardware.SensorEventListener {
         since = System.currentTimeMillis()
         lastMoveAt = since
         meters = 0.0
+        announcer?.stop(); announcer = Announcer(this).also { it.start() }
         file = File(Tracker.dir(this), "$since.part")
         Tracker.prefs(this).edit().putLong("since", since).putFloat("meters", 0f).putBoolean("manual", manual).apply()
         val n = note()
@@ -308,6 +315,7 @@ class TrackService : Service(), android.hardware.SensorEventListener {
     }
 
     private fun finish() {
+        announcer?.stop(); announcer = null
         handler.removeCallbacks(watchdog)
         handler.removeCallbacks(pauseCheck)
         try { getSystemService(android.hardware.SensorManager::class.java).unregisterListener(this) } catch (_: Exception) { }

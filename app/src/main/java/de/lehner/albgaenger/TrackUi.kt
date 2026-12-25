@@ -249,6 +249,16 @@ fun TrackSettings() {
     // Pause und Ende einstellen
     var pause by remember { mutableStateOf(Tracker.autoPause(c)) }
     var end by remember { mutableStateOf(Tracker.autoEnd(c)) }
+    var talk by remember { mutableStateOf(Tracker.announce(c)) }
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Ansage jeden Kilometer", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Text("Strecke, Gesamtzeit, letzter Kilometer, Puls (wenn da) und Schritte bis zum Tagesziel – über Kopfhörer oder Lautsprecher", fontSize = 13.sp, color = Muted)
+            }
+            Switch(talk, { talk = it; Tracker.setAnnounce(c, it); Haptics.tick(c) }, colors = SwitchDefaults.colors(checkedTrackColor = Green))
+        }
+    }
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
