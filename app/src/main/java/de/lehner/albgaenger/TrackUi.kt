@@ -254,7 +254,7 @@ fun TrackSettings() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Ansage jeden Kilometer", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
-                Text("Strecke, Gesamtzeit, letzter Kilometer, Puls (wenn da) und Schritte bis zum Tagesziel – über Kopfhörer oder Lautsprecher", fontSize = 13.sp, color = Muted)
+                Text("Strecke, Gesamtzeit, letzter Kilometer, Schritte bis zum Tagesziel und ein paar motivierende Worte – über Kopfhörer oder Lautsprecher", fontSize = 13.sp, color = Muted)
             }
             Switch(talk, { talk = it; Tracker.setAnnounce(c, it); Haptics.tick(c) }, colors = SwitchDefaults.colors(checkedTrackColor = Green))
         }

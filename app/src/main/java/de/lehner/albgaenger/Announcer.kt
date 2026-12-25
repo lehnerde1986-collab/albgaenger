@@ -14,7 +14,7 @@ import java.util.Locale
 
 /**
  * Ansage nach jedem Kilometer während einer eigenen Aufnahme: Strecke, Gesamtzeit, Zeit für den letzten Kilometer,
- * Puls (nur wenn ein frischer Wert da ist) und die Schritte bis zum Tagesziel. Läuft über Kopfhörer oder Lautsprecher,
+ * die Schritte bis zum Tagesziel. Läuft über Kopfhörer oder Lautsprecher,
  * Musik wird währenddessen leiser.
  */
 class Announcer(private val c: Context) {
@@ -28,8 +28,9 @@ class Announcer(private val c: Context) {
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attrs).build()
 
     fun start() {
-        done = 0; lastKmSecs = 0
+        done = 0; lastKmSecs = 0; prevSplit = 0
         if (!Tracker.announce(c)) return
+        CoroutineScope(Dispatchers.Default).launch { record = try { Store(c).walks().maxOfOrNull { it.km } ?: 0.0 } catch (_: Exception) { 0.0 } }
         tts = TextToSpeech(c) { st ->
             if (st == TextToSpeech.SUCCESS) {
                 tts?.language = Locale.GERMANY
@@ -55,7 +56,6 @@ class Announcer(private val c: Context) {
         lastKmSecs = movingSecs
         CoroutineScope(Dispatchers.Default).launch {
             val store = Store(c)
-            val hr = try { Health(c, store).latestHeartRate()?.takeIf { java.time.Duration.between(it.second, java.time.Instant.now()).seconds <= 120 }?.first } catch (_: Exception) { null }
             val today = LocalDate.now()
             val steps = store.stepsOn(today).toLong(); val goal = store.goalOn(today).toLong()
             val parts = mutableListOf(
@@ -63,11 +63,40 @@ class Announcer(private val c: Context) {
                 "Gesamtzeit ${dur(movingSecs)}.",
                 "Letzter Kilometer ${dur(split)}.",
             )
-            if (hr != null) parts += "Puls $hr."
             parts += if (steps < goal) "Noch ${say(goal - steps)} Schritte bis zum Tagesziel." else "Tagesziel geschafft, ${say(steps - goal)} Schritte drüber."
+            motivation(km, split, steps, goal)?.let { parts += it }
+            prevSplit = split
             speak(parts.joinToString(" "))
         }
     }
+
+    private var prevSplit = 0L
+    private var record = 0.0
+    private var stepsAtStart = 0L
+    private val calm = listOf("Läuft gut, weiter so.", "Schönes Tempo.", "Du bist gut unterwegs.", "Weiter so, Kilometer für Kilometer.", "Stark, bleib dran.")
+
+    /** Motivation passend zur Lage: dezent, wenn alles läuft – lauter, wenn ein Meilenstein nah ist. */
+    private fun motivation(km: Int, split: Long, steps: Long, goal: Long): String? {
+        val m = mutableListOf<String>()
+        // Rekord-Strecke
+        if (record > 0 && km.toDouble() > record && km - 1 <= record) m += "Neuer Rekord! So weit warst du noch nie – Wahnsinn!"
+        else if (record > 0 && record - km in 0.0..1.0 && record >= 3) m += "Nur noch %s bis zu deiner längsten Tour – hol sie dir!".format(dist(record - km))
+        // Strecken-Abzeichen
+        val next = Distances.kms.firstOrNull { it > km }
+        if (km in Distances.kms) m += "$km Kilometer geschafft! Das zählt fürs Abzeichen. Klasse!"
+        else if (next != null && next - km == 1 && km >= 3) m += "Noch ein Kilometer bis $next – das gibt was fürs Abzeichen. Komm, gib Gas!"
+        // Tagesziel
+        val stepsBefore = steps - 1300
+        if (steps >= goal && stepsBefore < goal) m += "Tagesziel geknackt! Super gemacht!"
+        else if (steps < goal && goal - steps <= 1500) m += "Das Tagesziel ist zum Greifen nah. Dranbleiben!"
+        if (m.isNotEmpty()) return m.take(2).joinToString(" ")
+        // Tempo
+        if (prevSplit > 0 && split < prevSplit - 10) return "${split.let { prevSplit - it }} Sekunden schneller als der Kilometer davor. Stark!"
+        if (prevSplit > 0 && split > prevSplit + 60) return "Ruhig weiter, jeder Schritt zählt."
+        return if (km % 2 == 0) calm[(km / 2) % calm.size] else null
+    }
+
+    private fun dist(k: Double): String = if (k < 1) "${((k * 1000) / 50).toInt() * 50} Meter" else "%.1f Kilometer".format(Locale.GERMANY, k).replace(",0 ", " ")
 
     private fun speak(t: String) {
         am.requestAudioFocus(focus)
