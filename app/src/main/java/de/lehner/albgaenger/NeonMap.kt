@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -216,7 +217,7 @@ fun NeonMap(store: Store, walks: List<Walk>, progress: Progress, modifier: Modif
             val dot = fill(0xFFE6FF2E.toInt()); val ring = line(0xFF1E2A33.toInt())
         }
     }
-    Box(modifier.fillMaxSize().background(Color(0xFF0E1230))) {
+    Box(modifier.fillMaxSize().clipToBounds().background(Color(0xFF0E1230))) {
         Canvas(
             Modifier.fillMaxSize()
                 .pointerInput(Unit) {
@@ -333,12 +334,13 @@ fun NeonRouteMap(store: Store, w: Walk, modifier: Modifier = Modifier, tilt: Flo
             line(0xFF39418A.toInt()), line(0xFF4A5296.toInt()), line(0xFF8C93D6.toInt()), fill(0xFF3B2A7A.toInt()), fill(0xFF8E6BFF.toInt()),
             line(col), line((col and 0x00FFFFFF) or 0x55000000), fill(0xFFE6FF2E.toInt()), line(0xFF1E2A33.toInt()), fill(0xFFFF4FB0.toInt()))
     }
-    Box(modifier.background(Color(0xFF0E1230))) {
-        Canvas(Modifier.fillMaxSize().graphicsLayer { rotationX = tilt; cameraDistance = 14f * density; scaleX = 1.3f; scaleY = 1.2f }) {
+    Box(modifier.clipToBounds().background(Color(0xFF0E1230))) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { rotationX = tilt; cameraDistance = 14f * density; scaleX = 1.25f; scaleY = 1.15f; translationY = size.height * 0.04f }) {
             if (v < 0) return@Canvas
             val cv = drawContext.canvas.nativeCanvas
             val x0 = NeonMapData.x(minLo); val x1 = NeonMapData.x(maxLo); val y0 = NeonMapData.y(maxLa); val y1 = NeonMapData.y(minLa)
-            val s = minOf(size.width / ((x1 - x0) * 1.35f).coerceAtLeast(50f), size.height / ((y1 - y0) * 1.35f).coerceAtLeast(50f))
+            // Route mit großzügigem Rand einpassen (wegen der Schräge oben etwas mehr Platz)
+            val s = minOf(size.width / ((x1 - x0) * 1.7f).coerceAtLeast(50f), size.height / ((y1 - y0) * 1.9f).coerceAtLeast(50f))
             val px = 1f / s
             cv.save(); cv.translate(size.width / 2, size.height / 2); cv.scale(s, s); cv.translate(-(x0 + x1) / 2, -(y0 + y1) / 2)
             val (i0, j0) = NeonMapData.tileOf(minLa - 0.02, minLo - 0.03); val (i1, j1) = NeonMapData.tileOf(maxLa + 0.02, maxLo + 0.03)
