@@ -31,9 +31,11 @@ class Announcer(private val c: Context) {
         done = 0; lastKmSecs = 0; prevSplit = 0
         if (!Tracker.announce(c)) return
         CoroutineScope(Dispatchers.Default).launch { record = try { Store(c).walks().maxOfOrNull { it.km } ?: 0.0 } catch (_: Exception) { 0.0 } }
-        tts = TextToSpeech(c) { st ->
+        val engine = Voices.engine(c)
+        val listener = TextToSpeech.OnInitListener { st ->
             if (st == TextToSpeech.SUCCESS) {
                 tts?.language = Locale.GERMANY
+                tts?.let { Voices.apply(c, it) }
                 tts?.setAudioAttributes(attrs)
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(id: String?) {}
@@ -43,6 +45,7 @@ class Announcer(private val c: Context) {
                 ready = true
             }
         }
+        tts = if (engine != null) TextToSpeech(c, listener, engine) else TextToSpeech(c, listener)
     }
 
     fun stop() { try { tts?.shutdown() } catch (_: Exception) { }; tts = null; ready = false }
@@ -114,4 +117,37 @@ class Announcer(private val c: Context) {
 
     /** Schritte gerundet, damit es sich gut anhört (z. B. 3.200 statt 3.187). */
     private fun say(n: Long) = if (n >= 1000) ((n + 50) / 100 * 100).toString() else n.toString()
+}
+
+/** Auswahl der Stimme: gespeicherte Stimme, sonst möglichst eine weibliche deutsche Stimme, die ohne Internet geht. */
+object Voices {
+    private fun prefs(c: Context) = c.getSharedPreferences("voice", 0)
+    fun engine(c: Context): String? = prefs(c).getString("engine", null)
+    fun name(c: Context): String? = prefs(c).getString("name", null)
+    fun set(c: Context, engine: String?, name: String) = prefs(c).edit().putString("engine", engine).putString("name", name).apply()
+
+    private val femaleGoogle = listOf("x-deb", "x-dea", "x-nfh", "x-dee")
+    private val maleGoogle = listOf("x-deg", "x-def", "x-deh")
+    /** Grobe Schätzung am Namen: true = weiblich, false = männlich, null = unbekannt. */
+    fun female(v: android.speech.tts.Voice): Boolean? {
+        val n = v.name.lowercase()
+        return when {
+            "female" in n || femaleGoogle.any { it in n } || Regex("smtf\\d").containsMatchIn(n) -> true
+            "male" in n || maleGoogle.any { it in n } || Regex("smtm\\d").containsMatchIn(n) -> false
+            else -> null
+        }
+    }
+
+    fun german(t: TextToSpeech): List<android.speech.tts.Voice> = try {
+        t.voices.orEmpty().filter { it.locale.language == "de" && !it.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) }
+            .sortedWith(compareBy({ it.isNetworkConnectionRequired }, { female(it) != true }, { it.name }))
+    } catch (_: Exception) { emptyList() }
+
+    fun apply(c: Context, t: TextToSpeech) {
+        val all = german(t)
+        val chosen = name(c)?.let { n -> all.firstOrNull { it.name == n } }
+            ?: all.firstOrNull { female(it) == true && !it.isNetworkConnectionRequired }
+            ?: all.firstOrNull { !it.isNetworkConnectionRequired }
+        if (chosen != null) t.voice = chosen
+    }
 }

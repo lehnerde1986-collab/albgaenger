@@ -1,5 +1,7 @@
 package de.lehner.albgaenger
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -258,6 +260,7 @@ fun TrackSettings() {
             }
             Switch(talk, { talk = it; Tracker.setAnnounce(c, it); Haptics.tick(c) }, colors = SwitchDefaults.colors(checkedTrackColor = Green))
         }
+        if (talk) VoicePicker()
     }
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -316,5 +319,67 @@ private fun PermLine(label: String, ok: Boolean) {
         }
         Spacer(Modifier.width(10.dp))
         Text(label, fontSize = 14.sp, color = Ink, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+
+/** Stimme für die Ansagen auswählen, mit Probe hören. */
+@Composable
+fun VoicePicker() {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    var engine by remember { mutableStateOf(Voices.engine(c)) }
+    var sel by remember { mutableStateOf(Voices.name(c)) }
+    var tts by remember { mutableStateOf<android.speech.tts.TextToSpeech?>(null) }
+    var voices by remember { mutableStateOf<List<android.speech.tts.Voice>>(emptyList()) }
+    var engines by remember { mutableStateOf<List<android.speech.tts.TextToSpeech.EngineInfo>>(emptyList()) }
+    androidx.compose.runtime.DisposableEffect(open, engine) {
+        var t: android.speech.tts.TextToSpeech? = null
+        if (open) {
+            val l = android.speech.tts.TextToSpeech.OnInitListener { st ->
+                if (st == android.speech.tts.TextToSpeech.SUCCESS) {
+                    t?.language = java.util.Locale.GERMANY
+                    voices = t?.let { Voices.german(it) }.orEmpty(); engines = t?.engines.orEmpty()
+                    if (sel == null) voices.firstOrNull { Voices.female(it) == true && !it.isNetworkConnectionRequired }?.let { sel = it.name }
+                }
+            }
+            t = if (engine != null) android.speech.tts.TextToSpeech(c, l, engine) else android.speech.tts.TextToSpeech(c, l)
+            tts = t
+        }
+        onDispose { try { t?.shutdown() } catch (_: Exception) { } }
+    }
+    Spacer(Modifier.padding(top = 10.dp))
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White).clickable { open = !open }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Stimme", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Text(if (sel != null) "Ausgewählt ✓ · antippen zum Ändern" else "Automatisch: weibliche Stimme", fontSize = 13.sp, color = Muted)
+        }
+        FoldArrow(open)
+    }
+    if (open) {
+        if (engines.size > 1) Row(Modifier.padding(top = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            engines.forEach { e ->
+                val on = (engine ?: tts?.defaultEngine) == e.name
+                Text(e.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else Ink,
+                    modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) Ink else Color.White).clickable { engine = e.name; voices = emptyList() }.padding(horizontal = 12.dp, vertical = 7.dp))
+            }
+        }
+        if (voices.isEmpty()) Text("Stimmen werden geladen …", fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
+        voices.forEachIndexed { i, v ->
+            val on = sel == v.name
+            Row(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Color(0xFFFFD9EE) else Color.White)
+                .clickable { sel = v.name; Voices.set(c, engine ?: tts?.defaultEngine, v.name); Haptics.tick(c) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Stimme ${i + 1}" + when (Voices.female(v)) { true -> " · weiblich"; false -> " · männlich"; else -> "" } + if (on) " ✓" else "",
+                        fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
+                    Text(if (v.isNetworkConnectionRequired) "braucht Internet" else "geht auch offline", fontSize = 12.sp, color = Muted)
+                }
+                Text("▶ Probe", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+                    modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable {
+                        tts?.let { t -> t.voice = v; t.speak("4 Kilometer geschafft. Schönes Tempo, weiter so!", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "probe") }
+                    }.padding(horizontal = 12.dp, vertical = 7.dp))
+            }
+        }
     }
 }
