@@ -356,10 +356,12 @@ object WeighReminder {
 
     fun check(context: Context, store: Store) {
         val now = java.time.LocalDateTime.now()
-        if (now.dayOfWeek != java.time.DayOfWeek.SUNDAY) return
         if (now.hour * 60 + now.minute < store.reminderHour * 60 + store.reminderMinute) return
         val day = now.toLocalDate().toString()
-        if (store.lastReminderDay == day || !store.weighInDue) return
+        if (store.lastReminderDay == day || store.weights.isEmpty()) return
+        // Der Coach entscheidet, wann sich Wiegen lohnt (bei Plateau auch mal 2–4 Wochen Pause)
+        val plan = WeighCoach.plan(context, store, store.walks())
+        if (plan.weighedToday || plan.bestDay.isAfter(now.toLocalDate())) return
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
         val nm = context.getSystemService(android.app.NotificationManager::class.java)
@@ -371,8 +373,9 @@ object WeighReminder {
         val last = store.weights.lastOrNull()?.kg
         val n = android.app.Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_fg_v0)
-            .setContentTitle("Wiegetag!")
-            .setContentText(if (last != null) "Zuletzt %.1f kg. Mal schauen, was diese Woche gebracht hat.".format(Locale.GERMANY, last) else "Trag dein Gewicht ein.")
+            .setContentTitle("⚖️ Heute lohnt sich das Wiegen")
+            .setContentText(plan.message.ifBlank { if (last != null) "Zuletzt %.1f kg.".format(Locale.GERMANY, last) else "Trag dein Gewicht ein." })
+            .setStyle(android.app.Notification.BigTextStyle().bigText(plan.message))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

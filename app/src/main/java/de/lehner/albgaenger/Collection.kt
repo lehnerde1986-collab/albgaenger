@@ -195,6 +195,18 @@ object Weather {
 }
 
 object Net {
+    /** JSON senden (POST oder PATCH), optional mit Anmeldung. */
+    fun json(url: URL, body: String, auth: String? = null, method: String = "POST"): String? = try {
+        val con = url.openConnection() as HttpURLConnection
+        con.connectTimeout = 15_000; con.readTimeout = 60_000
+        if (method == "PATCH") { con.requestMethod = "POST"; con.setRequestProperty("X-HTTP-Method-Override", "PATCH") } else con.requestMethod = method
+        con.doOutput = true
+        con.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        if (auth != null) con.setRequestProperty("Authorization", auth)
+        con.outputStream.use { it.write(body.toByteArray()) }
+        if (con.responseCode in 200..299) con.inputStream.bufferedReader().use { it.readText() } else null
+    } catch (_: Exception) { null }
+
     fun get(url: URL, body: String? = null): String? = try {
         val con = url.openConnection() as HttpURLConnection
         con.connectTimeout = 20_000; con.readTimeout = 90_000
@@ -444,6 +456,7 @@ object Collection {
             if (g.orte.isNotEmpty() && g.orte.all { Orte.result[it.id]?.crossed == true })
                 out += Entry("G${g.name}", g.name, "Alle Ortsteile durchquert", TierState(4, 0, 1, 0, 0), "home")
         }
+        out += WeighCoach.badges(store.context, store)
         return out
     }
 

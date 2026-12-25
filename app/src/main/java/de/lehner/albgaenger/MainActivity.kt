@@ -311,6 +311,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                 5 -> TodayTab(store, progress, onWalk = { tab = 0 }, onSleep = { openSleep = "" }, walks = walks, onBio = { StatsNav.seg = 3; tab = 4 }, last = walks.firstOrNull(), onOpen = { openWalk = it },
                     onStroller = { id, v -> store.setStroller(id, v); reload() }, onBadges = { tab = 2 })
                 6 -> TrainingTab(store)
+                7 -> WeighTab(store, walks, progress)
                 2 -> BadgesTab(store, walks, progress, onChest = { key -> store.openChest(key); chestTick++ }, tick = profileTick, onOpen = { openWalk = it })
                 else -> MeTab(store, walks, progress, connected, status, update, updateMsg, ::connect, ::sync,
                     onIcon = { v -> store.iconVariant = v; AppIcon.set(context, v) },
@@ -406,7 +407,11 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
             var roundTick by remember { mutableIntStateOf(0) }
             if (store.roundUpPending && roundTick >= 0) RoundUpDialog(store) { store.roundUpPending = false; roundTick++ }
             if (showProfile) ProfileDialog(store, onDone = { showProfile = false; profileTick++ }, onDismiss = { showProfile = false; profileTick++ })
-            if (showWeigh) WeightDialog(store, onDone = { showWeigh = false; profileTick++ }, onDismiss = { showWeigh = false })
+            if (showWeigh) { showWeigh = false; WeighNav.open = true }
+            if (WeighNav.open) {
+                androidx.activity.compose.BackHandler { WeighNav.open = false }
+                WeighIn(store, walks) { WeighNav.open = false; profileTick++; reload() }
+            }
         }
     }
 }
@@ -950,12 +955,13 @@ fun Card(bg: Color = CardBg, content: @Composable () -> Unit) {
 @Composable
 fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
     val items = listOf(
-        Triple("Heute", Icons.Filled.Home, 5), Triple("Karte", Icons.Filled.Place, 0),
+        Triple("Heute", Icons.Filled.Home, 5), Triple("Wiegen", Icons.Filled.Place, 7),
         Triple("Training", Icons.Filled.Star, 6), Triple("Statistik", Icons.Filled.Favorite, 4),
         Triple("Ich", Icons.Filled.Person, 3),
     )
     // Abzeichen gehören zur Karte, Aktivitäten zur Statistik
-    val sel = when (tab) { 2 -> 0; 1 -> 4; else -> tab }
+    // Karte und Abzeichen erreicht man über „Heute“, Aktivitäten über die Statistik
+    val sel = when (tab) { 0, 2 -> 5; 1 -> 4; else -> tab }
     val navCtx = LocalContext.current
     Row(
         modifier.navigationBarsPadding().padding(start = edge(), end = edge(), bottom = 16.dp).fillMaxWidth().height(72.dp)
@@ -975,12 +981,14 @@ fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
                     ) {
                         if (i == 4) PulseRing(24.dp)
                         else if (i == 6) Dumbbell(22.dp, Ink)
+                        else if (i == 7) ScaleIcon(22.dp, Ink)
                         else Icon(icon, null, tint = Ink, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(label, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
                     }
                 } else if (i == 4) PulseRing(28.dp)
                 else if (i == 6) Dumbbell(28.dp, t.strong)
+                else if (i == 7) ScaleIcon(26.dp, t.strong)
                 else Icon(icon, label, tint = t.strong, modifier = Modifier.size(26.dp))
             }
         }
@@ -1207,6 +1215,7 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBadgeIcon(icon: String,
         "cave" -> { line(5f, 18f, 7f, 11f, 12f, 7f, 17f, 11f, 19f, 18f, 5f, 18f); line(10f, 18f, 10.5f, 14f, 13.5f, 14f, 14f, 18f) }
         "tower" -> { line(10f, 19f, 10.8f, 9f, 13.2f, 9f, 14f, 19f); line(9f, 9f, 15f, 9f); line(10.5f, 9f, 10.5f, 5f, 13.5f, 5f, 13.5f, 9f); line(8f, 19f, 16f, 19f) }
         "view" -> { line(5f, 17f, 9f, 11f, 12f, 14f, 15f, 8f, 19f, 17f, 5f, 17f) }
+        "scale" -> { line(5f, 7f, 19f, 7f, 19f, 19f, 5f, 19f, 5f, 7f); line(9f, 12f, 12f, 10f, 15f, 12f); line(12f, 13f, 13.5f, 10.5f) }
         "plane" -> { line(4f, 12f, 20f, 12f); line(12f, 9f, 13f, 12f, 12f, 15f); line(17f, 12f, 18f, 9f); line(6f, 13f, 9f, 13f) }
         "church" -> { line(12f, 4f, 12f, 8f); line(10f, 6f, 14f, 6f); line(8f, 19f, 8f, 12f, 12f, 8f, 16f, 12f, 16f, 19f, 8f, 19f); line(11f, 19f, 11f, 15f, 13f, 15f, 13f, 19f) }
         "walk" -> { drawCircle(c, 2.4f * u, P(9f, 9f)); drawCircle(c, 2.4f * u, P(15f, 15f)) }
@@ -1299,6 +1308,7 @@ data class TabTheme(val strong: Color, val dark: Color, val soft: Color, val bg:
             TabTheme(Ink, Ink, BlueTint, Ground),                             // Statistik
             TabTheme(Blue, BlueDark, BlueTint, Ground),                       // Heute
             TabTheme(Purple, OrangeDark, OrangeTint, Ground),                 // Training
+            TabTheme(Purple, OrangeDark, OrangeTint, Ground),                 // Wiegen
         )
     }
 }
@@ -1586,7 +1596,7 @@ fun GoalsCard(store: Store) {
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GlassField("Schritte pro km", "%,d".format(Locale.GERMANY, perKm), "", accent, Modifier.weight(1f)) { err = ""; pad = "km" }
-            GlassField("Wiegen sonntags", "%02d:%02d".format(hour, minute), "Uhr", accent, Modifier.weight(1f)) { pad = "time" }
+            GlassField("Wiege-Erinnerung um", "%02d:%02d".format(hour, minute), "Uhr", accent, Modifier.weight(1f)) { pad = "time" }
         }
         Spacer(Modifier.height(10.dp))
         Text("Änderungen werden sofort gespeichert. Für das Widget: Startbildschirm lange drücken, „Widgets“, dann Albgänger.", fontSize = 12.sp, color = Muted)

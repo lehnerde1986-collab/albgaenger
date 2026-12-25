@@ -1,0 +1,551 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+package de.lehner.albgaenger
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+object WeighNav { var open by mutableStateOf(false) }
+
+private val Night1 = Color(0xFF141A3C)
+private val Night2 = Color(0xFF3B1C6E)
+private val Lilac = Color(0xFFD9D4FF)
+private val Pink = Color(0xFFFF4FB0)
+private fun de1(v: Double) = "%.1f".format(Locale.GERMANY, v)
+
+/** Kleines Waagen-Symbol für die Leiste unten. */
+@Composable
+fun ScaleIcon(size: Dp, color: Color) {
+    Canvas(Modifier.size(size)) {
+        val w = this.size.width; val h = this.size.height
+        val st = Stroke(w * 0.09f, cap = StrokeCap.Round)
+        drawRoundRect(color, Offset(w * 0.1f, h * 0.18f), Size(w * 0.8f, h * 0.7f), androidx.compose.ui.geometry.CornerRadius(w * 0.18f), style = st)
+        drawArc(color, 200f, 140f, false, Offset(w * 0.28f, h * 0.3f), Size(w * 0.44f, h * 0.4f), style = st)
+        drawLine(color, Offset(w * 0.5f, h * 0.5f), Offset(w * 0.6f, h * 0.36f), w * 0.09f, cap = StrokeCap.Round)
+    }
+}
+
+// ---------------------------------------------------------------- Der Reiter
+
+@Composable
+fun WeighTab(store: Store, walks: List<Walk>, progress: Progress) {
+    val c = LocalContext.current
+    val t = WeighCoach.tick
+    LaunchedEffect(Unit) { Lehners.sync(c, store) }
+    val ws = remember(t, store.weights.size) { WeighCoach.list(store) }
+    val plan = remember(t, ws.size, walks, StepsLive.tick) { WeighCoach.plan(c, store, walks) }
+    val scroll = rememberScrollState()
+    Column(
+        Modifier.fillMaxSize().verticalScroll(scroll).statusBarsPadding().padding(horizontal = edge()).padding(top = 8.dp, bottom = 110.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Wiegen", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        if (ws.isEmpty()) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).padding(18.dp)) {
+                Text("Noch kein Gewicht eingetragen", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Text("Trag dein Startgewicht ein, dann geht's los.", fontSize = 14.sp, color = Muted)
+                Spacer(Modifier.height(10.dp))
+                GlowButton("⚖️ Jetzt wiegen") { WeighNav.open = true }
+            }
+        } else {
+            Banner(store, ws, plan, walks)
+            StagesCard(store, ws)
+            OnCourseCard(store, walks, plan)
+            if (plan.plateau || plan.tooFast) TipsCard(plan)
+            WeeklyCard(store)
+            BadgesRow(store)
+            Timeline(store, walks, ws)
+        }
+        LehnersCard(store)
+        GoalCard(store)
+    }
+}
+
+@Composable
+private fun Banner(store: Store, ws: List<Store.Weight>, plan: WeighCoach.Plan, walks: List<Walk>) {
+    val c = LocalContext.current
+    val last = ws.last(); val start = ws.first().kg
+    val goal = WeighCoach.goal(c)
+    val bio = remember { BioAge.cached(c).lastOrNull()?.second }
+    val next = WeighCoach.stages(store, c).firstOrNull { it < ws.minOf { w -> w.kg } }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(Night1, Night2))).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text("DEIN ABSTIEG · ${WeighCoach.fmtDate(WeighCoach.day(last.time))}", fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFB9B3E6))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(de1(last.kg), fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 46.sp)
+                    Text(" kg", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(bottom = 7.dp))
+                }
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(WeighCoach.fmtKg(last.kg - start), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
+                Text("kg seit Start", fontSize = 12.sp, color = Lilac)
+            }
+        }
+        DescentChart(ws, plan, start, goal)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (ws.size >= 2) DarkChip(WeighCoach.fmtKg(plan.perWeek) + " kg/Woche", Color(0xFFE3D6FF))
+            if (next != null) DarkChip("noch ${de1(ws.last().kg - next)} kg bis $next", Neon)
+            if (bio != null) DarkChip("Bio-Alter ${de1(bio)}", Color(0xFF9FF2E6))
+        }
+        // Coach
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.Bottom) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(Brush.linearGradient(listOf(ChartStart, ChartEnd))), contentAlignment = Alignment.Center) {
+                ScaleIcon(22.dp, Color.White)
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp)).background(Color.White.copy(alpha = 0.1f))
+                .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp)).padding(12.dp)) {
+                Text(plan.title, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text(plan.message, fontSize = 13.sp, color = Lilac, lineHeight = 18.sp)
+            }
+        }
+        val today = LocalDate.now()
+        Row(Modifier.padding(start = 50.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (!plan.weighedToday) Box(Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { Haptics.tick(c); WeighNav.open = true }
+                .padding(horizontal = 14.dp, vertical = 8.dp)) { Text("Jetzt wiegen", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink) }
+            if (plan.bestDay.isAfter(today)) Box(Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.14f))
+                .clickable { Haptics.tick(c); WeighCoach.remindOn(c, plan.bestDay) }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Text("${plan.bestDay.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.GERMANY)} erinnern ✓", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DarkChip(t: String, col: Color) = Text(t, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = col,
+    modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 11.dp, vertical = 6.dp))
+
+/** Abstieg vom Gipfel: Trend als Berghang, echte Wiegungen als Punkte, Vorhersage-Fächer und Ziel im Tal. */
+@Composable
+private fun DescentChart(ws: List<Store.Weight>, plan: WeighCoach.Plan, start: Double, goal: Double) {
+    val tr = WeighCoach.trend(ws)
+    val t0 = ws.first().time
+    val t1 = maxOf(plan.bestDay.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), ws.last().time + 86_400_000L)
+    // Bereich: vom Start bis knapp unter das, was gerade sichtbar ist (das Ziel ganz unten nur, wenn es nah ist)
+    val minShown = minOf(ws.minOf { it.kg }, ws.last().kg + plan.low) - 1.5
+    val bottom = if (minShown - goal < 6) goal - 0.5 else minShown
+    val top = start + 0.8
+    Canvas(Modifier.fillMaxWidth().height(190.dp).padding(vertical = 8.dp)) {
+        val w = size.width; val h = size.height
+        val padL = 6.dp.toPx(); val padR = 46.dp.toPx(); val padT = 18.dp.toPx(); val padB = 10.dp.toPx()
+        fun x(t: Long) = padL + (t - t0).toFloat() / (t1 - t0).coerceAtLeast(1) * (w - padL - padR)
+        fun y(v: Double) = padT + ((top - v) / (top - bottom)).toFloat() * (h - padT - padB)
+        // Ziel oder nächste Etappe als gestrichelte Linie
+        if (bottom <= goal) drawLine(Pink, Offset(0f, y(goal)), Offset(w, y(goal)), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+        val pts = tr.map { Offset(x(it.first), y(it.second)) }
+        val line = smoothPath(pts)
+        val area = Path().apply { addPath(line); lineTo(pts.last().x, h); lineTo(pts.first().x, h); close() }
+        drawPath(area, Brush.verticalGradient(listOf(ChartStart, Color(0xFF00756C).copy(alpha = 0.55f))))
+        drawPath(line, ChartStart.copy(alpha = 0.3f), style = Stroke(9.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(line, Neon, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+        ws.forEach { drawCircle(Color.White, 3.5.dp.toPx(), Offset(x(it.time), y(it.kg))) }
+        // Vorhersage-Fächer bis zum besten Wiegetag
+        val last = pts.last(); val lastKg = tr.last().second
+        val fx = x(t1)
+        val fan = Path().apply { moveTo(last.x, last.y); lineTo(fx, y(ws.last().kg + plan.high)); lineTo(fx, y(ws.last().kg + plan.low)); close() }
+        drawPath(fan, Neon.copy(alpha = 0.28f))
+        drawLine(Neon, last, Offset(fx, y(ws.last().kg + plan.expected)), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
+        drawCircle(Neon, 5.dp.toPx(), Offset(fx, y(ws.last().kg + plan.expected)))
+        drawCircle(Neon, 6.dp.toPx(), last); drawCircle(Ink, 6.dp.toPx(), last, style = Stroke(2.dp.toPx()))
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 10.dp.toPx(); isFakeBoldText = true }
+        val cv = drawContext.canvas.nativeCanvas
+        p.color = android.graphics.Color.WHITE; cv.drawText("🚩 ${de1(start)} Start", padL, padT - 6.dp.toPx(), p)
+        p.color = 0xFFE6FF2E.toInt(); p.textAlign = android.graphics.Paint.Align.RIGHT
+        cv.drawText("~${de1(ws.last().kg + plan.expected)}", w, y(ws.last().kg + plan.expected) - 8.dp.toPx(), p)
+        if (bottom <= goal) { p.color = 0xFFFF4FB0.toInt(); cv.drawText("🏁 Ziel ${goal.roundToInt()}", w, y(goal) - 4.dp.toPx(), p) }
+        if (lastKg > 0) Unit
+    }
+}
+
+@Composable
+private fun StagesCard(store: Store, ws: List<Store.Weight>) {
+    val c = LocalContext.current
+    val st = WeighCoach.stages(store, c)
+    if (st.isEmpty()) return
+    val low = ws.minOf { it.kg }
+    val nextI = st.indexOfFirst { it < low }
+    val rate = WeighCoach.rate(ws)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Night1, Night2))).padding(16.dp)) {
+        Text("DEINE ETAPPEN · ${de1(ws.first().kg)} → ${WeighCoach.goal(c).roundToInt()} KG", fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFB9B3E6))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 12.dp), verticalAlignment = Alignment.Top) {
+            st.forEachIndexed { i, v ->
+                val done = low <= v; val next = i == nextI; val goal = i == st.lastIndex; val hundred = v == 100
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(44.dp)) {
+                    Box(Modifier.size(if (goal || hundred) 34.dp else 30.dp).clip(CircleShape)
+                        .background(when { done -> ChartStart; next -> Neon; goal -> Pink; else -> Color(0xFF2A2F5A) })
+                        .let { if (next) it.border(2.dp, Neon, CircleShape) else it }, contentAlignment = Alignment.Center) {
+                        Text(when { done -> "✓"; goal -> "🏁"; hundred -> "💯"; else -> "" }, fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                    Text("$v", fontSize = 11.sp, color = Lilac, modifier = Modifier.padding(top = 3.dp))
+                }
+            }
+        }
+        if (nextI >= 0) {
+            val need = low - st[nextI]
+            val weeks = if (rate < -0.01) (need / (-rate * 7)) else null
+            val eta = weeks?.let { LocalDate.now().plusDays((it * 7).roundToInt().toLong()) }
+            Text("Nächste Etappe ${st[nextI]} kg · noch ${de1(need)} kg" + (eta?.let { " · bei deinem Tempo ca. ${monthText(it)}" } ?: ""),
+                fontSize = 14.sp, color = Color.White, modifier = Modifier.padding(top = 12.dp))
+            if (st.contains(100) && low >= 100) Text("Die 100 wird die große Feier: „Zweistellig!“", fontSize = 12.sp, color = Lilac)
+        } else Text("Alle Etappen geschafft! 🎉", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Neon, modifier = Modifier.padding(top = 12.dp))
+    }
+}
+
+private fun monthText(d: LocalDate): String {
+    val part = when { d.dayOfMonth <= 10 -> "Anfang"; d.dayOfMonth <= 20 -> "Mitte"; else -> "Ende" }
+    return "$part ${d.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.GERMANY)}"
+}
+
+/** „Heute auf Kurs“: was die Schritte heute fürs Gewicht bedeuten, und der Streifen bis zum nächsten Wiegetag. */
+@Composable
+private fun OnCourseCard(store: Store, walks: List<Walk>, plan: WeighCoach.Plan) {
+    val c = LocalContext.current
+    val today = LocalDate.now()
+    val kg = plan.last?.kg ?: return
+    val steps = store.stepsOn(today); val goal = store.goalOn(today)
+    val kcal = WeighCoach.activeKcal(c, store, today, kg)
+    val grams = (kcal / 7.7).roundToInt()
+    val reached = steps >= goal
+    val tourToday = walks.filter { WeighCoach.day(it.start) == today }.sumOf { it.km }
+    val from = WeighCoach.day(plan.last.time).plusDays(1)
+    val to = maxOf(plan.bestDay, today)
+    val days = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.toList().takeLast(10)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (reached) "Heute auf Kurs ✓" else "Heute: noch ${"%,d".format(Locale.GERMANY, goal - steps)} Schritte", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
+            Text("≈ −$grams g", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).padding(horizontal = 12.dp, vertical = 6.dp))
+        }
+        Text(
+            (if (reached) "Schrittziel voll (${"%,d".format(Locale.GERMANY, steps)})" else "${"%,d".format(Locale.GERMANY, steps)} von ${"%,d".format(Locale.GERMANY, goal)} Schritten") +
+                (if (tourToday > 0.5) " + Tour ${de1(tourToday)} km" else "") +
+                ". Das sind rund ${"%,d".format(Locale.GERMANY, kcal.roundToInt())} aktive kcal – etwa $grams g Fett, wenn du nicht mehr isst als sonst.",
+            fontSize = 13.sp, color = Muted, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
+        if (days.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                days.forEach { d ->
+                    val col = when {
+                        d == plan.bestDay -> Neon
+                        d.isAfter(today) -> Track
+                        walks.any { WeighCoach.day(it.start) == d && it.km >= 3 } -> Purple
+                        store.stepsOn(d) >= store.goalOn(d) -> ChartStart
+                        else -> Track
+                    }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(8.dp)).background(col))
+                        Text(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.GERMANY).take(2), fontSize = 10.sp, color = Muted)
+                    }
+                }
+            }
+            val done = days.filter { !it.isAfter(today) }
+            val ok = done.count { store.stepsOn(it) >= store.goalOn(it) }
+            Text("Petrol = Ziel geschafft, Lila = Tour, Gelb = Wiegetag." + if (done.isNotEmpty()) " $ok von ${done.size} Tagen auf Kurs." else "",
+                fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+@Composable
+private fun TipsCard(plan: WeighCoach.Plan) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).border(2.dp, if (plan.tooFast) Pink else Purple, RoundedCornerShape(24.dp)).padding(16.dp)) {
+        if (plan.tooFast) {
+            Text("Das geht gerade sehr schnell", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            Text("Über 1 % deines Gewichts pro Woche über mehrere Wochen ist viel. Achte darauf, genug zu essen, vor allem Eiweiß – sonst baut der Körper auch Muskeln ab. Bei Zweifel kurz mit dem Arzt sprechen.",
+                fontSize = 13.sp, color = Muted, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+        }
+        if (plan.plateau) {
+            Text("Ideen gegen das Plateau", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            plan.tips.forEach { Text(it, fontSize = 14.sp, color = Ink, lineHeight = 19.sp, modifier = Modifier.padding(top = 6.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun WeeklyCard(store: Store) {
+    val wk = remember(WeighCoach.tick, store.weights.size) { WeighCoach.weekly(store).takeLast(8) }
+    if (wk.isEmpty()) return
+    val streak = WeighCoach.weekStreak(store)
+    val max = wk.maxOf { abs(it.third) }.coerceAtLeast(0.5)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).padding(16.dp)) {
+        Text(if (streak >= 2) "$streak Wochen am Stück leichter 🔥" else "Woche für Woche", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(2.dp).background(Ink))
+        Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
+            wk.forEach { (d, _, delta) ->
+                Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = if (delta < 0) Arrangement.Top else Arrangement.Top) {
+                    val hgt = (abs(delta) / max * 70).dp.coerceAtLeast(4.dp)
+                    if (delta < 0) Box(Modifier.fillMaxWidth(0.75f).height(hgt).clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
+                        .background(Brush.verticalGradient(listOf(ChartStart, ChartEnd))))
+                    else Box(Modifier.fillMaxWidth(0.75f).height((hgt / 2).coerceAtLeast(4.dp)).clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)).background(Pink.copy(alpha = 0.6f)))
+                    Text(WeighCoach.fmtKg(delta), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = if (delta < 0) BlueDark else Color(0xFFC2187A))
+                    Text("KW" + d.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR), fontSize = 9.sp, color = Muted)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BadgesRow(store: Store) {
+    val c = LocalContext.current
+    val list = remember(WeighCoach.tick, store.weights.size) { WeighCoach.badges(c, store).filter { !it.key.startsWith("E") } }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).padding(16.dp)) {
+        Text("Abzeichen fürs Abnehmen", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            list.sortedByDescending { it.state.earned }.forEach { e ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(84.dp)) {
+                    NeonCrest(e.name.take(6).let { if (e.key.startsWith("Km")) it else when (e.key) { "K100" -> "100"; "Kserie" -> "${e.state.count}×"; "Kbreak" -> "⚡"; "Kkurs" -> "✓"; "Kpunkt" -> "🎯"; "Kziel" -> "🏁"; else -> it } },
+                        e.state.tier, e.state.stars, 74.dp)
+                    Text(e.name, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Ink, textAlign = TextAlign.Center, maxLines = 1)
+                    Text(e.sub, fontSize = 10.sp, color = Muted, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Timeline(store: Store, walks: List<Walk>, ws: List<Store.Weight>) {
+    val c = LocalContext.current
+    if (ws.size < 2) return
+    val items = remember(ws.size, WeighCoach.tick) {
+        ws.indices.drop(1).reversed().take(12).map { i -> Triple(ws[i], ws[i].kg - ws[i - 1].kg, WeighCoach.explain(c, store, walks, ws[i - 1], ws[i])) }
+    }
+    Text("Dein Wiege-Tagebuch", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        items.forEach { (w, delta, why) ->
+            var open by remember(w.time) { mutableStateOf(false) }
+            Row {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(18.dp).padding(top = 16.dp)) {
+                    Box(Modifier.size(12.dp).clip(CircleShape).background(if (delta <= 0) ChartStart else Pink))
+                }
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(CardBg).clickable { open = !open }.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${WeighCoach.fmtDate(WeighCoach.day(w.time))} · ${de1(w.kg)} kg", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
+                        Text(WeighCoach.fmtKg(delta), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = if (delta <= 0) BlueDark else Color(0xFFC2187A),
+                            modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (delta <= 0) Color(0xFFCDF3EC) else Color(0xFFFFD9E4)).padding(horizontal = 9.dp, vertical = 3.dp))
+                        Spacer(Modifier.width(6.dp)); FoldArrow(open)
+                    }
+                    (if (open) why else why.take(1)).forEach { r ->
+                        Text((if (r.good) "✅ " else "💧 ") + r.text, fontSize = 13.sp, color = Muted, lineHeight = 18.sp, modifier = Modifier.padding(top = 3.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LehnersCard(store: Store) {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var code by remember { mutableStateOf(Lehners.code(c)) }
+    var open by remember { mutableStateOf(Lehners.code(c).isBlank()) }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).padding(16.dp)) {
+        Row(Modifier.clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("🍽️ Verbindung zu „Die Lehners“", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                Text(Lehners.status.ifBlank { if (code.isBlank()) "Für Ernährung und gemeinsame Gewichte" else "Code $code" }, fontSize = 12.sp, color = Muted)
+            }
+            FoldArrow(open)
+        }
+        if (open) {
+            Text("Den Sync-Code findest du in Die Lehners: Zahnrad → „Daten, Sync & Sicherung“.", fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
+            BasicTextField(code, { code = it.uppercase().take(20) }, singleLine = true,
+                textStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink, letterSpacing = 2.sp, textAlign = TextAlign.Center),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(14.dp))
+            GlowButton("Verbinden") { Lehners.setCode(c, code); Lehners.status = "Verbinde …"; scope.launch { Lehners.sync(c, store); open = false } }
+        }
+    }
+}
+
+@Composable
+private fun GoalCard(store: Store) {
+    val c = LocalContext.current
+    var g by remember { mutableStateOf(WeighCoach.goal(c).roundToInt().toString()) }
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("🏁 Zielgewicht", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
+        BasicTextField(g, { v -> g = v.filter { it.isDigit() }.take(3); g.toIntOrNull()?.takeIf { it in 40..250 }?.let { WeighCoach.setGoal(c, it.toDouble()) } },
+            singleLine = true, textStyle = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Ink, textAlign = TextAlign.Center),
+            modifier = Modifier.width(70.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(8.dp))
+        Text(" kg", fontSize = 16.sp, color = Muted)
+    }
+}
+
+// ---------------------------------------------------------------- Das Wiegen selbst (Eintippen → Spannung → Ergebnis)
+
+@Composable
+fun WeighIn(store: Store, walks: List<Walk>, onClose: () -> Unit) {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val ws = remember { WeighCoach.list(store) }
+    val prev = ws.lastOrNull()
+    val plan = remember { WeighCoach.plan(c, store, walks) }
+    var input by remember { mutableStateOf(prev?.kg?.let { de1(it) } ?: "") }
+    var phase by remember { mutableIntStateOf(0) }
+    var result by remember { mutableStateOf<Store.Weight?>(null) }
+    val roll = remember { Animatable(0f) }
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Night1, Night2)))) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = edge() + 8.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth()) {
+                Text("Wiegen", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
+                Text("✕", fontSize = 24.sp, color = Color.White, modifier = Modifier.clickable { onClose() }.padding(4.dp))
+            }
+            when (phase) {
+                0 -> {
+                    Spacer(Modifier.weight(0.4f))
+                    if (prev != null) Text("Zuletzt ${de1(prev.kg)} kg · Coach schätzt ${WeighCoach.fmtKg(WeighCoach.expected(c, store, ws, LocalDate.now()))}",
+                        fontSize = 14.sp, color = Lilac)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(input.ifEmpty { "–" }, fontSize = 76.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        Text(" kg", fontSize = 24.sp, color = Lilac, modifier = Modifier.padding(bottom = 16.dp))
+                    }
+                    Spacer(Modifier.weight(0.3f))
+                    val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "⌫")
+                    keys.chunked(3).forEach { row ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { k ->
+                                Box(Modifier.weight(1f).height(60.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.1f))
+                                    .clickable {
+                                        Haptics.tick(c)
+                                        input = when (k) {
+                                            "⌫" -> input.dropLast(1)
+                                            "," -> if ("," in input || input.isEmpty()) input else "$input,"
+                                            else -> if (input.substringAfter(',', "").length >= 1 && "," in input) input else if (input.length < 5) input + k else input
+                                        }
+                                    }, contentAlignment = Alignment.Center) {
+                                    Text(k, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    val v = input.replace(',', '.').toDoubleOrNull()
+                    GlowButton("⚖️ Eintragen", height = 58.dp) {
+                        if (v == null || v < 30 || v > 300) return@GlowButton
+                        val w = Store.Weight(System.currentTimeMillis(), v)
+                        store.addWeight(v)
+                        WeighCoach.afterWeighIn(c, store, if (prev != null) WeighCoach.expected(c, store, ws, LocalDate.now()) else null, prev, w)
+                        result = w; phase = 1
+                        scope.launch { Lehners.sync(c, store) }
+                    }
+                }
+                else -> {
+                    val r = result!!
+                    val from = prev?.kg ?: r.kg
+                    LaunchedEffect(Unit) {
+                        var lastStep = 0
+                        roll.animateTo(1f, tween(1900, easing = FastOutSlowInEasing)) {
+                            val step = ((from - (from - r.kg) * value) * 10).toInt()
+                            if (step != lastStep) { lastStep = step; Haptics.tick(c) }
+                        }
+                        phase = 2
+                    }
+                    val shown = from + (r.kg - from) * roll.value
+                    val delta = r.kg - from
+                    val wob = rememberInfiniteTransition(label = "w").animateFloat(-6f, 6f, infiniteRepeatable(tween(140, easing = LinearEasing), RepeatMode.Reverse), label = "wo")
+                    Spacer(Modifier.weight(0.5f))
+                    Box(Modifier.rotate(if (phase == 1) wob.value else 0f)) { ScaleIcon(64.dp, Neon) }
+                    Text(de1(shown), fontSize = 84.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    if (phase == 2 && prev != null) {
+                        Text((if (delta <= 0) "${WeighCoach.fmtKg(delta)} kg 🎉" else "${WeighCoach.fmtKg(delta)} kg"), fontSize = 36.sp, fontWeight = FontWeight.ExtraBold,
+                            color = if (delta <= 0) Neon else Pink)
+                        val why = remember { WeighCoach.explain(c, store, walks, prev, r) }
+                        Text(if (delta <= 0) "Stark! Warum es geklappt hat:" else "Kein Drama – wahrscheinlich Wasser, kein Fett:", fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                            color = Color.White, modifier = Modifier.padding(top = 10.dp))
+                        why.forEach { Text((if (it.good) "✅ " else "💧 ") + it.text, fontSize = 14.sp, color = Lilac, lineHeight = 19.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) }
+                        val pw = WeighCoach.rate(WeighCoach.list(store)) * 7
+                        if (pw < 0) Text("Dein Trend: ${WeighCoach.fmtKg(pw)} kg pro Woche.", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Neon, modifier = Modifier.padding(top = 8.dp))
+                    } else if (phase == 2) Text("Startgewicht eingetragen – los geht's! 🚀", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Neon)
+                    Spacer(Modifier.weight(0.5f))
+                    if (phase == 2) GlowButton("Fertig", height = 56.dp) { onClose() }
+                }
+            }
+        }
+        if (phase == 2 && prev != null && result!!.kg <= prev.kg) WeighConfetti()
+    }
+}
+
+@Composable
+private fun WeighConfetti() {
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { a.animateTo(1f, tween(2600, easing = LinearEasing)) }
+    val parts = remember { List(70) { Triple(Math.random().toFloat(), Math.random().toFloat(), (Math.random() * 5).toInt()) } }
+    val cols = listOf(Neon, ChartStart, Purple, Pink, Color.White)
+    Canvas(Modifier.fillMaxSize()) {
+        parts.forEach { (x, s, ci) ->
+            val p = a.value
+            val y = -20f + p * size.height * (0.7f + s * 0.6f)
+            val xx = x * size.width + kotlin.math.sin((p * 6 + s * 10).toDouble()).toFloat() * 30f
+            drawRect(cols[ci].copy(alpha = (1f - p).coerceIn(0f, 1f)), Offset(xx, y), Size(10f, 16f))
+        }
+    }
+}

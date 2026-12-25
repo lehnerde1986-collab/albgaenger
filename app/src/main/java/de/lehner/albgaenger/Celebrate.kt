@@ -75,11 +75,11 @@ object Celebrate {
         val tierNow = Collection.entries(store, progress.walks).filter { it.state.earned }
         val seenT = prefs.getString("tiers", "")!!.split(";").filter { "=" in it }.associate { it.substringBefore("=") to (it.substringAfter("=").toIntOrNull() ?: 0) }
         val baseD = prefs.getBoolean("base2", false)
-        val baseW = prefs.getBoolean("baseW", false); val baseO = prefs.getBoolean("baseO", false)
+        val baseW = prefs.getBoolean("baseW", false); val baseO = prefs.getBoolean("baseO", false); val baseK = prefs.getBoolean("baseK", false)
         val hasW = progress.walks.any { Weather.get(store.context, it.id) != null }
         val hasO = Orte.result.isNotEmpty()
         prefs.edit().putString("tiers", (seenT + tierNow.associate { it.key to maxOf(it.state.key, seenT[it.key] ?: -1) }).entries.joinToString(";") { "${it.key}=${it.value}" })
-            .putBoolean("baseW", baseW || hasW).putBoolean("baseO", baseO || hasO).apply()
+            .putBoolean("baseW", baseW || hasW).putBoolean("baseO", baseO || hasO).putBoolean("baseK", true).apply()
         if (!baseD) {
             // Großer Import der alten Touren: alles still übernehmen, keine Feier-Flut
             prefs.edit().putInt("level", maxOf(Points.level(progress.points), prefs.getInt("level", -1))).putBoolean("base2", store.importDone).apply()
@@ -87,13 +87,15 @@ object Celebrate {
         }
         tierNow.forEach { e ->
             val cat = e.key.first()
-            if ((cat == 'W' && !baseW) || ((cat == 'O' || cat == 'G') && !baseO)) return@forEach
+            if ((cat == 'W' && !baseW) || ((cat == 'O' || cat == 'G') && !baseO) || ((cat == 'K' || cat == 'E') && !baseK)) return@forEach
             val old = seenT[e.key] ?: -1
             if (e.state.key > old) {
                 val col = BadgeTier.argb(BadgeTier.neon[e.state.tier.coerceIn(0, 4)][0])
-                val name = if (cat == 'G') "${e.name} komplett!" else "${e.name} · ${e.state.tierName}"
+                val fixedK = cat == 'E' || (cat == 'K' && e.key in setOf("Km5", "Km10", "Km20", "Km30", "K100", "Kziel"))
+                val name = if (cat == 'G') "${e.name} komplett!" else if (fixedK) "${e.name} geschafft!" else "${e.name} · ${e.state.tierName}"
                 val sub = when {
                     cat == 'G' -> "Großer Gemeinde-Stempel: alle Ortsteile durchquert"
+                    fixedK -> e.sub
                     old >= 0 && e.state.stars > old % 1000 && e.state.tier == old / 1000 -> "Neuer Stern! ${e.sub} · ${e.state.count}×"
                     cat == 'O' -> "${e.sub} · ${e.state.count} % der Straßen"
                     else -> "${e.sub} · ${e.state.count}× geschafft"

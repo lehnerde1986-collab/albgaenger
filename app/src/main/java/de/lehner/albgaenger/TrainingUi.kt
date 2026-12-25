@@ -115,6 +115,7 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
             }
             BioAgeCard(store, walks, onBio)
             BigButton("▶  Los geht's – Spaziergang", Color(0xFF00C2A8)) { WalkStart.requested = true; onWalk() }
+            GlassButton("🗺️  Karte & Gipfelbuch") { onWalk() }
             if (last != null) Box(Modifier.clickable(remember { MutableInteractionSource() }, null) { onOpen(last.id) }) { LastWalkCard(store, last, onStroller) }
         }
     }
