@@ -26,7 +26,7 @@ class Health(private val context: Context, private val store: Store) {
     companion object {
         const val SAMSUNG = "com.sec.android.app.shealth"
         /** Gesundheits-Apps, die Uhr und Handy selbst zusammenführen (Samsung Health, Google Health/Fitbit, Google Fit). */
-        val KNOWN_SOURCES = setOf(SAMSUNG, "com.fitbit.FitbitMobile", "com.google.android.apps.fitness", "com.google.android.apps.healthdata")
+        val KNOWN_SOURCES = setOf(SAMSUNG, "com.fitbit.FitbitMobile", "com.google.android.apps.fitness", "com.google.android.apps.healthdata", "com.whoop.android")
         const val ROUTES_PERMISSION = "android.permission.health.READ_EXERCISE_ROUTES"
         const val HISTORY_PERMISSION = "android.permission.health.READ_HEALTH_DATA_HISTORY"
         const val BACKGROUND_PERMISSION = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"

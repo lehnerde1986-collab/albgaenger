@@ -66,6 +66,7 @@ class Announcer(private val c: Context) {
                 "Gesamtzeit ${dur(movingSecs)}.",
                 "Letzter Kilometer ${dur(split)}.",
             )
+            HrSensor.live()?.let { parts += "Puls $it." } // nur echter Live-Puls vom Bluetooth-Sensor
             parts += if (steps < goal) "Noch ${say(goal - steps)} Schritte bis zum Tagesziel." else "Tagesziel geschafft, ${say(steps - goal)} Schritte drüber."
             motivation(km, split, steps, goal)?.let { parts += it }
             prevSplit = split

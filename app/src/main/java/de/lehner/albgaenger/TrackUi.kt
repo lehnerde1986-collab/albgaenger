@@ -262,6 +262,7 @@ fun TrackSettings() {
         }
         if (talk) VoicePicker()
     }
+    HrSensorCard()
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -380,6 +381,45 @@ fun VoicePicker() {
                         tts?.let { t -> t.voice = v; t.speak("4 Kilometer geschafft. Schönes Tempo, weiter so!", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "probe") }
                     }.padding(horizontal = 12.dp, vertical = 7.dp))
             }
+        }
+    }
+}
+
+
+/** Live-Puls-Sensor koppeln (WHOOP, Brustgurt …). */
+@Composable
+fun HrSensorCard() {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    var saved by remember { mutableStateOf(HrSensor.saved(c)) }
+    var open by remember { mutableStateOf(false) }
+    val perm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) {
+        if (HrSensor.permsOk(c)) { open = true; HrSensor.scan(c, true) }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { HrSensor.scan(c, false) } }
+    Card {
+        Row(Modifier.fillMaxWidth().clickable {
+            if (open) { open = false; HrSensor.scan(c, false) }
+            else if (HrSensor.permsOk(c)) { open = true; HrSensor.scan(c, true) } else perm.launch(HrSensor.perms())
+        }, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Live-Puls (WHOOP / Brustgurt)", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Text(saved?.let { "Gekoppelt: ${it.second} · wird bei jeder Aufnahme verbunden" } ?: "Für den echten Puls in der Kilometer-Ansage", fontSize = 13.sp, color = Muted)
+            }
+            FoldArrow(open)
+        }
+        if (open) {
+            Text("In der WHOOP-App „Herzfrequenz übertragen“ einschalten (Geräteeinstellungen). Dann taucht das Band hier auf.", fontSize = 13.sp, color = Muted,
+                modifier = Modifier.padding(top = 8.dp))
+            if (HrSensor.found.isEmpty()) Text(if (HrSensor.scanning) "Suche …" else "Nichts gefunden", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
+            HrSensor.found.forEach { (addr, name) ->
+                val on = saved?.first == addr
+                Row(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Color(0xFFFFD9EE) else Color.White)
+                    .clickable { HrSensor.save(c, addr, name); saved = addr to name; Haptics.tick(c) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("❤️ $name" + if (on) " ✓" else "", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
+                }
+            }
+            if (saved != null) Text("Entkoppeln", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted,
+                modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(99.dp)).background(Color.White).clickable { HrSensor.save(c, null, null); saved = null }.padding(horizontal = 12.dp, vertical = 7.dp))
         }
     }
 }

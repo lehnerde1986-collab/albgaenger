@@ -281,6 +281,7 @@ class TrackService : Service(), android.hardware.SensorEventListener {
         lastMoveAt = since
         meters = 0.0
         announcer?.stop(); announcer = Announcer(this).also { it.start() }
+        HrSensor.connect(this)
         file = File(Tracker.dir(this), "$since.part")
         Tracker.prefs(this).edit().putLong("since", since).putFloat("meters", 0f).putBoolean("manual", manual).apply()
         val n = note()
@@ -316,6 +317,7 @@ class TrackService : Service(), android.hardware.SensorEventListener {
 
     private fun finish() {
         announcer?.stop(); announcer = null
+        HrSensor.disconnect()
         handler.removeCallbacks(watchdog)
         handler.removeCallbacks(pauseCheck)
         try { getSystemService(android.hardware.SensorManager::class.java).unregisterListener(this) } catch (_: Exception) { }
