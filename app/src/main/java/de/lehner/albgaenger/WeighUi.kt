@@ -57,6 +57,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -192,7 +194,31 @@ private fun DescentChart(ws: List<Store.Weight>, plan: WeighCoach.Plan, start: D
     val minShown = minOf(ws.minOf { it.kg }, ws.last().kg + plan.low) - 1.5
     val bottom = if (minShown - goal < 6) goal - 0.5 else minShown
     val top = start + 0.8
-    Canvas(Modifier.fillMaxWidth().height(190.dp).padding(vertical = 8.dp)) {
+    var sel by remember(ws.size) { mutableIntStateOf(-1) }
+    var selPos by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    val dens = androidx.compose.ui.platform.LocalDensity.current
+    Box {
+    if (sel in ws.indices) {
+        val w = ws[sel]; val prevW = ws.getOrNull(sel - 1)
+        val trv = tr[sel].second
+        InfoPopup({ sel = -1 }, androidx.compose.ui.unit.IntOffset((selPos.x - with(dens) { 140.dp.toPx() }).toInt().coerceAtLeast(0), (selPos.y + with(dens) { 14.dp.toPx() }).toInt()), Alignment.TopStart) {
+            PopTitle("${WeighCoach.fmtDate(WeighCoach.day(w.time))} · ${de1(w.kg)} kg" + (prevW?.let { "  " + WeighCoach.fmtKg(w.kg - it.kg) } ?: ""))
+            PopLine("Trend ${de1(trv)} kg · gesamt ${WeighCoach.fmtKg(w.kg - start)} kg")
+            if (prevW != null) {
+                val days = java.time.temporal.ChronoUnit.DAYS.between(WeighCoach.day(prevW.time), WeighCoach.day(w.time))
+                PopLine("📅 $days Tage seit dem Wiegen davor")
+            }
+        }
+    }
+    Canvas(Modifier.fillMaxWidth().height(190.dp).padding(vertical = 8.dp).pointerInput(ws.size) {
+        detectTapGestures { o ->
+            val padL = 6.dp.toPx(); val padR = 46.dp.toPx(); val padT = 18.dp.toPx(); val padB = 10.dp.toPx()
+            fun x(t: Long) = padL + (t - t0).toFloat() / (t1 - t0).coerceAtLeast(1) * (size.width - padL - padR)
+            fun y(v: Double) = padT + ((top - v) / (top - bottom)).toFloat() * (size.height - padT - padB)
+            val i = ws.indices.minByOrNull { kotlin.math.abs(x(ws[it].time) - o.x) } ?: return@detectTapGestures
+            sel = i; selPos = androidx.compose.ui.geometry.Offset(x(ws[i].time), y(ws[i].kg))
+        }
+    }) {
         val w = size.width; val h = size.height
         val padL = 6.dp.toPx(); val padR = 46.dp.toPx(); val padT = 18.dp.toPx(); val padB = 10.dp.toPx()
         fun x(t: Long) = padL + (t - t0).toFloat() / (t1 - t0).coerceAtLeast(1) * (w - padL - padR)
@@ -220,7 +246,9 @@ private fun DescentChart(ws: List<Store.Weight>, plan: WeighCoach.Plan, start: D
         p.color = 0xFFE6FF2E.toInt(); p.textAlign = android.graphics.Paint.Align.RIGHT
         cv.drawText("~${de1(ws.last().kg + plan.expected)}", w, y(ws.last().kg + plan.expected) - 8.dp.toPx(), p)
         if (bottom <= goal) { p.color = 0xFFFF4FB0.toInt(); cv.drawText("🏁 Ziel ${goal.roundToInt()}", w, y(goal) - 4.dp.toPx(), p) }
+        if (sel in ws.indices) drawCircle(Neon, 7.dp.toPx(), Offset(x(ws[sel].time), y(ws[sel].kg)), style = Stroke(2.5.dp.toPx()))
         if (lastKg > 0) Unit
+    }
     }
 }
 
@@ -237,7 +265,19 @@ private fun StagesCard(store: Store, ws: List<Store.Weight>) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 12.dp), verticalAlignment = Alignment.Top) {
             st.forEachIndexed { i, v ->
                 val done = low <= v; val next = i == nextI; val goal = i == st.lastIndex; val hundred = v == 100
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(44.dp)) {
+                var pop by remember { mutableStateOf(false) }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(44.dp).clickable { Haptics.tick(c); pop = true }) {
+                    if (pop) InfoPopup({ pop = false }, androidx.compose.ui.unit.IntOffset(0, -230)) {
+                        PopTitle(if (goal) "Zielgewicht $v kg" else "Etappe $v kg")
+                        val reached = ws.firstOrNull { it.kg <= v }
+                        if (reached != null) PopLine("✅ Geschafft am ${WeighCoach.fmtDate(WeighCoach.day(reached.time))}${WeighCoach.day(reached.time).year} mit ${de1(reached.kg)} kg")
+                        else {
+                            val need = ws.last().kg - v
+                            PopLine("Noch ${de1(need)} kg")
+                            if (rate < -0.01) PopLine("Bei ${WeighCoach.fmtKg(rate * 7)} kg/Woche ca. ${monthText(LocalDate.now().plusDays((need / -rate).roundToInt().toLong()))}")
+                        }
+                        PopLine("Start ${de1(ws.first().kg)} kg · bisher bestes ${de1(low)} kg", Muted)
+                    }
                     Box(Modifier.size(if (goal || hundred) 34.dp else 30.dp).clip(CircleShape)
                         .background(when { done -> ChartStart; next -> Neon; goal -> Pink; else -> Color(0xFF2A2F5A) })
                         .let { if (next) it.border(2.dp, Neon, CircleShape) else it }, contentAlignment = Alignment.Center) {
@@ -298,7 +338,12 @@ private fun OnCourseCard(store: Store, walks: List<Walk>, plan: WeighCoach.Plan)
                         store.stepsOn(d) >= store.goalOn(d) -> ChartStart
                         else -> Track
                     }
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    var pop by remember { mutableStateOf(false) }
+                    Column(Modifier.weight(1f).clickable { Haptics.tick(c); pop = true }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (pop) InfoPopup({ pop = false }, androidx.compose.ui.unit.IntOffset(0, -240)) {
+                            if (d == plan.bestDay) PopLine("⚖️ Vorgeschlagener Wiegetag · Coach schätzt ${WeighCoach.fmtKg(plan.expected)} kg", Color(0xFFC2187A))
+                            DayInfo(store, walks, d)
+                        }
                         Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(8.dp)).background(col))
                         Text(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.GERMANY).take(2), fontSize = 10.sp, color = Muted)
                     }
@@ -359,7 +404,16 @@ private fun BadgesRow(store: Store) {
         Text("Abzeichen fürs Abnehmen", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             list.sortedByDescending { it.state.earned }.forEach { e ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(84.dp)) {
+                var pop by remember { mutableStateOf(false) }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(84.dp).clickable { Haptics.tick(c); pop = true }) {
+                    if (pop) InfoPopup({ pop = false }, androidx.compose.ui.unit.IntOffset(0, -200)) {
+                        PopTitle(e.name + if (e.state.earned) " · ${e.state.tierName}" else "")
+                        PopLine(e.sub, Muted)
+                        val on = WeighCoach.reachedOn(c, store, e.key)
+                        if (on != null) PopLine("✅ Geschafft am ${WeighCoach.fmtDate(on)}${on.year}")
+                        else if (!e.state.earned) PopLine("Noch nicht geschafft")
+                        if (e.key in setOf("Kserie", "Kbreak", "Kkurs", "Kpunkt")) PopLine("${e.state.count}× · ${e.state.nextText()}")
+                    }
                     NeonCrest(e.name.take(6).let { if (e.key.startsWith("Km")) it else when (e.key) { "K100" -> "100"; "Kserie" -> "${e.state.count}×"; "Kbreak" -> "⚡"; "Kkurs" -> "✓"; "Kpunkt" -> "🎯"; "Kziel" -> "🏁"; else -> it } },
                         e.state.tier, e.state.stars, 74.dp)
                     Text(e.name, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Ink, textAlign = TextAlign.Center, maxLines = 1)
@@ -392,6 +446,14 @@ private fun Timeline(store: Store, walks: List<Walk>, ws: List<Store.Weight>) {
                         Text(WeighCoach.fmtKg(delta), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = if (delta <= 0) BlueDark else Color(0xFFC2187A),
                             modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (delta <= 0) Color(0xFFCDF3EC) else Color(0xFFFFD9E4)).padding(horizontal = 9.dp, vertical = 3.dp))
                         Spacer(Modifier.width(6.dp)); FoldArrow(open)
+                    }
+                    if (open) {
+                        val st = remember(w.time) { WeighCoach.windowStats(c, store, walks, ws[ws.indexOf(w) - 1], w) }
+                        Column(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White).padding(10.dp)) {
+                            st.chunked(2).forEach { row ->
+                                Row { row.forEach { (a, b) -> Column(Modifier.weight(1f).padding(vertical = 3.dp)) { Text(a, fontSize = 11.sp, color = Muted); Text(b, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink) } } }
+                            }
+                        }
                     }
                     (if (open) why else why.take(1)).forEach { r ->
                         Text((if (r.good) "✅ " else "💧 ") + r.text, fontSize = 13.sp, color = Muted, lineHeight = 18.sp, modifier = Modifier.padding(top = 3.dp))

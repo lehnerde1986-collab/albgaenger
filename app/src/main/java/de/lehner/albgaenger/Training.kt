@@ -162,7 +162,7 @@ object TrainingReminder {
             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
         )
         nm.notify(44, android.app.Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_fg_v0)
+            .setSmallIcon(R.drawable.ic_stat_albg)
             .setContentTitle("Zeit für ${s.minutes} Minuten Training?")
             .setContentText(s.text)
             .setStyle(android.app.Notification.BigTextStyle().bigText(s.text))

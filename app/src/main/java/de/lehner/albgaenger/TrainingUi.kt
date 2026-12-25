@@ -93,6 +93,7 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             HeroHeader(store, progress, walks, onBio)
+            InfoBoard(store, walks, progress)
             if (strollerBackfillDue(c, walks)) GlowButton("👶 Kinderwagen bei alten Touren nachtragen") { Backfill.open = true }
             YearReviewCard()
             TodayRings(store)

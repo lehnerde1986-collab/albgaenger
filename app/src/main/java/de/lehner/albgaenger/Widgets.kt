@@ -372,7 +372,7 @@ object WeighReminder {
         )
         val last = store.weights.lastOrNull()?.kg
         val n = android.app.Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_fg_v0)
+            .setSmallIcon(R.drawable.ic_stat_albg)
             .setContentTitle("⚖️ Heute lohnt sich das Wiegen")
             .setContentText(plan.message.ifBlank { if (last != null) "Zuletzt %.1f kg.".format(Locale.GERMANY, last) else "Trag dein Gewicht ein." })
             .setStyle(android.app.Notification.BigTextStyle().bigText(plan.message))

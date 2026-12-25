@@ -150,7 +150,10 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Blue, background = Ground, surface = Color.White)) {
-                App(store, health, openWeigh, openTraining)
+                val fam = remember { PhoneFont.family() }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = fam),
+                ) { App(store, health, openWeigh, openTraining) }
             }
         }
     }
@@ -192,7 +195,11 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
     var askHistory by remember { mutableStateOf(false) }
     val progress = remember(walks, chestTick, TrainingRun.open) { Progress(store, walks, chestTick) }
     var wins by remember { mutableStateOf(listOf<Win>()) }
-    LaunchedEffect(progress) { val n = Celebrate.check(store, progress); if (n.isNotEmpty()) wins = wins + n }
+    LaunchedEffect(progress) {
+        val n = Celebrate.check(store, progress)
+        if (n.isNotEmpty()) { wins = wins + n; n.forEach { w -> News.add(context, if (w.stamp) "🏰" else "🏅", w.name, w.sub, if (w.color != 0L) w.color else 0xFF8E44FF) } }
+    }
+    LaunchedEffect(StartNav.tab) { if (StartNav.tab >= 0) { tab = StartNav.tab; StartNav.tab = -1 } }
     // 100 % geschafft: nächste Runde (Bronze, Silber …) starten
     androidx.compose.runtime.LaunchedEffect(progress) {
         // Runden mit Nebel gibt es nicht mehr – Stufen hängen jetzt an jedem Abzeichen einzeln.
@@ -689,18 +696,8 @@ fun TourRow(store: Store, w: Walk, wins: List<TourWin>, open: Boolean, onToggle:
             val route = remember(w.id, w.hasRoute) { store.route(w.id).map { GeoPoint(it.first, it.second) } }
             if (route.size > 1) {
                 Spacer(Modifier.height(10.dp))
-                Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(16.dp))) {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = { c ->
-                            createMap(c).also { m ->
-                                m.setMultiTouchControls(false)
-                                m.setOnTouchListener { _, _ -> true }
-                                m.overlays.add(RouteOverlay(route, if (w.running) android.graphics.Color.rgb(255, 122, 0) else android.graphics.Color.rgb(26, 115, 232), null))
-                                m.post { m.zoomToBoundingBox(BoundingBox.fromGeoPoints(route).increaseByScale(1.3f), false) }
-                            }
-                        },
-                    )
+                Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(18.dp))) {
+                    NeonRouteMap(store, w, Modifier.fillMaxSize())
                     Box(Modifier.matchParentSize().clickable { onOpen(w.id) })
                 }
             }
@@ -728,11 +725,14 @@ fun TourRow(store: Store, w: Walk, wins: List<TourWin>, open: Boolean, onToggle:
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f).clip(RoundedCornerShape(999.dp)).background(OrangeTint).clickable { onSplits(w.id) }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-                    Text("Kilometer-Zeiten", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = OrangeDark, maxLines = 1)
+                val bc = LocalContext.current
+                Box(Modifier.weight(1f).shadow(8.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp))
+                    .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFFFF8A3D), Color(0xFFFF4FB0)))).clickable { Haptics.tick(bc); onSplits(w.id) }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                    Text("⏱ Kilometer-Zeiten", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
                 }
-                Box(Modifier.weight(1f).clip(RoundedCornerShape(999.dp)).background(Ink).clickable { onOpen(w.id) }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-                    Text("Ganze Tour ›", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+                Box(Modifier.weight(1f).shadow(8.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp))
+                    .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(ChartStart, ChartEnd))).clickable { Haptics.tick(bc); onOpen(w.id) }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                    Text("Ganze Tour ›", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Neon, maxLines = 1)
                 }
             }
         }
@@ -954,12 +954,12 @@ fun Card(bg: Color = CardBg, content: @Composable () -> Unit) {
 /** Schwebende Navigationsleiste: der aktive Reiter als farbige Pille, die anderen als bunte Symbole. */
 @Composable
 fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
+    // Jeder Reiter hat seine eigene Farbe (L1 · Farb-Pille)
     val items = listOf(
-        Triple("Heute", Icons.Filled.Home, 5), Triple("Wiegen", Icons.Filled.Place, 7),
-        Triple("Training", Icons.Filled.Star, 6), Triple("Statistik", Icons.Filled.Favorite, 4),
-        Triple("Ich", Icons.Filled.Person, 3),
+        Triple("Heute", Color(0xFF00A396), 5), Triple("Wiegen", Color(0xFFFF4FB0), 7),
+        Triple("Training", Color(0xFF8E44FF), 6), Triple("Statistik", Color(0xFFFF8A3D), 4),
+        Triple("Ich", Color(0xFF2E9BFF), 3),
     )
-    // Abzeichen gehören zur Karte, Aktivitäten zur Statistik
     // Karte und Abzeichen erreicht man über „Heute“, Aktivitäten über die Statistik
     val sel = when (tab) { 0, 2 -> 5; 1 -> 4; else -> tab }
     val navCtx = LocalContext.current
@@ -968,30 +968,47 @@ fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
             .shadow(14.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp)).background(CardBg).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        items.forEach { (label, icon, i) ->
-            val t = TabTheme.all[i]
-            Box(Modifier.weight(if (sel == i) 1.6f else 1f).fillMaxHeight().clip(RoundedCornerShape(999.dp)).clickable { Haptics.tick(navCtx); onTab(i) },
+        items.forEach { (label, col, i) ->
+            val on = sel == i
+            val w by androidx.compose.animation.core.animateFloatAsState(if (on) 1.7f else 1f, label = "nav")
+            Box(Modifier.weight(w).fillMaxHeight().clip(RoundedCornerShape(999.dp)).clickable { Haptics.tick(navCtx); onTab(i) },
                 contentAlignment = Alignment.Center) {
-                if (sel == i) {
-                    Row(
-                        Modifier.clip(RoundedCornerShape(999.dp)).then(
-                            Modifier.background(Neon),
-                        ).padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (i == 4) PulseRing(24.dp)
-                        else if (i == 6) Dumbbell(22.dp, Ink)
-                        else if (i == 7) ScaleIcon(22.dp, Ink)
-                        else Icon(icon, null, tint = Ink, modifier = Modifier.size(22.dp))
+                Row(
+                    Modifier.clip(RoundedCornerShape(999.dp)).background(if (on) col else Color.Transparent)
+                        .padding(horizontal = if (on) 14.dp else 8.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val tint = if (on) Color.White else col
+                    NavIcon(i, if (on) 22.dp else 26.dp, tint)
+                    if (on) {
                         Spacer(Modifier.width(6.dp))
-                        Text(label, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                        Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
                     }
-                } else if (i == 4) PulseRing(28.dp)
-                else if (i == 6) Dumbbell(28.dp, t.strong)
-                else if (i == 7) ScaleIcon(26.dp, t.strong)
-                else Icon(icon, label, tint = t.strong, modifier = Modifier.size(26.dp))
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun NavIcon(i: Int, size: androidx.compose.ui.unit.Dp, tint: Color) {
+    when (i) {
+        5 -> Icon(Icons.Filled.Home, null, tint = tint, modifier = Modifier.size(size))
+        7 -> ScaleIcon(size, tint)
+        6 -> Dumbbell(size, tint)
+        4 -> TrendIcon(size, tint)
+        else -> Icon(Icons.Filled.Person, null, tint = tint, modifier = Modifier.size(size))
+    }
+}
+
+/** Kurven-Symbol für die Statistik. */
+@Composable
+fun TrendIcon(size: androidx.compose.ui.unit.Dp, color: Color) {
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val u = this.size.width / 24f
+        val p = androidx.compose.ui.graphics.Path().apply { moveTo(3f * u, 18f * u); lineTo(9f * u, 12f * u); lineTo(13f * u, 15f * u); lineTo(20f * u, 7f * u) }
+        drawPath(p, color, style = androidx.compose.ui.graphics.drawscope.Stroke(2.6f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawCircle(color, 2.2f * u, androidx.compose.ui.geometry.Offset(20f * u, 7f * u))
     }
 }
 
@@ -1699,15 +1716,7 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, startKm: Boolean 
     Column(Modifier.fillMaxSize().background(Ground).verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().height(380.dp)) {
             if (route.size > 1) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { c ->
-                        createMap(c).also { m ->
-                            m.overlays.add(RouteOverlay(route, if (w.running) android.graphics.Color.rgb(255, 122, 0) else android.graphics.Color.rgb(26, 115, 232), AvatarCache.get(store)))
-                            m.post { m.zoomToBoundingBox(BoundingBox.fromGeoPoints(route).increaseByScale(1.35f), false) }
-                        }
-                    },
-                )
+                NeonRouteMap(store, w, Modifier.fillMaxSize(), tilt = 34f)
             } else {
                 Box(Modifier.fillMaxSize().background(Color(0xFFCDD3DB)), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {

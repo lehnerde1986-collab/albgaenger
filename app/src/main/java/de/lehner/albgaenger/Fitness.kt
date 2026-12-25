@@ -74,7 +74,7 @@ private fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault
 private fun fmt(n: Long) = "%,d".format(Locale.GERMANY, n)
 
 /** Alles, was der Fitness-Reiter aus den gespeicherten Daten ausrechnet. */
-private class FitCalc(val store: Store, walks: List<Walk>) {
+private class FitCalc(val store: Store, val walks: List<Walk>) {
     val today: LocalDate = LocalDate.now()
     val all = walks
     val kg = store.weights.lastOrNull()?.kg ?: 80.0
@@ -165,10 +165,12 @@ private fun RingsCard(f: FitCalc) {
         Text("Diese Woche", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
         Spacer(Modifier.height(8.dp))
         val monday = f.today.with(DayOfWeek.MONDAY)
-        Row(Modifier.fillMaxWidth().clickable { MetricNav.open = "steps" }, horizontalArrangement = Arrangement.SpaceBetween) {
+        var pop by remember { mutableStateOf<java.time.LocalDate?>(null) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             (0 until 7).forEach { i ->
                 val d = monday.plusDays(i.toLong())
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { Haptics.tick(f.store.context); pop = d }) {
+                    if (pop == d) InfoPopup({ pop = null }, androidx.compose.ui.unit.IntOffset(0, -260)) { DayInfo(f.store, f.walks, d) }
                     MiniMountain(d, f.steps(d).toFloat() / f.store.goalOn(d), d.isAfter(f.today), Modifier.size(38.dp, 30.dp))
                     Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.GERMANY).take(2), fontSize = 12.sp, color = if (d == f.today) Ink else Muted,
                         fontWeight = if (d == f.today) FontWeight.Bold else FontWeight.Normal)

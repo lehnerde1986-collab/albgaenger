@@ -241,6 +241,46 @@ object WeighCoach {
         tick++
     }
 
+    /** Wann ein festes Abzeichen erreicht wurde (erste Wiegung, die es erfüllt). */
+    fun reachedOn(c: Context, store: Store, key: String): LocalDate? {
+        val ws = list(store); if (ws.isEmpty()) return null
+        val s = ws.first().kg
+        val hit: (Store.Weight) -> Boolean = when {
+            key.startsWith("Km") -> { w -> s - w.kg >= key.removePrefix("Km").toDouble() }
+            key == "K100" -> { w -> w.kg < 100 }
+            key == "Kziel" -> { w -> w.kg <= goal(c) }
+            key.startsWith("E") -> { w -> w.kg <= key.removePrefix("E").toDouble() }
+            else -> return null
+        }
+        return ws.firstOrNull(hit)?.let { day(it.time) }
+    }
+
+    /** Zahlen zum Zeitraum zwischen zwei Wiegungen (für das aufgeklappte Tagebuch). */
+    fun windowStats(c: Context, store: Store, walks: List<Walk>, prev: Store.Weight, cur: Store.Weight): List<Pair<String, String>> {
+        val a = day(prev.time); val b = day(cur.time)
+        val days = ChronoUnit.DAYS.between(a, b).toInt().coerceAtLeast(1)
+        val dl = (1..days).map { a.plusDays(it.toLong()) }
+        val win = walks.filter { it.start in prev.time..cur.time }
+        val steps = dl.map { store.stepsOn(it) }
+        val nights = Sleep.nights(c).filter { it.date in dl }
+        val train = Training.sessions(c).count { !it.test && it.start in prev.time..cur.time }
+        val eat = dl.mapNotNull { Lehners.nutrition(c)[it.toString()] }.filter { it >= 600 }
+        val kcal = dl.sumOf { activeKcal(c, store, it, prev.kg) }
+        val loc = java.util.Locale.GERMANY
+        return listOfNotNull(
+            "Zeitraum" to "$days Tage",
+            "Touren" to "${win.size} · %.1f km".format(loc, win.sumOf { it.km }),
+            "Schritte Ø" to "%,d / Tag".format(loc, steps.average().toInt()),
+            "Schrittziel" to "${dl.count { store.stepsOn(it) >= store.goalOn(it) }} von $days Tagen",
+            "Aktive kcal" to "%,d gesamt".format(loc, kcal.toInt()),
+            "Schlaf Ø" to (if (nights.isEmpty()) "–" else nights.map { it.asleep }.average().let { "${(it / 60).toInt()} h %02d".format((it % 60).toInt()) }),
+            "Training" to "$train×",
+            "Gegessen Ø" to (if (eat.isEmpty()) "nicht erfasst" else "%,d kcal (${eat.size} Tage)".format(loc, eat.average().toInt())),
+            "Ergebnis" to fmtKg(cur.kg - prev.kg) + " kg",
+            "Pro Woche" to fmtKg((cur.kg - prev.kg) / days * 7) + " kg",
+        )
+    }
+
     fun remindOn(c: Context, d: LocalDate) { prefs(c).edit().putString("remindOn", d.toString()).apply(); tick++ }
     fun counter(c: Context, k: String) = prefs(c).getInt(k, 0)
 

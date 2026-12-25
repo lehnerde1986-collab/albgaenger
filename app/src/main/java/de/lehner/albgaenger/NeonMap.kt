@@ -307,3 +307,55 @@ fun NeonMap(store: Store, walks: List<Walk>, progress: Progress, modifier: Modif
 }
 
 object NeonPending { var want by mutableStateOf<List<Pair<Int, Int>>>(emptyList()) }
+
+/** Kleine Neon-Karte für eine einzelne Tour (Liste und Tourdetails): passt sich der Route an, leicht schräg. */
+@Composable
+fun NeonRouteMap(store: Store, w: Walk, modifier: Modifier = Modifier, tilt: Float = 30f) {
+    val c = LocalContext.current
+    val route = remember(w.id) { store.route(w.id) }
+    if (route.size < 2) return
+    if (!NeonCam.placed && NeonMapData.tiles.isEmpty()) { val h = store.home ?: route.first(); NeonMapData.lat0 = h.first; NeonMapData.lon0 = h.second }
+    val minLa = route.minOf { it.first }; val maxLa = route.maxOf { it.first }
+    val minLo = route.minOf { it.second }; val maxLo = route.maxOf { it.second }
+    LaunchedEffect(w.id) {
+        val (i0, j0) = NeonMapData.tileOf(minLa, minLo); val (i1, j1) = NeonMapData.tileOf(maxLa, maxLo)
+        for (i in i0..i1) for (j in j0..j1) NeonMapData.ensure(c, i, j)
+    }
+    val col = when { w.running -> RUN; w.stroller == 1 -> STROLLER; else -> WALK }
+    val path = remember(w.id, NeonMapData.lat0) {
+        Path().also { p -> route.forEachIndexed { i, (la, lo) -> if (i == 0) p.moveTo(NeonMapData.x(lo), NeonMapData.y(la)) else p.lineTo(NeonMapData.x(lo), NeonMapData.y(la)) } }
+    }
+    val v = NeonMapData.version
+    val paints = remember {
+        fun fill(cl: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = cl }
+        fun line(cl: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = cl; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        listOf(fill(0xFF121842.toInt()), fill(0xFF17204E.toInt()), fill(0xFF1E2458.toInt()), fill(0xFF1C3C8C.toInt()),
+            line(0xFF39418A.toInt()), line(0xFF4A5296.toInt()), line(0xFF8C93D6.toInt()), fill(0xFF3B2A7A.toInt()), fill(0xFF8E6BFF.toInt()),
+            line(col), line((col and 0x00FFFFFF) or 0x55000000), fill(0xFFE6FF2E.toInt()), line(0xFF1E2A33.toInt()), fill(0xFFFF4FB0.toInt()))
+    }
+    Box(modifier.background(Color(0xFF0E1230))) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { rotationX = tilt; cameraDistance = 14f * density; scaleX = 1.3f; scaleY = 1.2f }) {
+            if (v < 0) return@Canvas
+            val cv = drawContext.canvas.nativeCanvas
+            val x0 = NeonMapData.x(minLo); val x1 = NeonMapData.x(maxLo); val y0 = NeonMapData.y(maxLa); val y1 = NeonMapData.y(minLa)
+            val s = minOf(size.width / ((x1 - x0) * 1.35f).coerceAtLeast(50f), size.height / ((y1 - y0) * 1.35f).coerceAtLeast(50f))
+            val px = 1f / s
+            cv.save(); cv.translate(size.width / 2, size.height / 2); cv.scale(s, s); cv.translate(-(x0 + x1) / 2, -(y0 + y1) / 2)
+            val (i0, j0) = NeonMapData.tileOf(minLa - 0.02, minLo - 0.03); val (i1, j1) = NeonMapData.tileOf(maxLa + 0.02, maxLo + 0.03)
+            val ts = (i0..i1).flatMap { i -> (j0..j1).mapNotNull { j -> NeonMapData.tiles[NeonMapData.key(i, j)] } }
+            ts.forEach { cv.drawPath(it.paths[8], paints[0]) }
+            ts.forEach { cv.drawPath(it.paths[4], paints[1]); cv.drawPath(it.paths[5], paints[2]); cv.drawPath(it.paths[6], paints[3]) }
+            paints[4].strokeWidth = 1.2f * px; paints[4].pathEffect = DashPathEffect(floatArrayOf(5 * px, 5 * px), 0f)
+            ts.forEach { cv.drawPath(it.paths[2], paints[4]) }
+            paints[5].strokeWidth = 2.2f * px; ts.forEach { cv.drawPath(it.paths[1], paints[5]) }
+            paints[6].strokeWidth = 3f * px; ts.forEach { cv.drawPath(it.paths[0], paints[6]) }
+            ts.forEach { t -> cv.save(); cv.translate(0f, 2.5f * px); cv.drawPath(t.paths[3], paints[7]); cv.restore(); cv.drawPath(t.paths[3], paints[8]) }
+            paints[10].strokeWidth = 10f * px; cv.drawPath(path, paints[10])
+            paints[9].strokeWidth = 3.5f * px; cv.drawPath(path, paints[9])
+            val (sla, slo) = route.first(); val (ela, elo) = route.last()
+            cv.drawCircle(NeonMapData.x(slo), NeonMapData.y(sla), 6f * px, paints[11]); paints[12].strokeWidth = 2f * px; cv.drawCircle(NeonMapData.x(slo), NeonMapData.y(sla), 6f * px, paints[12])
+            cv.drawCircle(NeonMapData.x(elo), NeonMapData.y(ela), 6f * px, paints[13]); cv.drawCircle(NeonMapData.x(elo), NeonMapData.y(ela), 6f * px, paints[12])
+            cv.restore()
+        }
+    }
+}
