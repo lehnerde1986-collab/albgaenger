@@ -74,6 +74,7 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 object WeighNav { var open by mutableStateOf(false); var edit by mutableStateOf<Store.Weight?>(null) }
 
@@ -152,7 +153,7 @@ private fun Banner(store: Store, ws: List<Store.Weight>, plan: WeighCoach.Plan, 
                 Text("kg seit Start", fontSize = 12.sp, color = Lilac)
             }
         }
-        DescentChart(ws, plan, start, goal)
+        DescentChart(store, ws, plan, start, goal)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (ws.size >= 2) DarkChip(WeighCoach.fmtKg(plan.perWeek) + " kg/Woche", Color(0xFFE3D6FF))
             if (next != null) DarkChip("noch ${de1(ws.last().kg - next)} kg bis $next", Neon)
@@ -186,16 +187,26 @@ private fun Banner(store: Store, ws: List<Store.Weight>, plan: WeighCoach.Plan, 
 private fun DarkChip(t: String, col: Color) = Text(t, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = col,
     modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 11.dp, vertical = 6.dp))
 
-/** Abstieg vom Gipfel: Trend als Berghang, echte Wiegungen als Punkte, Vorhersage-Fächer und Ziel im Tal. */
+/** Abstieg vom Gipfel: weiche Trendkurve als Berghang, echte Wiegungen als Punkte, abflachende Prognose mit Fächer. */
 @Composable
-private fun DescentChart(ws: List<Store.Weight>, plan: WeighCoach.Plan, start: Double, goal: Double) {
+private fun DescentChart(store: Store, ws: List<Store.Weight>, plan: WeighCoach.Plan, start: Double, goal: Double) {
+    val c = LocalContext.current
     val tr = WeighCoach.trend(ws)
+    val curve = remember(ws) { WeighCoach.smoothCurve(ws) }
+    val fc = remember(ws, Lehners.status) { WeighCoach.forecast(c, store, ws) }
+    val day = 86_400_000L
     val t0 = ws.first().time
-    val t1 = maxOf(plan.bestDay.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), ws.last().time + 86_400_000L)
-    // Bereich: vom Start bis knapp unter das, was gerade sichtbar ist (das Ziel ganz unten nur, wenn es nah ist)
-    val minShown = minOf(ws.minOf { it.kg }, ws.last().kg + plan.low) - 1.5
+    val tLast = curve.last().first
+    val span = (tLast - t0) / day.toDouble()
+    val horizon = (span * 0.4).coerceIn(21.0, 56.0)
+    val t1 = tLast + (horizon * day).toLong()
+    val endKg = curve.last().second
+    val sig = plan.sigma
+    fun fKg(d: Double) = endKg + fc.delta(d)
+    fun fan(d: Double) = sig * 0.6 + 0.025 * d
+    val minShown = minOf(ws.minOf { it.kg }, fKg(horizon) - fan(horizon)) - 1.0
     val bottom = if (minShown - goal < 6) goal - 0.5 else minShown
-    val top = start + 0.8
+    val top = maxOf(start, fKg(horizon) + fan(horizon)) + 0.8
     var sel by remember(ws.size) { mutableIntStateOf(-1) }
     var selPos by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     val dens = androidx.compose.ui.platform.LocalDensity.current
@@ -212,9 +223,9 @@ private fun DescentChart(ws: List<Store.Weight>, plan: WeighCoach.Plan, start: D
             }
         }
     }
-    Canvas(Modifier.fillMaxWidth().height(190.dp).padding(vertical = 8.dp).pointerInput(ws.size) {
+    Canvas(Modifier.fillMaxWidth().height(200.dp).padding(vertical = 8.dp).pointerInput(ws.size) {
         detectTapGestures { o ->
-            val padL = 6.dp.toPx(); val padR = 46.dp.toPx(); val padT = 18.dp.toPx(); val padB = 10.dp.toPx()
+            val padL = 6.dp.toPx(); val padR = 10.dp.toPx(); val padT = 18.dp.toPx(); val padB = 10.dp.toPx()
             fun x(t: Long) = padL + (t - t0).toFloat() / (t1 - t0).coerceAtLeast(1) * (size.width - padL - padR)
             fun y(v: Double) = padT + ((top - v) / (top - bottom)).toFloat() * (size.height - padT - padB)
             val i = ws.indices.minByOrNull { kotlin.math.abs(x(ws[it].time) - o.x) } ?: return@detectTapGestures
@@ -222,35 +233,63 @@ private fun DescentChart(ws: List<Store.Weight>, plan: WeighCoach.Plan, start: D
         }
     }) {
         val w = size.width; val h = size.height
-        val padL = 6.dp.toPx(); val padR = 46.dp.toPx(); val padT = 18.dp.toPx(); val padB = 10.dp.toPx()
+        val padL = 6.dp.toPx(); val padR = 10.dp.toPx(); val padT = 18.dp.toPx(); val padB = 10.dp.toPx()
         fun x(t: Long) = padL + (t - t0).toFloat() / (t1 - t0).coerceAtLeast(1) * (w - padL - padR)
         fun y(v: Double) = padT + ((top - v) / (top - bottom)).toFloat() * (h - padT - padB)
-        // Ziel oder nächste Etappe als gestrichelte Linie
         if (bottom <= goal) drawLine(Pink, Offset(0f, y(goal)), Offset(w, y(goal)), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
-        val pts = tr.map { Offset(x(it.first), y(it.second)) }
-        val line = smoothPath(pts)
-        val area = Path().apply { addPath(line); lineTo(pts.last().x, h); lineTo(pts.first().x, h); close() }
+        // Vergangenheit: weiche Kurve
+        val line = Path().apply { curve.forEachIndexed { i, (t, v) -> if (i == 0) moveTo(x(t), y(v)) else lineTo(x(t), y(v)) } }
+        val lx = x(tLast); val ly = y(endKg)
+        val area = Path().apply { addPath(line); lineTo(lx, h); lineTo(x(curve.first().first), h); close() }
         drawPath(area, Brush.verticalGradient(listOf(ChartStart, Color(0xFF00756C).copy(alpha = 0.55f))))
-        drawPath(line, ChartStart.copy(alpha = 0.3f), style = Stroke(9.dp.toPx(), cap = StrokeCap.Round))
-        drawPath(line, Neon, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
-        ws.forEach { drawCircle(Color.White, 3.5.dp.toPx(), Offset(x(it.time), y(it.kg))) }
-        // Vorhersage-Fächer bis zum besten Wiegetag
-        val last = pts.last(); val lastKg = tr.last().second
-        val fx = x(t1)
-        val fan = Path().apply { moveTo(last.x, last.y); lineTo(fx, y(ws.last().kg + plan.high)); lineTo(fx, y(ws.last().kg + plan.low)); close() }
-        drawPath(fan, Neon.copy(alpha = 0.28f))
-        drawLine(Neon, last, Offset(fx, y(ws.last().kg + plan.expected)), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
-        drawCircle(Neon, 5.dp.toPx(), Offset(fx, y(ws.last().kg + plan.expected)))
-        drawCircle(Neon, 6.dp.toPx(), last); drawCircle(Ink, 6.dp.toPx(), last, style = Stroke(2.dp.toPx()))
+        drawPath(line, ChartStart.copy(alpha = 0.3f), style = Stroke(9.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawPath(line, Neon, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        // Zukunft: Fächer + abflachende Prognose
+        val steps = 40
+        val up = (0..steps).map { val d = horizon * it / steps; Offset(x(tLast + (d * day).toLong()), y(fKg(d) + fan(d))) }
+        val lo = (0..steps).map { val d = horizon * it / steps; Offset(x(tLast + (d * day).toLong()), y(fKg(d) - fan(d))) }
+        val fanP = Path().apply { moveTo(up[0].x, up[0].y); up.forEach { lineTo(it.x, it.y) }; lo.reversed().forEach { lineTo(it.x, it.y) }; close() }
+        drawPath(fanP, Brush.horizontalGradient(listOf(Neon.copy(alpha = 0.30f), Neon.copy(alpha = 0.06f)), startX = lx, endX = w))
+        val fl = Path().apply { (0..steps).forEach { val d = horizon * it / steps; val p = Offset(x(tLast + (d * day).toLong()), y(fKg(d))); if (it == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) } }
+        drawPath(fl, Neon.copy(alpha = 0.9f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f))))
+        ws.forEach { drawCircle(Color.White.copy(alpha = 0.85f), 3.dp.toPx(), Offset(x(it.time), y(it.kg))) }
+        drawCircle(Neon, 6.dp.toPx(), Offset(lx, ly)); drawCircle(Ink, 6.dp.toPx(), Offset(lx, ly), style = Stroke(2.dp.toPx()))
+        val endP = Offset(x(t1), y(fKg(horizon)))
+        drawCircle(Neon, 4.dp.toPx(), endP)
         val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 10.dp.toPx(); isFakeBoldText = true }
         val cv = drawContext.canvas.nativeCanvas
         p.color = android.graphics.Color.WHITE; cv.drawText("🚩 ${de1(start)} Start", padL, padT - 6.dp.toPx(), p)
         p.color = 0xFFE6FF2E.toInt(); p.textAlign = android.graphics.Paint.Align.RIGHT
-        cv.drawText("~${de1(ws.last().kg + plan.expected)}", w, y(ws.last().kg + plan.expected) - 8.dp.toPx(), p)
+        cv.drawText("~${de1(fKg(horizon))}", w, endP.y + (if (fc.rate <= 0) 16.dp.toPx() else -8.dp.toPx()), p)
         if (bottom <= goal) { p.color = 0xFFFF4FB0.toInt(); cv.drawText("🏁 Ziel ${goal.roundToInt()}", w, y(goal) - 4.dp.toPx(), p) }
         if (sel in ws.indices) drawCircle(Neon, 7.dp.toPx(), Offset(x(ws[sel].time), y(ws[sel].kg)), style = Stroke(2.5.dp.toPx()))
-        if (lastKg > 0) Unit
     }
+    }
+    // Prognose in Worten
+    val weeks = (horizon / 7).roundToInt()
+    val fEnd = fKg(horizon)
+    Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.08f)).padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("🔮 Prognose in $weeks Wochen", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Lilac, modifier = Modifier.weight(1f))
+            Text("~${de1(fEnd)} kg", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = if (fEnd <= endKg) Neon else Pink)
+        }
+        val goalDays = if (fc.rate < 0 && goal < endKg) {
+            val q = 1 - (goal - endKg) / (fc.rate * fc.tau)
+            if (q > 0) -fc.tau * kotlin.math.ln(q) else null
+        } else null
+        val line2 = when {
+            fc.rate > 0.01 -> "Gerade geht die Tendenz nach oben."
+            goalDays != null && goalDays < 1500 -> "Ziel ${goal.roundToInt()} kg bei diesem Kurs ca. ${monthText(LocalDate.now().plusDays(goalDays.roundToLong()))}."
+            fc.rate < 0 -> "Das Tempo flacht mit der Zeit ab – ganz normal. Dranbleiben hält die Kurve steil."
+            else -> "Gerade hält sich dein Gewicht."
+        }
+        Text(line2, fontSize = 13.sp, color = Color.White, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
+        if (fc.intake != null && fc.burn != null) {
+            val diff = fc.burn - fc.intake
+            Text(if (diff > 0) "🍽️ Eingerechnet: Ø ${fc.intake.roundToInt()} kcal gegessen, ca. ${fc.burn.roundToInt()} verbraucht → ${diff.roundToInt()} kcal Defizit am Tag"
+                else "🍽️ Ø ${fc.intake.roundToInt()} kcal gegessen, nur ca. ${fc.burn.roundToInt()} verbraucht → ${(-diff).roundToInt()} kcal zu viel – das zieht die Kurve hoch",
+                fontSize = 12.sp, color = if (diff > 0) Lilac else Pink, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp))
+        }
     }
 }
 
@@ -460,9 +499,6 @@ private fun Timeline(store: Store, walks: List<Walk>, ws: List<Store.Weight>) {
                     (if (open) why else why.take(1)).forEach { r ->
                         Text((if (r.good) "✅ " else "💧 ") + r.text, fontSize = 13.sp, color = Muted, lineHeight = 18.sp, modifier = Modifier.padding(top = 3.dp))
                     }
-                    if (open) Text("✏️ Gewicht korrigieren", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
-                        modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(99.dp)).background(Pink)
-                            .clickable { Haptics.tick(c); WeighNav.edit = w; WeighNav.open = true }.padding(horizontal = 14.dp, vertical = 8.dp))
                 }
             }
         }

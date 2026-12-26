@@ -44,6 +44,48 @@ object WeighCoach {
         return ws.map { w -> t += 0.45 * (w.kg - t); w.time to t }
     }
 
+    /** Weiche Kurve für die Grafik: Trend gleichmäßig abgetastet und weichgezeichnet – folgt der Tendenz, nicht jedem Punkt. */
+    fun smoothCurve(ws: List<Store.Weight>, n: Int = 120): List<Pair<Long, Double>> {
+        val tr = ws.map { it.time to it.kg }
+        if (tr.size < 2) return tr
+        val t0 = tr.first().first; val t1 = tr.last().first
+        val raw = DoubleArray(n) { i ->
+            val t = t0 + (t1 - t0) * i / (n - 1)
+            val k = tr.indexOfFirst { it.first >= t }.coerceAtLeast(1)
+            val (ta, va) = tr[k - 1]; val (tb, vb) = tr[k]
+            if (tb == ta) vb else va + (vb - va) * (t - ta).toDouble() / (tb - ta)
+        }
+        // Gauß-Weichzeichner mit gespiegelten Rändern (Enden bleiben, wo sie hingehören)
+        val sig = n / 14.0; val r = (sig * 3).toInt()
+        val wts = DoubleArray(r + 1) { kotlin.math.exp(-(it * it) / (2 * sig * sig)) }
+        fun at(i: Int): Double = when { i < 0 -> 2 * raw[0] - raw[-i]; i >= n -> 2 * raw[n - 1] - raw[2 * (n - 1) - i]; else -> raw[i] }
+        return (0 until n).map { i ->
+            var s = 0.0; var ws2 = 0.0
+            for (j in -r..r) { val w = wts[kotlin.math.abs(j)]; s += w * at(i + j); ws2 += w }
+            (t0 + (t1 - t0) * i / (n - 1)) to s / ws2
+        }
+    }
+
+    data class Forecast(val rate: Double, val intake: Double?, val burn: Double?, val tau: Double) {
+        /** Veränderung nach d Tagen: das Tempo lässt mit der Zeit nach (Körper passt sich an). */
+        fun delta(d: Double) = rate * tau * (1 - kotlin.math.exp(-d / tau))
+    }
+
+    /** Prognose aus Tempo der letzten Wochen, Bewegung und – wenn vorhanden – Essen aus Die Lehners (letzte 14 Tage). */
+    fun forecast(c: Context, store: Store, ws: List<Store.Weight>): Forecast {
+        val r0 = rate(ws).coerceIn(-0.35, 0.2)
+        val kg = ws.lastOrNull()?.kg ?: return Forecast(r0, null, null, 120.0)
+        val today = LocalDate.now()
+        val nut = Lehners.nutrition(c)
+        val days = (1..14).map { today.minusDays(it.toLong()) }.filter { (nut[it.toString()] ?: 0.0) >= 600 }
+        val b = bmr(store, kg)
+        if (days.size < 4 || b == null) return Forecast(r0, null, null, 120.0)
+        val eat = days.map { nut[it.toString()]!! }.average()
+        val burn = b * 1.2 + days.map { activeKcal(c, store, it, kg) }.average()
+        val model = -(burn - eat) / 7700.0
+        return Forecast((0.5 * r0 + 0.5 * model).coerceIn(-0.35, 0.2), eat, burn, 120.0)
+    }
+
     /** kg pro Tag (negativ = abnehmen), aus den letzten 4 Wochen, sonst aus allem. */
     fun rate(ws: List<Store.Weight>): Double {
         if (ws.size < 2) return -0.12
@@ -72,7 +114,7 @@ object WeighCoach {
         return store.stepsOn(d) * kg * 0.0005 + tr * 150
     }
 
-    private fun bmr(store: Store, kg: Double): Double? {
+    fun bmr(store: Store, kg: Double): Double? {
         val h = store.profileHeight; val a = store.profileAge
         if (h <= 0 || a <= 0) return null
         return 10 * kg + 6.25 * h - 5 * a + 5
