@@ -138,25 +138,23 @@ fun PulseCard(store: Store) {
     LaunchedEffect(Unit) {
         val h = Health(c, store)
         rest = try { h.restingHeartRate(3).let { it[LocalDate.now()] ?: it[LocalDate.now().minusDays(1)] } ?: h.dailyMinHeartRate(2)[LocalDate.now()] } catch (_: Exception) { null }
-        hr = try { h.hrToday() } catch (_: Exception) { emptyList() }
+        hr = HrLog.merge(try { h.hrToday() } catch (_: Exception) { emptyList() }, HrLog.today(c))
         // Danach nur noch Neues nachladen – schnell und sparsam
         while (true) {
             delay(30_000)
             val from = java.time.Instant.ofEpochMilli((hr.lastOrNull()?.first ?: 0L) + 60_000)
             val add = try { h.hrSince(maxOf(from, LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant())) } catch (_: Exception) { emptyList() }
-            if (add.isNotEmpty()) hr = (hr + add).distinctBy { it.first }.sortedBy { it.first }
+            hr = HrLog.merge(HrLog.merge(hr, emptyList()) + add, HrLog.today(c))
         }
     }
-    // Live über Bluetooth, solange die Kachel offen ist (Band gekoppelt)
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        if (HrSensor.saved(c) != null) HrSensor.connect(c)
-        onDispose { if (Live.since == 0L) HrSensor.disconnect() }
-    }
     val live = HrSensor.live()
-    LaunchedEffect(live != null, HrSensor.at / 60_000) {
-        val l = HrSensor.live() ?: return@LaunchedEffect
-        val m = System.currentTimeMillis() / 60_000 * 60_000
-        hr = (hr.filter { it.first != m } + (m to l)).sortedBy { it.first }
+    // Live-Wert in die Kurve, jede Minute ein Punkt
+    LaunchedEffect(live != null) {
+        while (HrSensor.live() != null) {
+            val m = System.currentTimeMillis() / 60_000 * 60_000
+            HrSensor.live()?.let { l -> hr = (hr.filter { it.first != m } + (m to l)).sortedBy { it.first } }
+            delay(15_000)
+        }
     }
     if (hr.isEmpty() && live == null) return
     if (hr.isEmpty()) hr = listOf(System.currentTimeMillis() to live!!)
@@ -203,9 +201,10 @@ fun PulseCard(store: Store) {
             val span = (hr.last().first - t0).coerceAtLeast(1)
             fun x(t: Long) = (t - t0).toFloat() / span * size.width
             fun y(v: Int) = size.height - (v - lo).toFloat() / (hi - lo) * size.height
-            val line = Path(); hr.forEachIndexed { i, (t, v) -> if (i == 0) line.moveTo(x(t), y(v)) else line.lineTo(x(t), y(v)) }
-            val area = Path().apply { addPath(line); lineTo(x(hr.last().first), size.height); lineTo(x(hr.first().first), size.height); close() }
-            drawPath(area, Neon.copy(alpha = 0.12f))
+            // Lücken (Band nicht abgeglichen) nicht als gerade Linie überbrücken
+            val line = Path(); var prevT = 0L
+            hr.forEachIndexed { i, (t, v) -> if (i == 0 || t - prevT > 20 * 60_000) line.moveTo(x(t), y(v)) else line.lineTo(x(t), y(v)); prevT = t }
+
             drawPath(line, Neon, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
             val lp = hr.last()
             drawCircle(FPink, 4.5.dp.toPx(), Offset(x(lp.first), y(lp.second))); drawCircle(Color.White, 4.5.dp.toPx(), Offset(x(lp.first), y(lp.second)), style = Stroke(2.dp.toPx()))

@@ -75,6 +75,7 @@ object HrSensor {
     @SuppressLint("MissingPermission")
     fun connect(c: Context) {
         val (addr, _) = saved(c) ?: return
+        app = c.applicationContext
         if (!permsOk(c) || gatt != null) return
         val dev: BluetoothDevice = try { c.getSystemService(BluetoothManager::class.java)?.adapter?.getRemoteDevice(addr) } catch (_: Exception) { null } ?: return
         gatt = dev.connectGatt(c, true, object : BluetoothGattCallback() {
@@ -94,13 +95,40 @@ object HrSensor {
         })
     }
 
+    private var app: Context? = null
+    private var curMin = 0L; private var sum = 0; private var cnt = 0
+
+    /** Live-Werte minütlich mitschreiben, damit die Tageskurve auch ohne WHOOP-Abgleich weiterläuft. */
+    private fun log(hr: Int) {
+        val m = System.currentTimeMillis() / 60_000
+        if (m != curMin && cnt > 0) { app?.let { HrLog.add(it, curMin * 60_000, sum / cnt) }; sum = 0; cnt = 0 }
+        curMin = m; sum += hr; cnt++
+    }
+
     private fun read(v: ByteArray) {
         if (v.isEmpty()) return
         val wide = (v[0].toInt() and 1) == 1
         val hr = if (wide && v.size >= 3) (v[1].toInt() and 0xFF) or ((v[2].toInt() and 0xFF) shl 8) else if (v.size >= 2) v[1].toInt() and 0xFF else return
-        if (hr in 30..230) { bpm = hr; at = System.currentTimeMillis() }
+        if (hr in 30..230) { bpm = hr; at = System.currentTimeMillis(); log(hr) }
     }
 
     @SuppressLint("MissingPermission")
     fun disconnect() { try { gatt?.close() } catch (_: Exception) { }; gatt = null; bpm = 0 }
+}
+
+
+/** Minütliche Live-Pulswerte vom Band (eine kleine Datei pro Tag). */
+object HrLog {
+    private fun file(c: Context, d: java.time.LocalDate) = java.io.File(c.filesDir, "hrlog_$d.txt")
+    fun add(c: Context, t: Long, bpm: Int) = try {
+        val d = java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        file(c, d).appendText("$t,$bpm\n")
+        c.filesDir.listFiles { f -> f.name.startsWith("hrlog_") && f.name < "hrlog_${d.minusDays(7)}" }?.forEach { it.delete() }
+    } catch (_: Exception) { }
+    fun today(c: Context): List<Pair<Long, Int>> = try {
+        file(c, java.time.LocalDate.now()).takeIf { it.exists() }?.readLines()?.mapNotNull { l -> l.split(',').takeIf { it.size == 2 }?.let { it[0].toLong() to it[1].toInt() } }.orEmpty()
+    } catch (_: Exception) { emptyList() }
+    /** WHOOP/Health-Connect-Werte und eigene Live-Werte zusammenführen (pro Minute, Live gewinnt). */
+    fun merge(hc: List<Pair<Long, Int>>, own: List<Pair<Long, Int>>): List<Pair<Long, Int>> =
+        (hc.associate { it.first / 60_000 to it } + own.associate { it.first / 60_000 * 60_000 / 60_000 to (it.first / 60_000 * 60_000 to it.second) }).values.sortedBy { it.first }
 }

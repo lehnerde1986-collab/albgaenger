@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -556,7 +557,7 @@ private fun DrawScope.squatFigure(level: Int, k: Float, w: Float, h: Float, floo
 // ---------------------------------------------------------------- Kopf der Startseite (Vorschlag B1)
 /** Ein Wert in der Übersicht: wie stark er heute von deinem Normalwert abweicht (für die große Kachel). */
 data class Cell(val key: String, val icon: String, val name: String, val value: String, val unit: String, val col: Color,
-                        val dev: Double, val sentence: String, val good: Boolean, val progress: Float? = null)
+                        val dev: Double, val sentence: String, val good: Boolean, val progress: Float? = null, val live: Boolean = false)
 
 /** Startseite D5: Hallo-Banner mit Bento-Raster. Groß ist immer der Wert mit der stärksten Veränderung. */
 @Composable
@@ -583,8 +584,20 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
         rest = try { h.restingHeartRate(35).ifEmpty { h.dailyMinHeartRate(35) } } catch (_: Exception) { emptyMap() }
         while (true) { hrNow = try { h.hrToday().lastOrNull()?.second } catch (_: Exception) { null }; kotlinx.coroutines.delay(60_000) }
     }
+    // Live-Puls vom Band, solange die App im Vordergrund ist
+    val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(life) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_START && HrSensor.saved(c) != null) HrSensor.connect(c)
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_STOP && Live.since == 0L) HrSensor.disconnect()
+        }
+        life.addObserver(obs)
+        if (HrSensor.saved(c) != null) HrSensor.connect(c)
+        onDispose { life.removeObserver(obs); if (Live.since == 0L) HrSensor.disconnect() }
+    }
+    val liveHr = HrSensor.live()
     val form = remember(Form.tick) { Form.today(c) }
-    val cells = remember(t, walks, Form.tick, hrNow, rest, WeighCoach.tick) {
+    val cells = remember(t, walks, Form.tick, hrNow, rest, WeighCoach.tick, liveHr) {
         val out = mutableListOf<Cell>()
         // Schritte: gegen deinen Schnitt zur gleichen Tageszeit
         val avg = (1..7).map { store.stepsOn(today.minusDays(it.toLong())) }.average().coerceAtLeast(1.0)
@@ -599,8 +612,8 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
         val rNow = rest[today] ?: rest[today.minusDays(1)]
         val rBase = rest.filterKeys { it < today.minusDays(1) }.values.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
         val pDev = if (rNow != null && rBase != null) (rNow - rBase) / 4.0 else 0.0
-        if (hrNow != null || rNow != null) out += Cell("pulse", "❤️", "Puls", (hrNow ?: rNow)?.toString() ?: "–", "bpm", Color(0xFFFF4FB0), pDev,
-            if (rNow != null && rBase != null) "Ruhe $rNow · ${if (rNow <= rBase) "${rNow - rBase}" else "+${rNow - rBase}"} zu normal" else "aktuell", pDev <= 0)
+        if (liveHr != null || hrNow != null || rNow != null) out += Cell("pulse", "❤️", "Puls", (liveHr ?: hrNow ?: rNow)?.toString() ?: "–", if (liveHr != null) "live" else "bpm", Color(0xFFFF4FB0), pDev,
+            if (rNow != null && rBase != null) "Ruhe $rNow · ${if (rNow <= rBase) "${rNow - rBase}" else "+${rNow - rBase}"} zu normal" else "aktuell", pDev <= 0, live = liveHr != null)
         val nights = Sleep.nights(c)
         nights.lastOrNull { it.date == today }?.let { n ->
             val base = nights.filter { it.date < today }.takeLast(7).map { it.asleep }.let { if (it.isEmpty()) n.asleep.toDouble() else it.average() }
@@ -721,10 +734,19 @@ fun BentoSmall(cell: Cell, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.08f))
         .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 9.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.Center) {
-        Text("${cell.icon} ${cell.name}", fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (cell.live) {
+                val beat by androidx.compose.animation.core.rememberInfiniteTransition(label = "hb").animateFloat(1f, 1.35f,
+                    androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween((60_000 / (cell.value.toIntOrNull() ?: 70).coerceIn(40, 200)) / 2),
+                        androidx.compose.animation.core.RepeatMode.Reverse), label = "b")
+                Text(cell.icon, fontSize = 11.sp, modifier = Modifier.graphicsLayer { scaleX = beat; scaleY = beat })
+                Text(" ${cell.name}", fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1)
+                Text(" ● LIVE", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Neon, maxLines = 1)
+            } else Text("${cell.icon} ${cell.name}", fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1)
+        }
         Row(verticalAlignment = Alignment.Bottom) {
             Text(cell.value, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = cell.col, maxLines = 1)
-            if (cell.unit.isNotEmpty() && cell.unit.length <= 3) Text(" ${cell.unit}", fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1, modifier = Modifier.padding(bottom = 2.dp))
+            if (cell.unit.isNotEmpty() && cell.unit.length <= 3 && !cell.live) Text(" ${cell.unit}", fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1, modifier = Modifier.padding(bottom = 2.dp))
         }
     }
 }
