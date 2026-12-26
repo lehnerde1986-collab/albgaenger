@@ -3,6 +3,10 @@ package de.lehner.albgaenger
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -97,7 +101,7 @@ private class FitCalc(val store: Store, val walks: List<Walk>) {
 }
 
 @Composable
-fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivities: () -> Unit = {}, onNight: (LocalDate) -> Unit = {}) {
+fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivities: () -> Unit = {}, onNight: (LocalDate) -> Unit = {}, progress: Progress? = null, onBadges: () -> Unit = {}, onMap: () -> Unit = {}) {
     val c = LocalContext.current
     val f = remember(walks) { FitCalc(store, walks) }
     var hrDaily by remember { mutableStateOf<Map<LocalDate, Long>>(emptyMap()) }
@@ -123,27 +127,149 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Statistik", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Überblick", "Verlauf", "Form", "Bio-Alter", "Herz", "Schlaf", "Rekorde", "Körper").forEachIndexed { i, n ->
-                    val on = seg == i
-                    Text(n, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else Ink,
-                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (on) Ink else Color.White)
-                            .clickable { Haptics.tick(c); seg = i }.padding(horizontal = 16.dp, vertical = 10.dp))
+            if (seg < 0) {
+                Text("Statistik", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                StatsHome(f, hrDaily, vo2, sleep, progress, open = { Haptics.tick(c); seg = it }, onActivities = onActivities, onBadges = onBadges, onMap = onMap)
+            } else {
+                androidx.activity.compose.BackHandler { seg = -1 }
+                val titles = listOf("Heute & Woche", "Verlauf & Trends", "Form", "Bio-Alter", "Herz", "Schlaf", "Rekorde", "Körper")
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { seg = -1 }) {
+                    Text("‹ Statistik", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF8A3D))
                 }
-                Text("Aktivitäten ›", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00A396),
-                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xFFCDEFEA))
-                        .clickable { onActivities() }.padding(horizontal = 16.dp, vertical = 10.dp))
+                Text(titles.getOrElse(seg) { "" }, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                when (seg) {
+                    0 -> { RingsCard(f); MinutesCard(f); TrendsCard(f, hrDaily, limit = 3) { seg = 1 } }
+                    1 -> { HistoryCard(f); TrendsCard(f, hrDaily); StepsCard(store.monthlySteps); CaloriesCard(store, walks, 0) }
+                    2 -> FormSection(store, walks, hrDaily.values.sorted().let { if (it.isEmpty()) 62 else (it[it.size / 2].toInt() + if (realRest) 0 else 10).coerceIn(45, 80) }, maxHr)
+                    3 -> BioAgeSection(store, walks)
+                    4 -> HeartCard(hrDaily, zones, maxHr, realRest, vo2)
+                    5 -> SleepStats(onNight, connect)
+                    6 -> RecordsCard(f)
+                    else -> BodyCard(f, sleep, connect)
+                }
             }
-            when (seg) {
-                0 -> { RingsCard(f); MinutesCard(f); TrendsCard(f, hrDaily, limit = 3) { seg = 1 } }
-                1 -> { HistoryCard(f); TrendsCard(f, hrDaily) }
-                2 -> FormSection(store, walks, hrDaily.values.sorted().let { if (it.isEmpty()) 62 else (it[it.size / 2].toInt() + if (realRest) 0 else 10).coerceIn(45, 80) }, maxHr)
-                3 -> BioAgeSection(store, walks)
-                4 -> HeartCard(hrDaily, zones, maxHr, realRest, vo2)
-                5 -> SleepStats(onNight, connect)
-                6 -> RecordsCard(f)
-                else -> BodyCard(f, sleep, connect)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Startseite: große Glas-Kacheln mit Kurzfassung
+
+private fun pct(a: Double, b: Double) = if (b <= 0) null else ((a - b) / b * 100).roundToInt()
+
+@Composable
+private fun StatsHome(f: FitCalc, hr: Map<LocalDate, Long>, vo2: List<Pair<Long, Double>>, sleep: Map<LocalDate, Long>?, progress: Progress?,
+                      open: (Int) -> Unit, onActivities: () -> Unit, onBadges: () -> Unit, onMap: () -> Unit) {
+    val c = LocalContext.current
+    val wk = f.daysBack(7); val prev = (7 until 14).map { f.today.minusDays(it.toLong()) }
+    val stepAvg = f.avg(wk.map { f.steps(it).toDouble() }); val stepPrev = f.avg(prev.map { f.steps(it).toDouble() })
+    val goalDays = wk.count { f.steps(it) >= f.store.goalOn(it) }
+    val wWalks = f.all.filter { day(it.start) >= wk.first() }
+    val km = wWalks.sumOf { it.km }
+    val act = wk.sumOf { f.activeMin(it) }; val actDays = wk.count { f.activeMin(it) >= ACTIVE_GOAL }
+    val kcal = wk.sumOf { f.kcal(it) }; val kcalDays = wk.count { f.kcal(it) >= KCAL_GOAL }
+    val hrNow = hr.filterKeys { it >= f.today.minusDays(7) }.values.map { it.toDouble() }.let { if (it.isEmpty()) null else it.average() }
+    val hrOld = hr.filterKeys { it in f.today.minusDays(60)..f.today.minusDays(30) }.values.map { it.toDouble() }.let { if (it.isEmpty()) null else it.average() }
+    val hrSeries = (13 downTo 0).mapNotNull { hr[f.today.minusDays(it.toLong())]?.toDouble() }
+    val bio = remember { BioAge.cached(c) }
+    val sl = sleep.orEmpty().filterKeys { it >= f.today.minusDays(7) }.values.filter { it > 120 }
+    val slAvg = if (sl.isEmpty()) null else sl.average()
+    val monthWalks = f.all.count { day(it.start) >= f.today.withDayOfMonth(1) }
+    val earned = remember(f.walks) { Collection.earnedCount(f.store, f.walks) }
+    val daily = f.store.dailySteps.values
+    fun n(v: Number) = "%,d".format(Locale.GERMANY, v.toLong())
+    fun h(m: Double) = "${(m / 60).toInt()} h ${(m % 60).toInt().toString().padStart(2, '0')}"
+    val stepSeries = wk.map { f.steps(it).toFloat() }
+
+    StatGroup("Bewegung")
+    StatTile("👟", Color(0xFF00A396), "Schritte", n(stepAvg), "Ø / Tag",
+        pct(stepAvg, stepPrev)?.let { if (it >= 0) "▲ $it % mehr als letzte Woche · Ziel $goalDays/7" else "▼ ${-it} % weniger als letzte Woche · Ziel $goalDays/7" } ?: "Ziel an $goalDays von 7 Tagen",
+        bars = stepSeries, wide = true) { MetricNav.open = "steps" }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatTile("📍", Color(0xFF2E9BFF), "Strecke", "%.1f".format(Locale.GERMANY, km), "km", "${wWalks.size} Touren in 7 Tagen",
+            bars = wk.map { d -> f.all.filter { day(it.start) == d }.sumOf { it.km }.toFloat() }, modifier = Modifier.weight(1f)) { MetricNav.open = "km" }
+        StatTile("⚡", Color(0xFF8E44FF), "Aktiv", "$act", "Min.", "Ziel an $actDays von 7 Tagen",
+            bars = wk.map { f.activeMin(it).toFloat() }, modifier = Modifier.weight(1f)) { MetricNav.open = "active" }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatTile("🔥", Color(0xFFFF8A3D), "Kalorien", n(kcal), "kcal", "Ziel an $kcalDays von 7 Tagen",
+            bars = wk.map { f.kcal(it).toFloat() }, modifier = Modifier.weight(1f)) { MetricNav.open = "kcal" }
+        StatTile("📈", Color(0xFF00756C), "Verlauf", n(f.store.monthlySteps[f.today.toString().take(7)] ?: 0L), "Schr.", "diesen Monat · Trends",
+            modifier = Modifier.weight(1f)) { open(1) }
+    }
+    StatGroup("Körper & Herz")
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatTile("❤️", Color(0xFFFF4FB0), "Ruhepuls", hrNow?.roundToInt()?.toString() ?: "–", "bpm",
+            if (hrNow != null && hrOld != null) (hrNow - hrOld).roundToInt().let { if (it <= 0) "▼ ${-it} seit letztem Monat" else "▲ $it seit letztem Monat" } else "Puls & Zonen",
+            line = hrSeries.map { it.toFloat() }, modifier = Modifier.weight(1f)) { open(4) }
+        val bNow = bio.lastOrNull()?.second; val bOld = bio.firstOrNull()?.second
+        StatTile("🧬", Color(0xFF8E44FF), "Bio-Alter", bNow?.let { "%.1f".format(Locale.GERMANY, it) } ?: "–", "J.",
+            if (bNow != null && bOld != null && kotlin.math.abs(bNow - bOld) >= 0.1) "%.1f %s in 30 Tagen".format(Locale.GERMANY, kotlin.math.abs(bNow - bOld), if (bNow < bOld) "jünger" else "älter") else "was dein Körper sagt",
+            line = bio.map { it.second.toFloat() }, modifier = Modifier.weight(1f)) { open(3) }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatTile("💪", Color(0xFF00B3A0), "Form", vo2.lastOrNull()?.second?.let { "%.0f".format(Locale.GERMANY, it) } ?: "Fit", if (vo2.isNotEmpty()) "VO₂max" else "",
+            "Belastung & Erholung", line = vo2.takeLast(12).map { it.second.toFloat() }, modifier = Modifier.weight(1f)) { open(2) }
+        StatTile("⚖️", Color(0xFFFF4FB0), "Körper", f.store.weights.lastOrNull()?.let { "%.1f".format(Locale.GERMANY, it.kg) } ?: "–", "kg",
+            f.store.weights.takeIf { it.size > 1 }?.let { "%+.1f kg seit Start".format(Locale.GERMANY, it.last().kg - it.first().kg) } ?: "Gewicht & Maße",
+            modifier = Modifier.weight(1f)) { open(7) }
+    }
+    StatGroup("Erholung")
+    StatTile("🌙", Color(0xFF5B6CFF), "Schlaf", slAvg?.let { h(it) } ?: "–", "Ø",
+        slAvg?.let { if (it < 390) "⚠ weniger als 6 ½ Stunden pro Nacht" else "erholsame Woche" } ?: "Nächte & Phasen",
+        bars = (6 downTo 0).map { (sleep?.get(f.today.minusDays(it.toLong())) ?: 0L).toFloat() }, wide = true, warn = slAvg != null && slAvg < 390) { open(5) }
+    StatGroup("Erfolge")
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatTile("🏅", Color(0xFFC98A00), "Abzeichen", "$earned", "", "Sammlung ansehen", modifier = Modifier.weight(1f)) { onBadges() }
+        StatTile("🏆", Color(0xFF00756C), "Rekorde", n(daily.maxOrNull() ?: 0L), "Schr.", "bester Tag", modifier = Modifier.weight(1f)) { open(6) }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatTile("⛰️", Color(0xFF7A5AF8), "Karte", "${progress?.stamps?.size ?: 0}", "/ ${Places.pois.size}", "Gipfelbuch-Stempel", modifier = Modifier.weight(1f)) { onMap() }
+        StatTile("🗂️", Color(0xFF2E9BFF), "Aktivitäten", "$monthWalks", "", "Touren diesen Monat", modifier = Modifier.weight(1f)) { onActivities() }
+    }
+    StatTile("☀️", Color(0xFF00A396), "Heute & Woche", n(f.steps(f.today)), "heute", "Ringe, Minuten & Wochen-Berge", wide = true) { open(0) }
+}
+
+@Composable
+private fun StatGroup(t: String) = Text(t, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
+
+/** Große Glas-Kachel: Thema, Wert, ein Satz Kurzfassung, kleiner Verlauf. */
+@Composable
+private fun StatTile(icon: String, col: Color, title: String, value: String, unit: String, sentence: String,
+                     bars: List<Float>? = null, line: List<Float>? = null, wide: Boolean = false, warn: Boolean = false,
+                     modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    Box(modifier.shadow(8.dp, shape, ambientColor = col.copy(alpha = 0.18f), spotColor = col.copy(alpha = 0.18f)).clip(shape)
+        .background(Color.White.copy(alpha = 0.62f)).border(1.dp, Color.White.copy(alpha = 0.9f), shape).clickable(onClick = onClick)) {
+        Canvas(Modifier.matchParentSize()) { drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.22f), Color.Transparent), Offset(size.width - 30f, 30f), size.minDimension * 0.75f), size.minDimension * 0.75f, Offset(size.width - 30f, 30f)) }
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("$icon $title", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = col, modifier = Modifier.weight(1f), maxLines = 1)
+                Text("›", fontSize = 18.sp, color = Muted)
+            }
+            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
+                Text(value, fontSize = if (wide) 30.sp else 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
+                if (unit.isNotEmpty()) Text(" $unit", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted, modifier = Modifier.padding(bottom = 4.dp), maxLines = 1)
+            }
+            Text(sentence, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (warn) Color(0xFFC21E52) else Muted, lineHeight = 16.sp, minLines = if (wide) 1 else 2)
+            val vals = bars ?: line
+            if (vals != null && vals.size >= 2 && vals.any { it > 0 }) {
+                Spacer(Modifier.height(8.dp))
+                Canvas(Modifier.fillMaxWidth().height(if (wide) 34.dp else 26.dp)) {
+                    if (bars != null) {
+                        val mx = bars.maxOrNull()!!.coerceAtLeast(1f); val bw = size.width / bars.size
+                        bars.forEachIndexed { i, v ->
+                            val hh = (v / mx * size.height).coerceAtLeast(3f)
+                            drawRoundRect(col.copy(alpha = if (i == bars.lastIndex) 1f else 0.45f), Offset(i * bw + bw * 0.12f, size.height - hh), Size(bw * 0.76f, hh), androidx.compose.ui.geometry.CornerRadius(6f))
+                        }
+                    } else if (line != null) {
+                        val mx = line.max(); val mn = line.min(); val r = (mx - mn).coerceAtLeast(0.01f)
+                        val pts = line.mapIndexed { i, v -> Offset(i * size.width / (line.size - 1), size.height - 4f - (v - mn) / r * (size.height - 8f)) }
+                        val p = Path().apply { pts.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
+                        drawPath(Path().apply { addPath(p); lineTo(size.width, size.height); lineTo(0f, size.height); close() }, col.copy(alpha = 0.15f))
+                        drawPath(p, col, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                        drawCircle(col, 3.5.dp.toPx(), pts.last())
+                    }
+                }
             }
         }
     }
@@ -512,4 +638,4 @@ private fun BodyCard(f: FitCalc, sleep: Map<LocalDate, Long>?, connect: () -> Un
 fun TodayRings(store: Store) { val t = StepsLive.tick; RingsCard(remember(t) { FitCalc(store, store.walks()) }) }
 
 /** Welcher Bereich in der Statistik offen ist (damit „Heute“ direkt dorthin springen kann). */
-object StatsNav { var seg by androidx.compose.runtime.mutableIntStateOf(0) }
+object StatsNav { var seg by androidx.compose.runtime.mutableIntStateOf(-1) }

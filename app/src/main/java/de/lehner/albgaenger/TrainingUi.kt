@@ -110,13 +110,7 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
                     TrainingRun.start(sug.exercises, test = !Training.tested(c))
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SleepTile(Modifier.weight(1f)) { onSleep() }
-                Tile("${remember(walks, Collection.tick) { Collection.earnedCount(store, walks) }}", "Abzeichen gesammelt", GreenTint, GreenDark, Modifier.weight(1f), onClick = onBadges)
-            }
-            BioAgeCard(store, walks, onBio)
             BigButton("▶  Los geht's – Spaziergang", Color(0xFF00C2A8)) { WalkStart.requested = true; onWalk() }
-            GlassButton("🗺️  Karte & Gipfelbuch") { onWalk() }
             if (last != null) Box(Modifier.clickable(remember { MutableInteractionSource() }, null) { onOpen(last.id) }) { LastWalkCard(store, last, onStroller) }
         }
     }

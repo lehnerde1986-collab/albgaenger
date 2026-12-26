@@ -112,7 +112,7 @@ val Green = Color(0xFF00C2A8)
 val GreenTint = Color(0xFFCDF3EC)
 val GreenDark = Color(0xFF00756C)
 val Ground = Color(0xFFCED8DC)
-val CardBg = Color(0xFFEEF2F4)
+val CardBg = Color(0xA6FFFFFF) // Glas: halbdurchsichtiges Weiß über weichem Farbhintergrund
 val Neon = Color(0xFFE6FF2E)
 val Purple = Color(0xFF8E44FF)
 val Ink = Color(0xFF1E2A33)
@@ -304,9 +304,10 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
     }
 
     Scaffold(
-        containerColor = TabTheme.all[tab].bg,
+        containerColor = Color(0xFFDCE5E8),
     ) { pad ->
         Box(Modifier.padding(top = pad.calculateTopPadding()).fillMaxSize()) {
+            GlassBackdrop(tab)
             when (tab) {
                 0 -> MapTab(store, walks, progress, connected, ::connect, onStroller = { id, v -> store.setStroller(id, v); reload() },
                     tick = profileTick, onWeigh = { showWeigh = true }, onOpen = { openWalk = it }, onBadges = { tab = 2 })
@@ -314,7 +315,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                     onStroller = { id, v -> store.setStroller(id, v); reload() },
                     onRoute = { id -> routeFor = id; routeLauncher.launch(id) },
                     onOpen = { openWalk = it }, progress = progress, onSplits = { openWalk = it; openSplits = true })
-                4 -> FitnessTab(store, walks, ::connect, onActivities = { tab = 1 }, onNight = { openSleep = it.toString() })
+                4 -> FitnessTab(store, walks, ::connect, onActivities = { tab = 1 }, onNight = { openSleep = it.toString() }, progress = progress, onBadges = { tab = 2 }, onMap = { tab = 0 })
                 5 -> TodayTab(store, progress, onWalk = { tab = 0 }, onSleep = { openSleep = "" }, walks = walks, onBio = { StatsNav.seg = 3; tab = 4 }, last = walks.firstOrNull(), onOpen = { openWalk = it },
                     onStroller = { id, v -> store.setStroller(id, v); reload() }, onBadges = { tab = 2 })
                 6 -> TrainingTab(store)
@@ -788,29 +789,9 @@ fun MeTab(
                 }
                 GlassButton(if (store.hasProfile) "Bearbeiten" else "Anlegen", Modifier, height = 40.dp, onClick = onProfile)
             }
-            if (store.weighInDue && store.hasProfile) {
-                Spacer(Modifier.height(10.dp))
-                GlowButton("Wiegetag: Gewicht eintragen", onClick = onWeigh)
-            }
-        }
-        if (store.hasProfile) Card {
-            val w = store.weights
-            Row(Modifier.fillMaxWidth().clickable { page = "Gewicht" }, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("GEWICHT", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
-                    Text(w.lastOrNull()?.let { "%.1f kg".format(Locale.GERMANY, it.kg) } ?: "–", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = GreenDark)
-                }
-                if (w.size > 1) Column(horizontalAlignment = Alignment.End) {
-                    val d = w.last().kg - w.first().kg
-                    Text("%+.1f kg".format(Locale.GERMANY, d), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = if (d <= 0) GreenDark else Red)
-                    Text("seit Start", fontSize = 12.sp, color = Muted)
-                }
-                Spacer(Modifier.width(10.dp))
-                Chevron()
-            }
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(CardBg).padding(horizontal = 18.dp, vertical = 4.dp)) {
-            MenuRow("🏆", Color(0xFFCDEFEA), "Punkte & Statistik", "Level ${level}") { page = "Statistik" }
+            MenuRow("🏆", Color(0xFFCDEFEA), "Level & Punkte", "Level ${level}") { page = "Statistik" }
             MenuRow("🎯", Color(0xFFFEF0C7), "Ziele & Erinnerungen", "%,d Schritte".format(Locale.GERMANY, store.dailyGoal)) { page = "Ziele & Erinnerung" }
             MenuRow("🛰️", Color(0xFFD7F0DF), "Strecke aufzeichnen", if (Tracker.autoEnabled(LocalContext.current)) "automatisch" else "per Knopf") { page = "Strecke aufzeichnen" }
             MenuRow("❤️", Color(0xFFFCE0DC), "Health Connect", if (connected) "verbunden" else "nicht verbunden") { page = "Health Connect" }
@@ -825,7 +806,7 @@ fun MeTab(
         exit = androidx.compose.animation.slideOutHorizontally { it } + androidx.compose.animation.fadeOut()) {
         var shown by remember { mutableStateOf(page ?: "") }
         if (page != null) shown = page!!
-        SubPage(if (shown == "Statistik") "Punkte & Statistik" else if (shown == "Ziele & Erinnerung") "Ziele & Erinnerungen" else shown, onBack = { page = null }) {
+        SubPage(if (shown == "Statistik") "Level & Punkte" else if (shown == "Ziele & Erinnerung") "Ziele & Erinnerungen" else shown, onBack = { page = null }) {
             when (shown) {
                 "Statistik" -> {
                     Column(
@@ -852,8 +833,6 @@ fun MeTab(
                         Text("Punkte: 10 pro km gehen, 15 pro km joggen, ab dem 7. km 5 extra pro km. Jeder Stempel bringt 150 Punkte, jede Wochenquest 50 und die volle Truhe nochmal 150. Spaziergänge von vor dem ersten Start zählen nur für die Statistik.", fontSize = 13.sp, color = Muted)
                     }
                     StrollerStats(walks)
-                    StepsCard(store.monthlySteps)
-                    CaloriesCard(store, walks, tick)
         
                 }
                 "Gewicht" -> {
@@ -948,7 +927,8 @@ fun MeTab(
 
 @Composable
 fun Card(bg: Color = CardBg, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(bg).padding(horizontal = 20.dp, vertical = 18.dp)) { content() }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(bg)
+        .border(1.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(32.dp)).padding(horizontal = 20.dp, vertical = 18.dp)) { content() }
 }
 
 /** Schwebende Navigationsleiste: der aktive Reiter als farbige Pille, die anderen als bunte Symbole. */
@@ -1941,4 +1921,20 @@ fun StrollerAskDialog(start: Long, km: Double, onAnswer: (Int) -> Unit, onLater:
 object StepsLive {
     var tick by mutableIntStateOf(0)
     var resumed by mutableIntStateOf(0)
+}
+
+
+/** Weicher Farbhintergrund für den Glas-Look: drei verschwommene Farbflecken, passend zum Reiter. */
+@Composable
+fun GlassBackdrop(tab: Int) {
+    val accent = when (tab) { 7 -> Color(0xFFFF4FB0); 6 -> Color(0xFF8E44FF); 4 -> Color(0xFFFF8A3D); 3 -> Color(0xFF2E9BFF); else -> Color(0xFF00A396) }
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        drawRect(Color(0xFFDCE5E8))
+        fun blob(c: Color, x: Float, y: Float, r: Float) = drawCircle(
+            androidx.compose.ui.graphics.Brush.radialGradient(listOf(c, Color.Transparent), androidx.compose.ui.geometry.Offset(x, y), r), r, androidx.compose.ui.geometry.Offset(x, y))
+        val w = size.width; val h = size.height
+        blob(accent.copy(alpha = 0.30f), w * 0.1f, h * 0.06f, w * 0.75f)
+        blob(Color(0xFFB9A6FF).copy(alpha = 0.32f), w * 0.98f, h * 0.38f, w * 0.7f)
+        blob(Color(0xFFFFB3D9).copy(alpha = 0.28f), w * 0.15f, h * 0.85f, w * 0.7f)
+    }
 }

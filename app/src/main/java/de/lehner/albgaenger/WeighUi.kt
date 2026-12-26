@@ -110,7 +110,15 @@ fun WeighTab(store: Store, walks: List<Walk>, progress: Progress) {
         Modifier.fillMaxSize().verticalScroll(scroll).statusBarsPadding().padding(horizontal = edge()).padding(top = 8.dp, bottom = 110.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Wiegen", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        var gear by remember { mutableStateOf(false) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Wiegen", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
+            Box(Modifier.size(42.dp).clip(CircleShape).background(if (gear) Ink else Color.White.copy(alpha = 0.65f)).border(1.dp, Color.White, CircleShape)
+                .clickable { Haptics.tick(c); gear = !gear }, contentAlignment = Alignment.Center) {
+                Text("⚙", fontSize = 20.sp, color = if (gear) Neon else Ink)
+            }
+        }
+        if (gear) { GoalCard(store); LehnersCard(store) }
         if (ws.isEmpty()) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).padding(18.dp)) {
                 Text("Noch kein Gewicht eingetragen", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -127,8 +135,7 @@ fun WeighTab(store: Store, walks: List<Walk>, progress: Progress) {
             BadgesRow(store)
             Timeline(store, walks, ws)
         }
-        LehnersCard(store)
-        GoalCard(store)
+        if (Lehners.code(c).isBlank() && !gear) LehnersCard(store)
     }
 }
 
