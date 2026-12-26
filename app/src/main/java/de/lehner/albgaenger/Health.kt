@@ -579,10 +579,17 @@ class Health(private val context: Context, private val store: Store) {
     } catch (_: Throwable) { emptyMap() }
 
     /** Pulswerte heute, getragenes Gerät bevorzugt, auf Minuten gebündelt. */
-    suspend fun hrToday(): List<Pair<Long, Int>> = try {
-        val zone = ZoneId.systemDefault(); val p = Wear.pkg(context)
-        val recs = client.readRecords(ReadRecordsRequest(HeartRateRecord::class,
-            TimeRangeFilter.between(LocalDate.now(zone).atStartOfDay(zone).toInstant(), Instant.now()), pageSize = 5000)).records
+    suspend fun hrToday(): List<Pair<Long, Int>> = hrSince(LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant())
+
+    /** Pulswerte ab einem Zeitpunkt – alle Seiten gelesen (WHOOP schreibt sehr viele Einträge). */
+    suspend fun hrSince(from: Instant): List<Pair<Long, Int>> = try {
+        val p = Wear.pkg(context)
+        val recs = mutableListOf<HeartRateRecord>()
+        var token: String? = null
+        do {
+            val r = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, TimeRangeFilter.between(from, Instant.now()), pageSize = 5000, pageToken = token))
+            recs += r.records; token = r.pageToken
+        } while (!token.isNullOrEmpty())
         val use = recs.filter { it.metadata.dataOrigin.packageName == p }.ifEmpty { recs }
         use.flatMap { it.samples }.groupBy { it.time.toEpochMilli() / 60_000 }
             .map { (m, l) -> m * 60_000 to l.map { it.beatsPerMinute }.average().toInt() }.filter { it.second in 30..230 }.sortedBy { it.first }

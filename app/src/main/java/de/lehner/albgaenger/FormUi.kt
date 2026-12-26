@@ -137,12 +137,32 @@ fun PulseCard(store: Store) {
     var rest by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(Unit) {
         val h = Health(c, store)
-        rest = try { h.restingHeartRate(2)[LocalDate.now()] } catch (_: Exception) { null }
-        while (true) { hr = try { h.hrToday() } catch (_: Exception) { emptyList() }; delay(60_000) }
+        rest = try { h.restingHeartRate(3).let { it[LocalDate.now()] ?: it[LocalDate.now().minusDays(1)] } ?: h.dailyMinHeartRate(2)[LocalDate.now()] } catch (_: Exception) { null }
+        hr = try { h.hrToday() } catch (_: Exception) { emptyList() }
+        // Danach nur noch Neues nachladen – schnell und sparsam
+        while (true) {
+            delay(30_000)
+            val from = java.time.Instant.ofEpochMilli((hr.lastOrNull()?.first ?: 0L) + 60_000)
+            val add = try { h.hrSince(maxOf(from, LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant())) } catch (_: Exception) { emptyList() }
+            if (add.isNotEmpty()) hr = (hr + add).distinctBy { it.first }.sortedBy { it.first }
+        }
     }
-    if (hr.isEmpty()) return
+    // Live über Bluetooth, solange die Kachel offen ist (Band gekoppelt)
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        if (HrSensor.saved(c) != null) HrSensor.connect(c)
+        onDispose { if (Live.since == 0L) HrSensor.disconnect() }
+    }
+    val live = HrSensor.live()
+    LaunchedEffect(live != null, HrSensor.at / 60_000) {
+        val l = HrSensor.live() ?: return@LaunchedEffect
+        val m = System.currentTimeMillis() / 60_000 * 60_000
+        hr = (hr.filter { it.first != m } + (m to l)).sortedBy { it.first }
+    }
+    if (hr.isEmpty() && live == null) return
+    if (hr.isEmpty()) hr = listOf(System.currentTimeMillis() to live!!)
     val maxHr = 220 - (store.profileAge.takeIf { it in 10..99 } ?: 40)
-    val (last, bpm) = hr.last()
+    val last = if (live != null) System.currentTimeMillis() else hr.last().first
+    val bpm = live ?: hr.last().second
     val (zone, _) = hrZone(bpm, maxHr)
     val ago = ((System.currentTimeMillis() - last) / 60_000).toInt()
     val src = when (Wear.mode(c)) { "whoop" -> "WHOOP"; "samsung" -> "Samsung"; else -> "Health Connect" }
@@ -150,7 +170,8 @@ fun PulseCard(store: Store) {
     NightCard(FPink) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("❤️ Puls", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = FPink, modifier = Modifier.weight(1f))
-            Text(if (ago < 1) "gerade eben · $src" else "vor $ago Min. · $src", fontSize = 12.sp, color = FLila)
+            Text(when { live != null -> "● live · $src"; ago < 1 -> "gerade eben · $src"; ago < 90 -> "vor $ago Min. · $src"; else -> "vor ${ago / 60} Std. · $src wartet auf Abgleich" },
+                fontSize = 12.sp, color = if (live != null) Neon else FLila)
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             Text("$bpm", fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
@@ -179,14 +200,15 @@ fun PulseCard(store: Store) {
         val t0 = LocalDate.now().atStartOfDay(zone0).toInstant().toEpochMilli().coerceAtLeast(hr.first().first - 1)
         val lo = (hr.minOf { it.second } - 5).coerceAtLeast(30); val hi = hr.maxOf { it.second } + 5
         Canvas(Modifier.fillMaxWidth().height(64.dp).padding(top = 6.dp)) {
-            val span = (last - t0).coerceAtLeast(1)
+            val span = (hr.last().first - t0).coerceAtLeast(1)
             fun x(t: Long) = (t - t0).toFloat() / span * size.width
             fun y(v: Int) = size.height - (v - lo).toFloat() / (hi - lo) * size.height
             val line = Path(); hr.forEachIndexed { i, (t, v) -> if (i == 0) line.moveTo(x(t), y(v)) else line.lineTo(x(t), y(v)) }
-            val area = Path().apply { addPath(line); lineTo(x(last), size.height); lineTo(x(hr.first().first), size.height); close() }
+            val area = Path().apply { addPath(line); lineTo(x(hr.last().first), size.height); lineTo(x(hr.first().first), size.height); close() }
             drawPath(area, Neon.copy(alpha = 0.12f))
             drawPath(line, Neon, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
-            drawCircle(FPink, 4.5.dp.toPx(), Offset(x(last), y(bpm))); drawCircle(Color.White, 4.5.dp.toPx(), Offset(x(last), y(bpm)), style = Stroke(2.dp.toPx()))
+            val lp = hr.last()
+            drawCircle(FPink, 4.5.dp.toPx(), Offset(x(lp.first), y(lp.second))); drawCircle(Color.White, 4.5.dp.toPx(), Offset(x(lp.first), y(lp.second)), style = Stroke(2.dp.toPx()))
         }
         Row(Modifier.fillMaxWidth()) {
             Text(java.time.Instant.ofEpochMilli(hr.first().first).atZone(zone0).let { "%d Uhr".format(it.hour) }, fontSize = 11.sp, color = FLila, modifier = Modifier.weight(1f))
