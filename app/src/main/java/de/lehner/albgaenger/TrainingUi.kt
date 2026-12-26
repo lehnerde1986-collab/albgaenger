@@ -92,6 +92,7 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            TabHeader("Heute", "☀️", Color(0xFF00A396)) { HeaderButton("🗺️") { Haptics.tick(c); onWalk() } }
             HeroHeader(store, progress, walks, onBio)
             InfoBoard(store, walks, progress)
             if (strollerBackfillDue(c, walks)) GlowButton("👶 Kinderwagen bei alten Touren nachtragen") { Backfill.open = true }
@@ -135,7 +136,7 @@ fun TrainingTab(store: Store) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Training", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            TabHeader("Training", "💪", Color(0xFF8E44FF))
             Card {
                 val week = trained.count { it >= LocalDate.now().with(DayOfWeek.MONDAY) }
                 Row { Text("Diese Woche", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))

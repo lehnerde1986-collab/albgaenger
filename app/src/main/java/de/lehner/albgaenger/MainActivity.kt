@@ -773,7 +773,7 @@ fun MeTab(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Spacer(Modifier.height(8.dp))
-        Text("Ich", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = TabTheme.all[3].dark)
+        TabHeader("Ich", "👤", Color(0xFF2E9BFF), info = "Level $level")
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Avatar(store, 64.dp, ring = Green, tick = tick)
@@ -947,7 +947,10 @@ fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
     val navCtx = LocalContext.current
     Row(
         modifier.navigationBarsPadding().padding(start = edge(), end = edge(), bottom = 16.dp).fillMaxWidth().height(72.dp)
-            .shadow(14.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp)).background(CardBg).padding(horizontal = 8.dp),
+            .shadow(18.dp, RoundedCornerShape(999.dp), ambientColor = Color(0xFF141A3C), spotColor = Color(0xFF141A3C)).clip(RoundedCornerShape(999.dp))
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xB0262C5C), Color(0xA6421E78))))
+            .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Neon.copy(alpha = 0.35f))), RoundedCornerShape(999.dp))
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEach { (label, col, i) ->
@@ -956,15 +959,16 @@ fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
             Box(Modifier.weight(w).fillMaxHeight().clip(RoundedCornerShape(999.dp)).clickable { Haptics.tick(navCtx); onTab(i) },
                 contentAlignment = Alignment.Center) {
                 Row(
-                    Modifier.clip(RoundedCornerShape(999.dp)).background(if (on) col else Color.Transparent)
+                    Modifier.then(if (on) Modifier.shadow(14.dp, RoundedCornerShape(999.dp), ambientColor = Neon, spotColor = Neon) else Modifier)
+                        .clip(RoundedCornerShape(999.dp)).background(if (on) Neon else Color.Transparent)
                         .padding(horizontal = if (on) 14.dp else 8.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val tint = if (on) Color.White else col
+                    val tint = if (on) Ink else androidx.compose.ui.graphics.lerp(col, Color.White, 0.25f)
                     NavIcon(i, if (on) 22.dp else 26.dp, tint)
                     if (on) {
                         Spacer(Modifier.width(6.dp))
-                        Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                        Text(label, color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 1)
                     }
                 }
             }

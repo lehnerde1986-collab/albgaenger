@@ -111,12 +111,8 @@ fun WeighTab(store: Store, walks: List<Walk>, progress: Progress) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         var gear by remember { mutableStateOf(false) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Wiegen", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
-            Box(Modifier.size(42.dp).clip(CircleShape).background(if (gear) Ink else Color.White.copy(alpha = 0.65f)).border(1.dp, Color.White, CircleShape)
-                .clickable { Haptics.tick(c); gear = !gear }, contentAlignment = Alignment.Center) {
-                Text("⚙", fontSize = 20.sp, color = if (gear) Neon else Ink)
-            }
+        TabHeader("Wiegen", "⚖️", Pink, info = ws.lastOrNull()?.let { de1(it.kg) + " kg" }) {
+            HeaderButton("⚙", gear) { Haptics.tick(c); gear = !gear }
         }
         if (gear) { GoalCard(store); LehnersCard(store) }
         if (ws.isEmpty()) {

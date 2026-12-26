@@ -128,7 +128,7 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (seg < 0) {
-                Text("Statistik", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                TabHeader("Statistik", "📈", Color(0xFFFF8A3D), "DIESE WOCHE", info = "%,d Ø".format(Locale.GERMANY, f.avg(f.daysBack(7).map { f.steps(it).toDouble() }).toLong()))
                 StatsHome(f, hrDaily, vo2, sleep, progress, open = { Haptics.tick(c); seg = it }, onActivities = onActivities, onBadges = onBadges, onMap = onMap)
             } else {
                 androidx.activity.compose.BackHandler { seg = -1 }
@@ -238,8 +238,9 @@ private fun StatTile(icon: String, col: Color, title: String, value: String, uni
                      bars: List<Float>? = null, line: List<Float>? = null, wide: Boolean = false, warn: Boolean = false,
                      modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
-    Box(modifier.shadow(8.dp, shape, ambientColor = col.copy(alpha = 0.18f), spotColor = col.copy(alpha = 0.18f)).clip(shape)
-        .background(Color.White.copy(alpha = 0.62f)).border(1.dp, Color.White.copy(alpha = 0.9f), shape).clickable(onClick = onClick)) {
+    val glow = if (wide) Neon else col
+    Box(modifier.shadow(if (wide) 14.dp else 8.dp, shape, ambientColor = glow.copy(alpha = if (wide) 0.7f else 0.18f), spotColor = glow.copy(alpha = if (wide) 0.7f else 0.18f)).clip(shape)
+        .background(Color.White.copy(alpha = 0.62f)).border(if (wide) 1.5.dp else 1.dp, if (wide) Neon else Color.White.copy(alpha = 0.9f), shape).clickable(onClick = onClick)) {
         Canvas(Modifier.matchParentSize()) { drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.22f), Color.Transparent), Offset(size.width - 30f, 30f), size.minDimension * 0.75f), size.minDimension * 0.75f, Offset(size.width - 30f, 30f)) }
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
