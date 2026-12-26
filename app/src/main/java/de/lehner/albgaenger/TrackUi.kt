@@ -51,6 +51,8 @@ private fun basePerms(): Array<String> = buildList {
 
 /** Live-Daten der laufenden Aufnahme, alle 2 Sekunden aus dem Hintergrunddienst gelesen. */
 object Live {
+    /** Ansagen nur für diese Tour stumm (z. B. mit der Familie unterwegs). Bei jeder neuen Tour wieder an. */
+    var muted by mutableStateOf(false)
     var since by mutableLongStateOf(0L)
     var meters by mutableFloatStateOf(0f)
     var pts by mutableStateOf<List<Pair<Double, Double>>>(emptyList())

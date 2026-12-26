@@ -77,6 +77,15 @@ fun LiveScreen(store: Store, progress: Progress) {
                         Text("‹  Minimieren", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Ink, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                     }
                     Spacer(Modifier.weight(1f))
+                    if (Tracker.announce(c)) {
+                        val m = Live.muted
+                        Pressable({ Live.muted = !m; Haptics.tick(c); if (!m) Announcer.hushAll() },
+                            Modifier.gloss(if (m) Ink else Color.White, Ink, radius = 999.dp)) {
+                            Text(if (m) "🔇 Stumm" else "🔊 Ansage", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = if (m) Neon else Ink,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Row(Modifier.gloss(Color.White, Ink, radius = 999.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("🕒 ", fontSize = 14.sp)
                         Text("$clock Uhr", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Ink)

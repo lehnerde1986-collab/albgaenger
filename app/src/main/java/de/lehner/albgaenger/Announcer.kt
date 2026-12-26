@@ -18,6 +18,7 @@ import java.util.Locale
  * Musik wird währenddessen leiser.
  */
 class Announcer(private val c: Context) {
+    companion object { private var current: Announcer? = null; fun hushAll() { current?.hush() } }
     private var tts: TextToSpeech? = null
     private var ready = false
     private var done = 0
@@ -28,6 +29,7 @@ class Announcer(private val c: Context) {
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attrs).build()
 
     fun start() {
+        current = this
         done = 0; lastKmSecs = 0; prevSplit = 0
         if (!Tracker.announce(c)) return
         CoroutineScope(Dispatchers.Default).launch { record = try { Store(c).walks().maxOfOrNull { it.km } ?: 0.0 } catch (_: Exception) { 0.0 } }
@@ -48,6 +50,7 @@ class Announcer(private val c: Context) {
         tts = if (engine != null) TextToSpeech(c, listener, engine) else TextToSpeech(c, listener)
     }
 
+    fun hush() { try { tts?.stop() } catch (_: Exception) { } }
     fun stop() { try { tts?.shutdown() } catch (_: Exception) { }; tts = null; ready = false }
 
     /** Bei jeder neuen Strecke aufrufen. movingSecs = Zeit ohne Pausen. */
@@ -103,6 +106,7 @@ class Announcer(private val c: Context) {
     private fun dist(k: Double): String = if (k < 1) "${((k * 1000) / 50).toInt() * 50} Meter" else "%.1f Kilometer".format(Locale.GERMANY, k).replace(",0 ", " ")
 
     private fun speak(t: String) {
+        if (Live.muted) return
         am.requestAudioFocus(focus)
         tts?.speak(t, TextToSpeech.QUEUE_ADD, null, "km$done")
     }

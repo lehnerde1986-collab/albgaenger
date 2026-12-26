@@ -280,6 +280,7 @@ class TrackService : Service(), android.hardware.SensorEventListener {
         since = System.currentTimeMillis()
         lastMoveAt = since
         meters = 0.0
+        Live.muted = false
         announcer?.stop(); announcer = Announcer(this).also { it.start() }
         HrSensor.connect(this)
         file = File(Tracker.dir(this), "$since.part")
