@@ -99,7 +99,13 @@ class Announcer(private val c: Context) {
         if (m.isNotEmpty()) return m.take(2).joinToString(" ")
         // Tempo
         if (prevSplit > 0 && split < prevSplit - 10) return "${split.let { prevSplit - it }} Sekunden schneller als der Kilometer davor. Stark!"
+        val form = Form.today(c)
+        if (form != null && (form.ill || form.score < 45)) {
+            // Müder Tag: kein Tempo-Druck, nur ruhige Bestärkung
+            return if (km % 2 == 0) listOf("Ganz entspannt, du machst das genau richtig.", "Heute zählt jeder Schritt doppelt – schön ruhig weiter.", "Hör auf deinen Körper, das Tempo passt.")[(km / 2) % 3] else null
+        }
         if (prevSplit > 0 && split > prevSplit + 60) return "Ruhig weiter, jeder Schritt zählt."
+        if (form != null && form.score >= 75 && km % 2 == 0) return listOf("Du bist heute in Topform – zieh durch!", "Starker Tag! Da geht noch was.", "Dein Körper ist bereit – gib Gas!")[(km / 2) % 3]
         return if (km % 2 == 0) calm[(km / 2) % calm.size] else null
     }
 

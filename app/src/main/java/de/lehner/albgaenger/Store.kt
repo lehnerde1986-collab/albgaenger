@@ -213,7 +213,11 @@ class Store(val context: Context) {
         set(v) { val o = JSONObject(); v.forEach { (k, n) -> o.put(k, n) }; prefs.edit().putString("goalHistory", o.toString()).apply() }
 
     /** Das Tagesziel, das an diesem Tag galt (vor dem ersten Eintrag: 10.500). */
+    /** Freiwillig kleineres Ziel für einen einzelnen Tag (z. B. bei Erkältung). */
+    fun setDayGoal(day: LocalDate, v: Int?) = prefs.edit().apply { if (v == null) remove("goalDay_$day") else putInt("goalDay_$day", v) }.apply()
+    fun dayGoal(day: LocalDate): Int? = prefs.getInt("goalDay_$day", 0).takeIf { it > 0 }
     fun goalOn(day: LocalDate): Int {
+        dayGoal(day)?.let { return it }
         val d = day.toString()
         return goalHistory.filterKeys { it <= d }.maxByOrNull { it.key }?.value ?: 10500
     }

@@ -94,6 +94,8 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TabHeader("Heute", "☀️", Color(0xFF00A396)) { HeaderButton("🗺️") { Haptics.tick(c); onWalk() } }
             HeroHeader(store, progress, walks, onBio)
+            TagesformCard(store)
+            PulseCard(store)
             InfoBoard(store, walks, progress)
             if (strollerBackfillDue(c, walks)) GlowButton("👶 Kinderwagen bei alten Touren nachtragen") { Backfill.open = true }
             YearReviewCard()
@@ -136,7 +138,15 @@ fun TrainingTab(store: Store) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TabHeader("Training", "💪", Color(0xFF8E44FF))
+            TabHeader("Training", "💪", Color(0xFF8E44FF), info = Form.today(c)?.let { "Form ${it.score}" })
+            Form.today(c)?.let { f ->
+                val hint = when { f.ill -> "🤧 Heute kein Training – Körper kämpft vermutlich gegen einen Infekt."
+                    f.score < 45 -> "😴 Tagesform ${f.score}: heute lieber locker oder nur Dehnen."
+                    f.score >= 75 -> "🚀 Tagesform ${f.score}: perfekter Tag für eine starke Einheit!"
+                    else -> null }
+                if (hint != null) Text(hint, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, lineHeight = 19.sp,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardBg).padding(14.dp))
+            }
             Card {
                 val week = trained.count { it >= LocalDate.now().with(DayOfWeek.MONDAY) }
                 Row { Text("Diese Woche", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))

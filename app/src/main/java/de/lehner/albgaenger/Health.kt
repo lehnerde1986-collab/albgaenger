@@ -41,6 +41,7 @@ class Health(private val context: Context, private val store: Store) {
             HealthPermission.getReadPermission(androidx.health.connect.client.records.RestingHeartRateRecord::class),
             HealthPermission.getReadPermission(androidx.health.connect.client.records.Vo2MaxRecord::class),
             HealthPermission.getReadPermission(androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord::class),
+            HealthPermission.getReadPermission(androidx.health.connect.client.records.SkinTemperatureRecord::class),
             ROUTES_PERMISSION,
             HISTORY_PERMISSION,
             BACKGROUND_PERMISSION,
@@ -556,6 +557,36 @@ class Health(private val context: Context, private val store: Store) {
             TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to)))).records
             .map { it.heartRateVariabilityMillis }.takeIf { it.isNotEmpty() }?.average()
     } catch (_: Exception) { null }
+
+    /** HRV pro Nacht (Datum des Aufwachens → Mittel in ms), getragenes Gerät bevorzugt. */
+    suspend fun hrvDaily(days: Int): Map<LocalDate, Double> = try {
+        val zone = ZoneId.systemDefault(); val p = Wear.pkg(context)
+        client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord::class,
+            TimeRangeFilter.between(Instant.now().minusSeconds(days * 86400L), Instant.now()), pageSize = 5000)).records
+            .groupBy { it.time.atZone(zone).plusHours(12).toLocalDate() }   // Nacht zählt zum Morgen
+            .mapValues { e -> (e.value.filter { it.metadata.dataOrigin.packageName == p }.ifEmpty { e.value }).map { it.heartRateVariabilityMillis }.average() }
+            .filterValues { it in 5.0..250.0 }
+    } catch (_: Exception) { emptyMap() }
+
+    /** Abweichung der Hauttemperatur in °C pro Nacht (vom Band selbst gegenüber seinem Normalwert). */
+    suspend fun skinDaily(days: Int): Map<LocalDate, Double> = try {
+        val zone = ZoneId.systemDefault()
+        client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.SkinTemperatureRecord::class,
+            TimeRangeFilter.between(Instant.now().minusSeconds(days * 86400L), Instant.now()))).records
+            .groupBy { it.endTime.atZone(zone).toLocalDate() }
+            .mapValues { e -> e.value.flatMap { r -> r.deltas.map { it.delta.inCelsius } }.let { if (it.isEmpty()) Double.NaN else it.average() } }
+            .filterValues { !it.isNaN() && it in -3.0..3.0 }
+    } catch (_: Throwable) { emptyMap() }
+
+    /** Pulswerte heute, getragenes Gerät bevorzugt, auf Minuten gebündelt. */
+    suspend fun hrToday(): List<Pair<Long, Int>> = try {
+        val zone = ZoneId.systemDefault(); val p = Wear.pkg(context)
+        val recs = client.readRecords(ReadRecordsRequest(HeartRateRecord::class,
+            TimeRangeFilter.between(LocalDate.now(zone).atStartOfDay(zone).toInstant(), Instant.now()), pageSize = 5000)).records
+        val use = recs.filter { it.metadata.dataOrigin.packageName == p }.ifEmpty { recs }
+        use.flatMap { it.samples }.groupBy { it.time.toEpochMilli() / 60_000 }
+            .map { (m, l) -> m * 60_000 to l.map { it.beatsPerMinute }.average().toInt() }.filter { it.second in 30..230 }.sortedBy { it.first }
+    } catch (_: Exception) { emptyList() }
 
     /** Einzelne Pulswerte (Zeit, Schläge) in einem Zeitraum. */
     suspend fun hrSamples(start: Long, end: Long): List<Pair<Long, Int>> = try {

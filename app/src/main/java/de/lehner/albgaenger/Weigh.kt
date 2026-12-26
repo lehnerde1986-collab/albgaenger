@@ -236,6 +236,10 @@ object WeighCoach {
     fun explain(c: Context, store: Store, walks: List<Walk>, prev: Store.Weight, cur: Store.Weight): List<Reason> {
         val out = mutableListOf<Reason>()
         val delta = cur.kg - prev.kg
+        if (day(cur.time) == LocalDate.now()) Form.today(c)?.let { f ->
+            if (f.ill) out += Reason(false, "Infekt-Verdacht heute – der Körper hält dann oft Wasser")
+            else if (f.score < 40) out += Reason(false, "Tagesform ${f.score} – müde Tage halten oft Wasser")
+        }
         val a = day(prev.time); val b = day(cur.time)
         val days = ChronoUnit.DAYS.between(a, b).toInt().coerceAtLeast(1)
         val win = walks.filter { it.start in prev.time..cur.time }

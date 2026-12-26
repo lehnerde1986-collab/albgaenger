@@ -121,6 +121,7 @@ fun LiveScreen(store: Store, progress: Progress) {
                         )
                     }
                 }
+                LivePulse(store)
                 // Dauer groß
                 Card {
                     Row(verticalAlignment = Alignment.CenterVertically) {

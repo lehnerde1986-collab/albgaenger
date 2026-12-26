@@ -58,6 +58,7 @@ class StepsWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         try { WeighReminder.check(applicationContext, store) } catch (_: Exception) { }
         try { TrainingReminder.check(applicationContext, store) } catch (_: Exception) { }
         try { Sleep.refresh(applicationContext, store) } catch (_: Exception) { }
+        try { Form.refresh(applicationContext, store) } catch (_: Exception) { }
         return Result.success()
     }
 
@@ -110,7 +111,7 @@ object WidgetDraw {
     fun renderRing(context: Context, size: Int): Bitmap {
         val store = Store(context)
         val steps = store.todaySteps
-        val goal = store.dailyGoal.coerceAtLeast(1)
+        val goal = store.goalOn(java.time.LocalDate.now()).coerceAtLeast(1)
         val km = steps.toDouble() / store.stepsPerKm.coerceAtLeast(1)
         val f = (steps.toFloat() / goal).coerceIn(0f, 1f)
         val done = steps >= goal
@@ -204,7 +205,7 @@ object WidgetDraw {
         val walks = store.walks()
         val progress = Progress(store, walks)
         val steps = store.todaySteps
-        val goal = store.dailyGoal.coerceAtLeast(1)
+        val goal = store.goalOn(java.time.LocalDate.now()).coerceAtLeast(1)
         val km = steps.toDouble() / store.stepsPerKm.coerceAtLeast(1)
         val streak = store.streak(walks)
         val points = progress.points
@@ -359,6 +360,8 @@ object WeighReminder {
         if (now.hour * 60 + now.minute < store.reminderHour * 60 + store.reminderMinute) return
         val day = now.toLocalDate().toString()
         if (store.lastReminderDay == day || store.weights.isEmpty()) return
+        // An müden oder Infekt-Tagen nicht ans Wiegen erinnern – die Zahl wäre unfair
+        Form.today(context)?.let { if (it.ill || it.score < 40) return }
         // Der Coach entscheidet, wann sich Wiegen lohnt (bei Plateau auch mal 2–4 Wochen Pause)
         val plan = WeighCoach.plan(context, store, store.walks())
         if (plan.weighedToday || plan.bestDay.isAfter(now.toLocalDate())) return

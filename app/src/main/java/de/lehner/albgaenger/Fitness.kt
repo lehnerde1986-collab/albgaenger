@@ -279,7 +279,7 @@ private fun StatTile(icon: String, col: Color, title: String, value: String, uni
 // ---------------------------------------------------------------- 1 · Ringe
 @Composable
 private fun RingsCard(f: FitCalc) {
-    val goal = f.store.dailyGoal
+    val goal = f.store.goalOn(java.time.LocalDate.now())
     val s = f.steps(f.today); val a = f.activeMin(f.today); val k = f.kcal(f.today)
     Card {
         Box(Modifier.clickable { MetricNav.open = "steps" }) { MountainProgress(f.store, s, goal.toLong()) }
@@ -420,7 +420,7 @@ private fun HistoryCard(f: FitCalc) {
             }
         }
         Spacer(Modifier.height(10.dp))
-        val goal = f.store.dailyGoal.toFloat()
+        val goal = f.store.goalOn(java.time.LocalDate.now()).toFloat()
         val mx = (bars.maxOfOrNull { it.second } ?: 0L).toFloat().coerceAtLeast(goal * 1.1f)
         Canvas(Modifier.fillMaxWidth().height(170.dp)) {
             val bw = size.width / bars.size

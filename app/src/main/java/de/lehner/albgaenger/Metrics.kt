@@ -91,7 +91,7 @@ object Metrics {
         val sleep = Sleep.nights(c).associate { it.date to it.asleep.toDouble() }
         val source = "Quelle: die Uhr bzw. App, die an dem Tag die meisten Schritte geliefert hat (Samsung, Google/Pixel oder Handy)."
         return listOf(
-            Metric("steps", "Schritte", "Schritte", store.dailyGoal.toDouble(), false,
+            Metric("steps", "Schritte", "Schritte", store.goalOn(java.time.LocalDate.now()).toDouble(), false,
                 "Alle Schritte des Tages aus Health Connect. Liefern mehrere Uhren oder das Handy, zählt pro Tag die stärkste Quelle – nie die Summe, damit nichts doppelt kommt. $source",
                 { store.stepsOn(it).toDouble() }, { de(it) }),
             Metric("active", "Aktive Minuten", "min", ACTIVE_GOAL.toDouble(), false,
