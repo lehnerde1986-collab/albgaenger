@@ -286,16 +286,56 @@ class Health(private val context: Context, private val store: Store) {
                 }
             } catch (_: Exception) { }
         }
+        // Tage mit WHOOP: stundenweise zusammensetzen (nur ab dem Tag, an dem das Band gewählt wurde)
+        if (Wear.mode(context) == "whoop") {
+            var d = maxOf(Wear.since(context), LocalDate.now(zone).minusDays(60))
+            while (!d.isAfter(LocalDate.now(zone))) { days[d.toString()] = wearDay(d, days[d.toString()] ?: 0L); d = d.plusDays(1) }
+        }
         val map = java.util.TreeMap<String, Long>()
         days.forEach { (d, n) -> val k = d.substring(0, 7); map[k] = (map[k] ?: 0L) + n }
         if (days.isEmpty()) false else { store.monthlySteps = map; store.dailySteps = days; true }
     } catch (_: Exception) { false }
 
+    /**
+     * Stunde für Stunde: jede Spur (App + Gerät) für sich, pro Stunde zählt die höchste Spur.
+     * Lange Sammeleinträge (über 3 h) werden übersprungen, weil man nicht weiß, wann die Schritte waren.
+     * So füllt das Band die Zeit, in der das Handy rumlag, ohne etwas doppelt zu zählen.
+     */
+    private suspend fun hourlyMerged(start: Instant, end: Instant): Long = try {
+        val hours = HashMap<Long, HashMap<String, Long>>()
+        var token: String? = null
+        do {
+            val r = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(start, end), pageToken = token, pageSize = 5000))
+            r.records.forEach {
+                if (java.time.Duration.between(it.startTime, it.endTime).toMinutes() > 180) return@forEach
+                val k = sourceKey(it)
+                val s0 = it.startTime.epochSecond; val e0 = maxOf(s0 + 1, it.endTime.epochSecond)
+                var h = s0 / 3600
+                while (h * 3600 < e0) {
+                    val a = maxOf(s0, h * 3600); val b = minOf(e0, (h + 1) * 3600)
+                    val part = (it.count * (b - a).toDouble() / (e0 - s0)).toLong()
+                    val slot = hours.getOrPut(h) { HashMap() }
+                    slot[k] = (slot[k] ?: 0L) + part
+                    h++
+                }
+            }
+            token = r.pageToken
+        } while (!token.isNullOrEmpty())
+        hours.values.sumOf { it.values.max() }
+    } catch (_: Exception) { 0L }
+
+    /** Tag mit Band: das Höhere aus „stärkste Quelle“ und „stündlich zusammengesetzt“. */
+    private suspend fun wearDay(day: LocalDate, base: Long): Long {
+        if (Wear.mode(context) != "whoop" || day.isBefore(Wear.since(context))) return base
+        val zone = ZoneId.systemDefault()
+        return maxOf(base, hourlyMerged(day.atStartOfDay(zone).toInstant(), minOf(Instant.now(), day.plusDays(1).atStartOfDay(zone).toInstant())))
+    }
+
     /** Schritte von heute (wie Samsung Health). Läuft auch im Hintergrund fürs Widget. */
     suspend fun syncToday() {
         val zone = ZoneId.systemDefault()
         val start = LocalDate.now(zone).atStartOfDay(zone).toInstant()
-        hcSteps(start, LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant())?.let { store.todaySteps = it; return }
+        hcSteps(start, LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant())?.let { store.todaySteps = wearDay(LocalDate.now(zone), it); return }
         val minutes = HashMap<Long, HashMap<String, Long>>()
         var token: String? = null
         do {
@@ -496,7 +536,10 @@ class Health(private val context: Context, private val store: Store) {
         val zone = ZoneId.systemDefault()
         client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.RestingHeartRateRecord::class,
             TimeRangeFilter.between(Instant.now().minusSeconds(days * 86400L), Instant.now()))).records
-            .groupBy { it.time.atZone(zone).toLocalDate() }.mapValues { e -> e.value.map { it.beatsPerMinute }.average().toLong() }
+            .groupBy { it.time.atZone(zone).toLocalDate() }.mapValues { e ->
+                val pref = Wear.pkg(context)?.let { p -> e.value.filter { it.metadata.dataOrigin.packageName == p } }.orEmpty()
+                (pref.ifEmpty { e.value }).map { it.beatsPerMinute }.average().toLong()
+            }
             .filterValues { it in 35..110 }
     } catch (_: Exception) { emptyMap() }
 
@@ -571,7 +614,11 @@ class Health(private val context: Context, private val store: Store) {
     /** Schlafsitzungen mit Phasen: (Beginn, Ende, Phasen als (von, bis, Art)). Null = keine Erlaubnis. */
     suspend fun sleepSessions(from: Long, to: Long): List<Triple<Long, Long, List<Triple<Long, Long, Int>>>>? = try {
         client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.SleepSessionRecord::class,
-            TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to)))).records.map { r ->
+            TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to)))).records.let { all ->
+            // Pro Nacht die Daten des getragenen Geräts bevorzugen (sonst alles wie bisher)
+            val p = Wear.pkg(context); val zone = ZoneId.systemDefault()
+            if (p == null) all else all.groupBy { it.endTime.atZone(zone).toLocalDate() }.values.flatMap { n -> n.filter { it.metadata.dataOrigin.packageName == p }.ifEmpty { n } }
+        }.map { r ->
             Triple(r.startTime.toEpochMilli(), r.endTime.toEpochMilli(), r.stages.map { Triple(it.startTime.toEpochMilli(), it.endTime.toEpochMilli(), it.stage) })
         }
     } catch (_: SecurityException) { null } catch (_: Exception) { emptyList() }

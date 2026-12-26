@@ -793,6 +793,7 @@ fun MeTab(
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(CardBg).padding(horizontal = 18.dp, vertical = 4.dp)) {
             MenuRow("🏆", Color(0xFFCDEFEA), "Level & Punkte", "Level ${level}") { page = "Statistik" }
             MenuRow("🎯", Color(0xFFFEF0C7), "Ziele & Erinnerungen", "%,d Schritte".format(Locale.GERMANY, store.dailyGoal)) { page = "Ziele & Erinnerung" }
+            MenuRow("⌚", Color(0xFFFFD9E4), "Was trägst du?", Wear.name(LocalContext.current).drop(2).trim()) { page = "Was trägst du?" }
             MenuRow("🛰️", Color(0xFFD7F0DF), "Strecke aufzeichnen", if (Tracker.autoEnabled(LocalContext.current)) "automatisch" else "per Knopf") { page = "Strecke aufzeichnen" }
             MenuRow("❤️", Color(0xFFFCE0DC), "Health Connect", if (connected) "verbunden" else "nicht verbunden") { page = "Health Connect" }
             MenuRow("📍", Color(0xFFFCE0DC), "Startpunkt", if (store.homeSet) "gesetzt" else "") { page = "Startpunkt" }
@@ -840,6 +841,7 @@ fun MeTab(
         }
                 "Ziele & Erinnerung" -> { GoalsCard(store) }
                 "Strecke aufzeichnen" -> { TrackSettings() }
+                "Was trägst du?" -> { WearPicker(sync) }
                 "Startpunkt" -> {
                     Card {
                         val home = homePoint(store, walks)
@@ -1936,5 +1938,30 @@ fun GlassBackdrop(tab: Int) {
         blob(accent.copy(alpha = 0.30f), w * 0.1f, h * 0.06f, w * 0.75f)
         blob(Color(0xFFB9A6FF).copy(alpha = 0.32f), w * 0.98f, h * 0.38f, w * 0.7f)
         blob(Color(0xFFFFB3D9).copy(alpha = 0.28f), w * 0.15f, h * 0.85f, w * 0.7f)
+    }
+}
+
+
+/** Auswahl, was gerade getragen wird. */
+@Composable
+fun WearPicker(sync: () -> Unit) {
+    val c = LocalContext.current
+    var m by remember { mutableStateOf(Wear.mode(c)) }
+    Wear.modes.forEach { (key, name, text) ->
+        val on = m == key
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(if (on) Ink else CardBg)
+            .border(if (on) 2.dp else 1.dp, if (on) Neon else Color.White.copy(alpha = 0.85f), RoundedCornerShape(24.dp))
+            .clickable { Haptics.tick(c); Wear.set(c, key); m = key; sync() }.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(name, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = if (on) Neon else Ink, modifier = Modifier.weight(1f))
+                if (on) Text("✓", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
+            }
+            Text(text, fontSize = 14.sp, color = if (on) Color.White else Muted, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+    if (m == "whoop") Card {
+        Text("So klappt's mit dem WHOOP", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        Text("1. In der WHOOP-App unter Integrationen „Health Connect“ einschalten.\n2. Für den Live-Puls: unter „Strecke aufzeichnen“ das Band koppeln.",
+            fontSize = 14.sp, color = Muted, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
     }
 }
