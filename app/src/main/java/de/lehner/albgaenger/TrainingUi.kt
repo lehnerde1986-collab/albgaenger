@@ -92,8 +92,7 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TabHeader("Heute", "☀️", Color(0xFF00A396)) { HeaderButton("🗺️") { Haptics.tick(c); onWalk() } }
-            HeroHeader(store, progress, walks, onBio)
+            HeroHeader(store, progress, walks, onBio, onMap = { Haptics.tick(c); onWalk() })
             TagesformCard(store)
             PulseCard(store)
             InfoBoard(store, walks, progress)
@@ -535,7 +534,7 @@ private fun DrawScope.squatFigure(level: Int, k: Float, w: Float, h: Float, floo
 
 // ---------------------------------------------------------------- Kopf der Startseite (Vorschlag B1)
 @Composable
-fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () -> Unit = {}) {
+fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () -> Unit = {}, onMap: (() -> Unit)? = null) {
     var expand by remember { mutableStateOf("") }
     fun toggle(k: String) { expand = if (expand == k) "" else k }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -564,8 +563,11 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(today.format(DateTimeFormatter.ofPattern("EEEE · dd.MM.", Locale.GERMANY)).uppercase(Locale.GERMANY),
-                        fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFB9B3E6))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(today.format(DateTimeFormatter.ofPattern("EEEE · dd.MM.", Locale.GERMANY)).uppercase(Locale.GERMANY),
+                            fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFB9B3E6), modifier = Modifier.weight(1f))
+                        if (onMap != null) HeaderButton("🗺️", onClick = onMap)
+                    }
                     Text(hello, fontSize = 32.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                     Text(if (first.isNotEmpty()) "$first!" else "Albgänger!", fontSize = 32.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
                     var pickTitle by remember { mutableStateOf(false) }

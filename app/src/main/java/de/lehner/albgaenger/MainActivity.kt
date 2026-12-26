@@ -773,7 +773,6 @@ fun MeTab(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Spacer(Modifier.height(8.dp))
-        TabHeader("Ich", "👤", Color(0xFF2E9BFF), info = "Level $level")
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Avatar(store, 64.dp, ring = Green, tick = tick)
@@ -786,6 +785,8 @@ fun MeTab(
                         store.weights.lastOrNull()?.let { "%.1f kg".format(Locale.GERMANY, it.kg) },
                     )
                     if (bits.isNotEmpty()) Text(bits.joinToString(" · "), fontSize = 14.sp, color = Muted)
+                    Text("⭐ Level $level", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+                        modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(99.dp)).background(Neon).clickable { page = "Statistik" }.padding(horizontal = 10.dp, vertical = 4.dp))
                 }
                 GlassButton(if (store.hasProfile) "Bearbeiten" else "Anlegen", Modifier, height = 40.dp, onClick = onProfile)
             }
