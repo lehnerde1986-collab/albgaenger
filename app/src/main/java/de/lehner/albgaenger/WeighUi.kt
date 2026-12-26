@@ -111,8 +111,12 @@ fun WeighTab(store: Store, walks: List<Walk>, progress: Progress) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         var gear by remember { mutableStateOf(false) }
-        TabHeader("Wiegen", "⚖️", Pink, info = ws.lastOrNull()?.let { de1(it.kg) + " kg" }) {
-            HeaderButton("⚙", gear) { Haptics.tick(c); gear = !gear }
+        var sel by remember { mutableStateOf("curve") }
+        if (ws.isEmpty()) TabHeader("Wiegen", "⚖️", Pink) { HeaderButton("⚙", gear) { Haptics.tick(c); gear = !gear } }
+        else OverviewCard("Wiegen", "⚖️", Pink, ws.last().let { "${de1(it.kg)} KG · ${todayKicker()}" }, trailing = { HeaderButton("⚙", gear) { Haptics.tick(c); gear = !gear } }) {
+            WeighBento(store, ws, plan) { k -> Haptics.tick(c); if (k == "goal") gear = !gear else sel = if (sel == k && k != "curve") "curve" else k }
+            WeighWay(store, ws)
+            MiniLinks(listOf("curve" to "📈 Kurve", "diary" to "📖 Tagebuch", "week" to "📅 Wochen") + (if (plan.plateau || plan.tooFast) listOf("tips" to "💡 Tipps") else emptyList()), sel) { Haptics.tick(c); sel = it }
         }
         if (gear) { GoalCard(store); LehnersCard(store) }
         if (ws.isEmpty()) {
@@ -123,13 +127,16 @@ fun WeighTab(store: Store, walks: List<Walk>, progress: Progress) {
                 GlowButton("⚖️ Jetzt wiegen") { WeighNav.open = true }
             }
         } else {
-            Banner(store, ws, plan, walks)
-            StagesCard(store, ws)
-            OnCourseCard(store, walks, plan)
-            if (plan.plateau || plan.tooFast) TipsCard(plan)
-            WeeklyCard(store)
-            BadgesRow(store)
-            Timeline(store, walks, ws)
+            // Details zum angetippten Feld
+            when (sel) {
+                "stage" -> StagesCard(store, ws)
+                "next" -> OnCourseCard(store, walks, plan)
+                "tips" -> TipsCard(plan)
+                "week" -> WeeklyCard(store)
+                "badges" -> BadgesRow(store)
+                "diary" -> Timeline(store, walks, ws)
+                else -> Banner(store, ws, plan, walks)
+            }
         }
         if (Lehners.code(c).isBlank() && !gear) LehnersCard(store)
     }
@@ -294,6 +301,71 @@ private fun DescentChart(store: Store, ws: List<Store.Weight>, plan: WeighCoach.
                 fontSize = 12.sp, color = if (diff > 0) Lilac else Pink, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp))
         }
     }
+}
+
+/** W1: Bento mit Gewicht, Ziel, Tempo, Etappe, nächstem Wiegetag, Abzeichen – groß die stärkste Veränderung. */
+@Composable
+private fun WeighBento(store: Store, ws: List<Store.Weight>, plan: WeighCoach.Plan, onTap: (String) -> Unit) {
+    val c = LocalContext.current
+    val cells = remember(WeighCoach.tick, ws.size, plan) {
+        val out = mutableListOf<Cell>()
+        val w = ws.last(); val prev = ws.getOrNull(ws.size - 2)
+        val d = if (prev != null) w.kg - prev.kg else 0.0
+        out += Cell("curve", "⚖️", "Gewicht", de1(w.kg), "kg", Neon, -d / 1.0,
+            if (prev != null) "${WeighCoach.fmtKg(d)} kg zum letzten Wiegen" else "Startgewicht", d <= 0)
+        val goal = WeighCoach.goal(c)
+        out += Cell("goal", "🎯", "Ziel", "${goal.roundToInt()}", "kg", Color.White, 0.0, "noch ${de1(w.kg - goal)} kg", true)
+        val pw = plan.perWeek
+        out += Cell("curve", "📉", "Tempo", WeighCoach.fmtKg(pw), "/Wo", Color(0xFF7BD88F), -pw / 1.2, "kg pro Woche", pw <= 0)
+        val st = WeighCoach.stages(store, c); val low = ws.minOf { it.kg }
+        st.firstOrNull { it < low }?.let { nx ->
+            val need = w.kg - nx
+            out += Cell("stage", "🏁", "Etappe", de1(need), "kg", Neon, if (need < 1.0) 1.6 else 0.0, "bis Etappe $nx kg", true)
+        }
+        val due = plan.bestDay == LocalDate.now() && !plan.weighedToday
+        out += Cell("next", "📅", "Nächstes", if (plan.weighedToday && plan.bestDay == LocalDate.now()) "✓" else plan.bestDay.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.GERMANY).take(2),
+            "", Color.White, if (due) 2.0 else 0.0, if (due) "Heute lohnt sich Wiegen!" else "nächster guter Wiegetag", true)
+        val badges = WeighCoach.badges(c, store).filter { !it.key.startsWith("E") }
+        val fresh = badges.any { b -> WeighCoach.reachedOn(c, store, b.key)?.let { it >= LocalDate.now().minusDays(3) } == true }
+        out += Cell("badges", "🏅", "Abzeichen", "${badges.count { it.state.earned }}", "", Color(0xFFFF8A3D), if (fresh) 1.2 else 0.0,
+            if (fresh) "Neues Abzeichen!" else "fürs Abnehmen", true)
+        out
+    }
+    BentoGrid(cells, "curve", onTap)
+}
+
+/** W3: der Weg über die Etappen mit Fortschritt zur nächsten. */
+@Composable
+private fun WeighWay(store: Store, ws: List<Store.Weight>) {
+    val c = LocalContext.current
+    val st = WeighCoach.stages(store, c)
+    if (st.isEmpty()) return
+    val low = ws.minOf { it.kg }; val cur = ws.last().kg
+    val nextI = st.indexOfFirst { it < low }.let { if (it < 0) st.lastIndex else it }
+    val from = (nextI - 2).coerceAtLeast(0); val show = st.subList(from, (from + 5).coerceAtMost(st.size)).toMutableList()
+    if (st.last() !in show) show[show.lastIndex] = st.last()
+    Text("DEIN WEG", fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFB9B3E6), modifier = Modifier.padding(top = 14.dp))
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        show.forEach { v ->
+            val done = low <= v; val next = v == st[nextI]; val goal = v == st.last()
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(30.dp).clip(CircleShape).background(when { done -> ChartStart; next -> Neon; goal -> Pink; else -> Color.White.copy(alpha = 0.15f) }),
+                    contentAlignment = Alignment.Center) { Text(when { done -> "✓"; goal -> "🏁"; else -> "" }, fontSize = 12.sp, color = Ink, fontWeight = FontWeight.Bold) }
+                Text("$v", fontSize = 10.sp, color = Color(0xFFB9B3E6), modifier = Modifier.padding(top = 3.dp))
+            }
+        }
+    }
+    val nx = st[nextI]; val top = nx + 5.0
+    val frac = ((top - cur) / 5.0).toFloat().coerceIn(0f, 1f)
+    Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.12f))) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(frac).clip(RoundedCornerShape(99.dp)).background(Brush.horizontalGradient(listOf(ChartStart, Neon))))
+    }
+    val rate = WeighCoach.rate(ws)
+    val need = cur - nx
+    Text(buildString {
+        append("Noch ${de1(need.coerceAtLeast(0.0))} kg bis zur Etappe $nx")
+        if (rate < -0.01 && need > 0) append(" – bei deinem Tempo in ca. ${(need / -rate).roundToInt()} Tagen.") else append(".")
+    }, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 8.dp))
 }
 
 @Composable

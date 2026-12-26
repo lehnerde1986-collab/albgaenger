@@ -137,45 +137,66 @@ fun TrainingTab(store: Store) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TabHeader("Training", "💪", Color(0xFF8E44FF), info = Form.today(c)?.let { "Form ${it.score}" })
-            Form.today(c)?.let { f ->
-                val hint = when { f.ill -> "🤧 Heute kein Training – Körper kämpft vermutlich gegen einen Infekt."
-                    f.score < 45 -> "😴 Tagesform ${f.score}: heute lieber locker oder nur Dehnen."
-                    f.score >= 75 -> "🚀 Tagesform ${f.score}: perfekter Tag für eine starke Einheit!"
-                    else -> null }
-                if (hint != null) Text(hint, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, lineHeight = 19.sp,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardBg).padding(14.dp))
-            }
-            Card {
-                val week = trained.count { it >= LocalDate.now().with(DayOfWeek.MONDAY) }
-                Row { Text("Diese Woche", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
-                    Text(if (week == 1) "1 Training" else "$week Trainings", fontSize = 14.sp, color = Muted) }
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    val mon = LocalDate.now().with(DayOfWeek.MONDAY)
+            var sel by remember { mutableStateOf("") }
+            val form = remember(Form.tick) { Form.today(c) }
+            val mon = LocalDate.now().with(DayOfWeek.MONDAY)
+            val week = trained.count { it >= mon }
+            val lastWeek = trained.count { it >= mon.minusDays(7) && it < mon }
+            OverviewCard("Training", "💪", Color(0xFF8E44FF), trailing = { if (form != null) Text("Form ${form.score}", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(formColor(form)).padding(horizontal = 11.dp, vertical = 6.dp)) }) {
+                // T3: ein Satz, was heute dran ist
+                val trainedToday = LocalDate.now() in trained
+                val up = Training.exercises.firstOrNull { e -> sessions.lastOrNull { !it.test }?.results?.any { it.exercise == e.id && it.success } == true }
+                Text(when {
+                    trainedToday -> "Heute schon trainiert ✓ – stark! Jetzt darf der Körper aufbauen."
+                    form?.ill == true -> "🤧 Heute kein Training – dein Körper kämpft vermutlich gegen einen Infekt."
+                    form != null && form.score < 45 -> "Heute lieber locker: nur Dehnen oder eine leichte Runde."
+                    form != null && form.score >= 75 -> "Heute ist Kraft-Tag – Topform, gern eine Stufe höher" + (up?.let { " bei ${it.name}." } ?: ".")
+                    week >= 3 -> "Wochenziel geschafft! Ein Bonus-Training geht immer."
+                    else -> "Heute ist ein guter Tag für deine Kraft-Runde – ca. ${Training.exercises.size * 4} Minuten."
+                }, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 24.sp)
+                // Wochentage
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     (0 until 7).forEach { i ->
                         val d = mon.plusDays(i.toLong()); val done = d in trained; val today = d == LocalDate.now()
-                        Box(Modifier.size(38.dp).clip(CircleShape).background(if (done) Color(0xFF00A396) else Track)
-                            .then(if (today && !done) Modifier.border(2.dp, Color(0xFF00A396), CircleShape) else Modifier), contentAlignment = Alignment.Center) {
-                            Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.GERMANY).take(2), fontSize = 13.sp,
-                                fontWeight = if (done || today) FontWeight.ExtraBold else FontWeight.Normal, color = if (done) Color.White else if (today) Color(0xFF00A396) else Ink)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(32.dp).clip(CircleShape).background(if (done) Color(0xFF8E44FF) else if (today) Neon else Color.White.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center) { Text(if (done) "✓" else if (today) "●" else "", fontSize = 12.sp, color = if (today && !done) Ink else Color.White, fontWeight = FontWeight.Bold) }
+                            Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.GERMANY).take(2), fontSize = 10.sp, color = Color(0xFFB9B3E6), modifier = Modifier.padding(top = 2.dp))
                         }
                     }
                 }
+                // T2: Bento – groß die stärkste Veränderung
+                val ups = sessions.filter { !it.test && it.start > System.currentTimeMillis() - 30 * 86_400_000L }.sumOf { it.levelUps.size }
+                val cells = buildList {
+                    add(Cell("week", "🏋️", "Diese Woche", "$week von 3", "", Neon, (week - lastWeek) / 1.0,
+                        if (week > lastWeek) "${week - lastWeek} mehr als letzte Woche" else if (week < lastWeek) "${lastWeek - week} weniger als letzte Woche" else "wie letzte Woche", week >= lastWeek))
+                    Training.exercises.forEach { e ->
+                        val lv = Training.level(c, e.id).coerceIn(0, e.levels.lastIndex)
+                        val upNow = sessions.lastOrNull { !it.test }?.levelUps?.any { it.startsWith(e.name) } == true
+                        add(Cell("ex_${e.id}", e.icon, e.name, "St. ${lv + 1}", "", Color(e.color), if (upNow) 1.3 else 0.0, if (upNow) "Neue Stufe: ${e.levels[lv].name}!" else e.levels[lv].name, true))
+                    }
+                    add(Cell("hist", "🎉", "Aufstiege", "$ups", "", Color(0xFFFF8A3D), 0.0, "in 30 Tagen", true))
+                    add(Cell("hist", "📜", "Verlauf", "${sessions.count { !it.test }}", "Einh.", Color(0xFF2E9BFF), 0.0, "Trainings gesamt", true))
+                }
+                BentoGrid(cells, "week") { k -> Haptics.tick(c); sel = if (sel == k) "" else k }
+                Spacer(Modifier.height(12.dp))
+                BigButton("▶  Training starten · ca. ${Training.exercises.size * 4} Min.", Color(0xFF00A396)) {
+                    TrainingRun.start(Training.exercises.map { it.id }, test = !Training.tested(c))
+                }
             }
+            // Details zum angetippten Feld
+            Training.exercises.firstOrNull { sel == "ex_${it.id}" }?.let { e -> ExerciseCard(e) { tick++ } }
+            if (sel == "week" || sel == "hist") Unit
             if (!Training.tested(c)) Card(Color(0xFFFFF6DC)) {
                 Text("🎯  Einstufungstest", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                 Text("Einmal pro Übung so viele saubere Wiederholungen wie möglich (beim Plank so lange wie möglich). Danach weiß die App, auf welcher Stufe du startest. Dauert etwa 6 Minuten.",
                     fontSize = 14.sp, color = Ink, modifier = Modifier.padding(vertical = 8.dp))
                 BigButton("▶  Test starten", Color(0xFF8E44FF)) { TrainingRun.start(Training.exercises.map { it.id }, test = true) }
             }
-            Training.exercises.forEach { e -> ExerciseCard(e) { tick++ } }
-            BigButton("▶  Training starten · ca. ${Training.exercises.size * 4} Min.", Color(0xFF00A396)) {
-                TrainingRun.start(Training.exercises.map { it.id }, test = !Training.tested(c))
-            }
             if (Training.tested(c)) Text("Einstufungstest wiederholen", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = BlueDark,
                 modifier = Modifier.clickable { TrainingRun.start(Training.exercises.map { it.id }, test = true) }.padding(4.dp))
-            if (sessions.any { !it.test }) {
+            if ((sel == "hist" || sel == "week") && sessions.any { !it.test }) {
                 Text("Letzte Trainings", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 6.dp))
                 sessions.filter { !it.test }.takeLast(6).reversed().forEach { s ->
                     Card {
@@ -534,7 +555,7 @@ private fun DrawScope.squatFigure(level: Int, k: Float, w: Float, h: Float, floo
 
 // ---------------------------------------------------------------- Kopf der Startseite (Vorschlag B1)
 /** Ein Wert in der Übersicht: wie stark er heute von deinem Normalwert abweicht (für die große Kachel). */
-private data class Cell(val key: String, val icon: String, val name: String, val value: String, val unit: String, val col: Color,
+data class Cell(val key: String, val icon: String, val name: String, val value: String, val unit: String, val col: Color,
                         val dev: Double, val sentence: String, val good: Boolean, val progress: Float? = null)
 
 /** Startseite D5: Hallo-Banner mit Bento-Raster. Groß ist immer der Wert mit der stärksten Veränderung. */
@@ -672,7 +693,7 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
 }
 
 @Composable
-private fun BentoBig(cell: Cell, modifier: Modifier, onClick: () -> Unit) {
+fun BentoBig(cell: Cell, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier.clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.08f))
         .border(1.dp, cell.col.copy(alpha = 0.5f), RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -696,7 +717,7 @@ private fun BentoBig(cell: Cell, modifier: Modifier, onClick: () -> Unit) {
 }
 
 @Composable
-private fun BentoSmall(cell: Cell, modifier: Modifier, onClick: () -> Unit) {
+fun BentoSmall(cell: Cell, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.08f))
         .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 9.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.Center) {

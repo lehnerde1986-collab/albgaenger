@@ -128,7 +128,6 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (seg < 0) {
-                TabHeader("Statistik", "📈", Color(0xFFFF8A3D), "DIESE WOCHE", info = "%,d Ø".format(Locale.GERMANY, f.avg(f.daysBack(7).map { f.steps(it).toDouble() }).toLong()))
                 StatsHome(f, hrDaily, vo2, sleep, progress, open = { Haptics.tick(c); seg = it }, onActivities = onActivities, onBadges = onBadges, onMap = onMap)
             } else {
                 androidx.activity.compose.BackHandler { seg = -1 }
@@ -180,53 +179,58 @@ private fun StatsHome(f: FitCalc, hr: Map<LocalDate, Long>, vo2: List<Pair<Long,
     fun h(m: Double) = "${(m / 60).toInt()} h ${(m % 60).toInt().toString().padStart(2, '0')}"
     val stepSeries = wk.map { f.steps(it).toFloat() }
 
-    StatGroup("Bewegung")
-    StatTile("👟", Color(0xFF00A396), "Schritte", n(stepAvg), "Ø / Tag",
-        pct(stepAvg, stepPrev)?.let { if (it >= 0) "▲ $it % mehr als letzte Woche · Ziel $goalDays/7" else "▼ ${-it} % weniger als letzte Woche · Ziel $goalDays/7" } ?: "Ziel an $goalDays von 7 Tagen",
-        bars = stepSeries, wide = true) { MetricNav.open = "steps" }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatTile("📍", Color(0xFF2E9BFF), "Strecke", "%.1f".format(Locale.GERMANY, km), "km", "${wWalks.size} Touren in 7 Tagen",
-            bars = wk.map { d -> f.all.filter { day(it.start) == d }.sumOf { it.km }.toFloat() }, modifier = Modifier.weight(1f)) { MetricNav.open = "km" }
-        StatTile("⚡", Color(0xFF8E44FF), "Aktiv", "$act", "Min.", "Ziel an $actDays von 7 Tagen",
-            bars = wk.map { f.activeMin(it).toFloat() }, modifier = Modifier.weight(1f)) { MetricNav.open = "active" }
+    // S1: Übersicht – groß die stärkste Veränderung der Woche
+    val prevKm = f.all.filter { day(it.start) in prev.last()..prev.first() }.sumOf { it.km }
+    val slPrev = sleep.orEmpty().filterKeys { it in f.today.minusDays(14)..f.today.minusDays(8) }.values.filter { it > 120 }.let { if (it.isEmpty()) null else it.average() }
+    val bNow = bio.lastOrNull()?.second; val bOld = bio.firstOrNull()?.second
+    val sp = pct(stepAvg, stepPrev)
+    val cells = buildList {
+        add(Cell("steps", "👟", "Schritte Ø", n(stepAvg), "", Neon, (sp ?: 0) / 15.0,
+            sp?.let { if (it >= 0) "$it % mehr als letzte Woche" else "${-it} % weniger als letzte Woche" } ?: "Ziel an $goalDays von 7 Tagen", (sp ?: 0) >= 0))
+        val kp = pct(km, prevKm)
+        add(Cell("km", "📍", "Strecke", "%.1f".format(Locale.GERMANY, km), "km", Color(0xFF2E9BFF), (kp ?: 0) / 20.0,
+            kp?.let { if (it >= 0) "$it % mehr als letzte Woche" else "${-it} % weniger als letzte Woche" } ?: "${wWalks.size} Touren", (kp ?: 0) >= 0))
+        if (hrNow != null) add(Cell("hr", "❤️", "Ruhepuls", "${hrNow.roundToInt()}", "", Color(0xFFFF4FB0), if (hrOld != null) (hrOld - hrNow) / 3.0 else 0.0,
+            if (hrOld != null) "%+d seit letztem Monat".format((hrNow - hrOld).roundToInt()) else "bpm", hrOld == null || hrNow <= hrOld))
+        if (slAvg != null) add(Cell("sleep", "🌙", "Schlaf", h(slAvg), if (slPrev != null && slAvg < slPrev - 15) "↓" else if (slPrev != null && slAvg > slPrev + 15) "↑" else "",
+            Color(0xFFFF8A3D), if (slPrev != null) (slAvg - slPrev) / 30.0 else if (slAvg < 390) -1.0 else 0.0,
+            if (slPrev != null) "%+d Min. zur Vorwoche".format((slAvg - slPrev).roundToInt()) else if (slAvg < 390) "unter 6 ½ Stunden" else "pro Nacht", slAvg >= 390))
+        if (bNow != null) add(Cell("bio", "🧬", "Bio-Alter", "%.1f".format(Locale.GERMANY, bNow), "", Color(0xFFC9A7FF), if (bOld != null) (bOld - bNow) / 0.5 else 0.0,
+            if (bOld != null && kotlin.math.abs(bNow - bOld) >= 0.1) "%.1f %s in 30 Tagen".format(Locale.GERMANY, kotlin.math.abs(bNow - bOld), if (bNow < bOld) "jünger" else "älter") else "stabil", bOld == null || bNow <= bOld))
+        add(Cell("badges", "🏆", "Erfolge", "$earned", "🏅", Color(0xFF7BD88F), 0.0, "Abzeichen gesammelt", true))
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatTile("🔥", Color(0xFFFF8A3D), "Kalorien", n(kcal), "kcal", "Ziel an $kcalDays von 7 Tagen",
-            bars = wk.map { f.kcal(it).toFloat() }, modifier = Modifier.weight(1f)) { MetricNav.open = "kcal" }
-        StatTile("📈", Color(0xFF00756C), "Verlauf", n(f.store.monthlySteps[f.today.toString().take(7)] ?: 0L), "Schr.", "diesen Monat · Trends",
-            modifier = Modifier.weight(1f)) { open(1) }
+    OverviewCard("Statistik", "📈", Color(0xFFFF8A3D), "DIESE WOCHE", trailing = { HeaderButton("🗺️") { Haptics.tick(c); onMap() } }) {
+        BentoGrid(cells, "steps") { k ->
+            Haptics.tick(c)
+            when (k) { "steps" -> MetricNav.open = "steps"; "km" -> MetricNav.open = "km"; "hr" -> open(4); "sleep" -> open(5); "bio" -> open(3); "badges" -> onBadges() }
+        }
+        Text("Groß ist immer die stärkste Veränderung der Woche", fontSize = 11.sp, color = Color(0xFFB9B3E6), modifier = Modifier.padding(top = 8.dp))
     }
-    StatGroup("Körper & Herz")
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatTile("❤️", Color(0xFFFF4FB0), "Ruhepuls", hrNow?.roundToInt()?.toString() ?: "–", "bpm",
-            if (hrNow != null && hrOld != null) (hrNow - hrOld).roundToInt().let { if (it <= 0) "▼ ${-it} seit letztem Monat" else "▲ $it seit letztem Monat" } else "Puls & Zonen",
-            line = hrSeries.map { it.toFloat() }, modifier = Modifier.weight(1f)) { open(4) }
-        val bNow = bio.lastOrNull()?.second; val bOld = bio.firstOrNull()?.second
-        StatTile("🧬", Color(0xFF8E44FF), "Bio-Alter", bNow?.let { "%.1f".format(Locale.GERMANY, it) } ?: "–", "J.",
-            if (bNow != null && bOld != null && kotlin.math.abs(bNow - bOld) >= 0.1) "%.1f %s in 30 Tagen".format(Locale.GERMANY, kotlin.math.abs(bNow - bOld), if (bNow < bOld) "jünger" else "älter") else "was dein Körper sagt",
-            line = bio.map { it.second.toFloat() }, modifier = Modifier.weight(1f)) { open(3) }
+    // Alle weiteren Bereiche als kleine Knöpfe
+    StatGroup("Alle Bereiche")
+    val more = listOf(
+        Triple("⚡", "Aktiv", "$act Min.") to { MetricNav.open = "active" },
+        Triple("🔥", "Kalorien", n(kcal)) to { MetricNav.open = "kcal" },
+        Triple("📈", "Verlauf", "& Trends") to { open(1) },
+        Triple("💪", "Form", vo2.lastOrNull()?.second?.let { "VO₂ %.0f".format(Locale.GERMANY, it) } ?: "Zonen") to { open(2) },
+        Triple("⚖️", "Körper", f.store.weights.lastOrNull()?.let { "%.1f kg".format(Locale.GERMANY, it.kg) } ?: "–") to { open(7) },
+        Triple("🏆", "Rekorde", n(daily.maxOrNull() ?: 0L)) to { open(6) },
+        Triple("⛰️", "Karte", "${progress?.stamps?.size ?: 0} / ${Places.pois.size}") to onMap,
+        Triple("🗂️", "Aktivitäten", "$monthWalks im Monat") to onActivities,
+        Triple("☀️", "Heute", "& Woche") to { open(0) },
+    )
+    more.chunked(3).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { (t, go) ->
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.62f)).border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(18.dp))
+                    .clickable { Haptics.tick(c); go() }.padding(horizontal = 10.dp, vertical = 9.dp)) {
+                    Text("${t.first} ${t.second}", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFF8A3D), maxLines = 1)
+                    Text(t.third, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
+                }
+            }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatTile("💪", Color(0xFF00B3A0), "Form", vo2.lastOrNull()?.second?.let { "%.0f".format(Locale.GERMANY, it) } ?: "Fit", if (vo2.isNotEmpty()) "VO₂max" else "",
-            "Belastung & Erholung", line = vo2.takeLast(12).map { it.second.toFloat() }, modifier = Modifier.weight(1f)) { open(2) }
-        StatTile("⚖️", Color(0xFFFF4FB0), "Körper", f.store.weights.lastOrNull()?.let { "%.1f".format(Locale.GERMANY, it.kg) } ?: "–", "kg",
-            f.store.weights.takeIf { it.size > 1 }?.let { "%+.1f kg seit Start".format(Locale.GERMANY, it.last().kg - it.first().kg) } ?: "Gewicht & Maße",
-            modifier = Modifier.weight(1f)) { open(7) }
-    }
-    StatGroup("Erholung")
-    StatTile("🌙", Color(0xFF5B6CFF), "Schlaf", slAvg?.let { h(it) } ?: "–", "Ø",
-        slAvg?.let { if (it < 390) "⚠ weniger als 6 ½ Stunden pro Nacht" else "erholsame Woche" } ?: "Nächte & Phasen",
-        bars = (6 downTo 0).map { (sleep?.get(f.today.minusDays(it.toLong())) ?: 0L).toFloat() }, wide = true, warn = slAvg != null && slAvg < 390) { open(5) }
-    StatGroup("Erfolge")
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatTile("🏅", Color(0xFFC98A00), "Abzeichen", "$earned", "", "Sammlung ansehen", modifier = Modifier.weight(1f)) { onBadges() }
-        StatTile("🏆", Color(0xFF00756C), "Rekorde", n(daily.maxOrNull() ?: 0L), "Schr.", "bester Tag", modifier = Modifier.weight(1f)) { open(6) }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatTile("⛰️", Color(0xFF7A5AF8), "Karte", "${progress?.stamps?.size ?: 0}", "/ ${Places.pois.size}", "Gipfelbuch-Stempel", modifier = Modifier.weight(1f)) { onMap() }
-        StatTile("🗂️", Color(0xFF2E9BFF), "Aktivitäten", "$monthWalks", "", "Touren diesen Monat", modifier = Modifier.weight(1f)) { onActivities() }
-    }
-    StatTile("☀️", Color(0xFF00A396), "Heute & Woche", n(f.steps(f.today)), "heute", "Ringe, Minuten & Wochen-Berge", wide = true) { open(0) }
 }
 
 @Composable

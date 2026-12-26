@@ -773,33 +773,55 @@ fun MeTab(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Spacer(Modifier.height(8.dp))
-        Card {
+        val ctx = LocalContext.current
+        val shapeI = RoundedCornerShape(26.dp)
+        Column(Modifier.fillMaxWidth().shadow(16.dp, shapeI, ambientColor = Neon.copy(alpha = 0.3f), spotColor = Neon.copy(alpha = 0.3f)).clip(shapeI)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF141A3C), Color(0xFF3B1C6E)))).border(1.5.dp, Neon.copy(alpha = 0.45f), shapeI).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(store, 64.dp, ring = Green, tick = tick)
-                Spacer(Modifier.width(14.dp))
+                Avatar(store, 64.dp, ring = Neon, tick = tick)
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(store.profileName.ifBlank { "Noch kein Profil" }, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(store.profileName.ifBlank { "Noch kein Profil" }, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val bits = listOfNotNull(
                         store.profileAge.takeIf { it > 0 }?.let { "$it Jahre" },
                         store.profileHeight.takeIf { it > 0 }?.let { "$it cm" },
                         store.weights.lastOrNull()?.let { "%.1f kg".format(Locale.GERMANY, it.kg) },
                     )
-                    if (bits.isNotEmpty()) Text(bits.joinToString(" · "), fontSize = 14.sp, color = Muted)
-                    Text("⭐ Level $level", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
-                        modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(99.dp)).background(Neon).clickable { page = "Statistik" }.padding(horizontal = 10.dp, vertical = 4.dp))
+                    if (bits.isNotEmpty()) Text(bits.joinToString(" · "), fontSize = 13.sp, color = Color(0xFFB9B3E6), maxLines = 1)
+                    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("⭐ Level $level", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+                            modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { page = "Statistik" }.padding(horizontal = 10.dp, vertical = 4.dp))
+                        Text("👑 " + remember(Collection.tick) { Titles.selected(ctx) }, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1,
+                            modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Purple).padding(horizontal = 10.dp, vertical = 4.dp))
+                    }
                 }
-                GlassButton(if (store.hasProfile) "Bearbeiten" else "Anlegen", Modifier, height = 40.dp, onClick = onProfile)
+                Text(if (store.hasProfile) "Bearbeiten ›" else "Anlegen ›", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB9B3E6),
+                    modifier = Modifier.clickable { onProfile() }.padding(4.dp))
             }
-        }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(CardBg).padding(horizontal = 18.dp, vertical = 4.dp)) {
-            MenuRow("🏆", Color(0xFFCDEFEA), "Level & Punkte", "Level ${level}") { page = "Statistik" }
-            MenuRow("🎯", Color(0xFFFEF0C7), "Ziele & Erinnerungen", "%,d Schritte".format(Locale.GERMANY, store.dailyGoal)) { page = "Ziele & Erinnerung" }
-            MenuRow("⌚", Color(0xFFFFD9E4), "Was trägst du?", Wear.name(LocalContext.current).drop(2).trim()) { page = "Was trägst du?" }
-            MenuRow("🛰️", Color(0xFFD7F0DF), "Strecke aufzeichnen", if (Tracker.autoEnabled(LocalContext.current)) "automatisch" else "per Knopf") { page = "Strecke aufzeichnen" }
-            MenuRow("❤️", Color(0xFFFCE0DC), "Health Connect", if (connected) "verbunden" else "nicht verbunden") { page = "Health Connect" }
-            MenuRow("📍", Color(0xFFFCE0DC), "Startpunkt", if (store.homeSet) "gesetzt" else "") { page = "Startpunkt" }
-            MenuRow("🎨", Color(0xFFEEF0F2), "App-Logo", AppIcon.names[icon]) { page = "App-Logo" }
-            MenuRow("⬇️", Color(0xFFEEF0F2), "Updates", "Version ${BuildConfig.VERSION_NAME}" + if (update != null) " · neu" else "", last = true) { page = "Updates" }
+            // Alle Einstellungen als Mini-Knöpfe mit aktuellem Stand
+            val items = listOf(
+                Triple("🎯", "Ziel", "%,d".format(Locale.GERMANY, store.goalOn(java.time.LocalDate.now()))) to "Ziele & Erinnerung",
+                Triple("⌚", "Trage", when (Wear.mode(ctx)) { "whoop" -> "WHOOP"; "samsung" -> "Samsung"; else -> "Handy" }) to "Was trägst du?",
+                Triple("🛰️", "Aufnahme", if (Tracker.autoEnabled(ctx)) "Auto" else "Knopf") to "Strecke aufzeichnen",
+                Triple("❤️", "Health", if (connected) "✓ verb." else "aus") to "Health Connect",
+                Triple("📍", "Start", if (store.homeSet) "gesetzt" else "–") to "Startpunkt",
+                Triple("🎨", "Logo", AppIcon.names[icon].take(8)) to "App-Logo",
+                Triple("⬇️", "Update", BuildConfig.VERSION_NAME + if (update != null) " · neu" else "") to "Updates",
+                Triple("🏆", "Punkte", "%,d".format(Locale.GERMANY, points)) to "Statistik",
+            )
+            items.chunked(3).forEach { row ->
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    row.forEach { (t, p) ->
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.08f))
+                            .border(1.dp, if (p == "Updates" && update != null) Neon else Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+                            .clickable { Haptics.tick(ctx); page = p }.padding(horizontal = 9.dp, vertical = 8.dp)) {
+                            Text("${t.first} ${t.second}", fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1)
+                            Text(t.third, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Neon, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
         }
         Spacer(Modifier.height(110.dp))
     }

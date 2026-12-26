@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -63,4 +67,61 @@ fun HeaderButton(icon: String, on: Boolean = false, onClick: () -> Unit) {
 fun todayKicker(): String {
     val d = LocalDate.now()
     return d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.GERMANY).uppercase() + " · " + "%d.%d.".format(d.dayOfMonth, d.monthValue)
+}
+
+
+/** Dunkle Übersichtskachel eines Reiters: Kopf mit Symbol, Titel, Untertitel, rechts Knöpfe – darunter der Inhalt. */
+@Composable
+fun OverviewCard(title: String, icon: String, col: Color, kicker: String = todayKicker(), trailing: (@Composable RowScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(26.dp)
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp).shadow(16.dp, shape, ambientColor = Neon.copy(alpha = 0.3f), spotColor = Neon.copy(alpha = 0.3f)).clip(shape)
+        .background(Brush.linearGradient(listOf(Color(0xFF141A3C), Color(0xFF3B1C6E)))).border(1.5.dp, Neon.copy(alpha = 0.45f), shape).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).shadow(12.dp, RoundedCornerShape(12.dp), ambientColor = col, spotColor = col).clip(RoundedCornerShape(12.dp)).background(col),
+                contentAlignment = Alignment.Center) { Text(icon, fontSize = 20.sp) }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 26.sp, maxLines = 1)
+                Text(kicker, fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFB9B3E6), maxLines = 1)
+            }
+            trailing?.invoke(this)
+        }
+        Spacer(Modifier.height(12.dp))
+        content()
+    }
+}
+
+/** Bento-Raster: groß die stärkste Veränderung, daneben 2 und darunter bis zu 3 kleine Felder. */
+@Composable
+fun BentoGrid(cells: List<Cell>, defaultBig: String, onTap: (String) -> Unit) {
+    if (cells.isEmpty()) return
+    val big = cells.maxByOrNull { kotlin.math.abs(it.dev) }?.takeIf { kotlin.math.abs(it.dev) >= 0.6 } ?: cells.firstOrNull { it.key == defaultBig } ?: cells.first()
+    val small = cells.filter { it !== big }
+    Row(Modifier.height(132.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        BentoBig(big, Modifier.weight(2f).fillMaxHeight()) { onTap(big.key) }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            small.take(2).forEach { BentoSmall(it, Modifier.weight(1f).fillMaxWidth()) { onTap(it.key) } }
+        }
+    }
+    small.drop(2).chunked(3).forEach { row ->
+        Row(Modifier.padding(top = 7.dp).height(62.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            row.forEach { BentoSmall(it, Modifier.weight(1f).fillMaxHeight()) { onTap(it.key) } }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** Kleine Glas-Knöpfe in einer Reihe (z. B. „Kurve“, „Tagebuch“). */
+@Composable
+fun MiniLinks(items: List<Pair<String, String>>, sel: String, onTap: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items.forEach { (k, label) ->
+            val on = sel == k
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(99.dp)).background(if (on) Neon else Color.White.copy(alpha = 0.1f))
+                .border(1.dp, if (on) Neon else Color.White.copy(alpha = 0.18f), RoundedCornerShape(99.dp)).clickable { onTap(k) }
+                .padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Text(label, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (on) Ink else Color.White, maxLines = 1)
+            }
+        }
+    }
 }
