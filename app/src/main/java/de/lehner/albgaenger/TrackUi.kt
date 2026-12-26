@@ -1,5 +1,6 @@
 package de.lehner.albgaenger
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import android.Manifest
@@ -262,7 +263,7 @@ fun TrackSettings() {
             }
             Switch(talk, { talk = it; Tracker.setAnnounce(c, it); Haptics.tick(c) }, colors = SwitchDefaults.colors(checkedTrackColor = Green))
         }
-        if (talk) VoicePicker()
+        if (talk) { CloudVoiceCard(); VoicePicker() }
     }
     HrSensorCard()
     Card {
@@ -422,6 +423,72 @@ fun HrSensorCard() {
             }
             if (saved != null) Text("Entkoppeln", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted,
                 modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(99.dp)).background(Color.White).clickable { HrSensor.save(c, null, null); saved = null }.padding(horizontal = 12.dp, vertical = 7.dp))
+        }
+    }
+}
+
+
+/** Natürliche Google-Stimme: Schlüssel eintragen, Stimme wählen, Probe hören. */
+@Composable
+fun CloudVoiceCard() {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var key by remember { mutableStateOf(CloudVoice.key(c)) }
+    var voice by remember { mutableStateOf(CloudVoice.voice(c)) }
+    var on by remember { mutableStateOf(CloudVoice.on(c)) }
+    var open by remember { mutableStateOf(false) }
+    var help by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf("") }
+    Spacer(Modifier.padding(top = 10.dp))
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Ink else Color.White).clickable { open = !open }.padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("✨ Natürliche Stimme (Google)", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (on) Neon else Ink)
+            Text(if (on) "An · Stimme $voice · ohne Netz übernimmt die Handy-Stimme" else if (key.length > 20) "Aus" else "Noch kein Schlüssel eingetragen",
+                fontSize = 13.sp, color = if (on) Color.White else Muted)
+        }
+        FoldArrow(open)
+    }
+    if (!open) return
+    androidx.compose.material3.OutlinedTextField(key, { key = it.trim(); CloudVoice.setKey(c, key); on = CloudVoice.on(c) },
+        label = { Text("API-Schlüssel") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        visualTransformation = if (key.length > 20) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None)
+    Text(if (help) "So bekommst du den Schlüssel ▴" else "So bekommst du den Schlüssel ▾", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = BlueDark,
+        modifier = Modifier.padding(top = 6.dp).clickable { help = !help }.padding(4.dp))
+    if (help) Text("1. console.cloud.google.com öffnen und mit deinem Google-Konto anmelden.\n" +
+        "2. Oben „Projekt erstellen“, Name z. B. Albgaenger.\n" +
+        "3. Abrechnung einrichten (Karte nötig, die erste Million Zeichen pro Monat ist frei).\n" +
+        "4. Nach „Cloud Text-to-Speech API“ suchen und „Aktivieren“ tippen.\n" +
+        "5. „APIs & Dienste“ → „Anmeldedaten“ → „Anmeldedaten erstellen“ → „API-Schlüssel“.\n" +
+        "6. Schlüssel kopieren und hier oben einfügen.", fontSize = 13.sp, color = Ink, lineHeight = 19.sp,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White).padding(12.dp))
+    if (key.length > 20) {
+        Row(Modifier.padding(top = 8.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Natürliche Stimme benutzen", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
+            androidx.compose.material3.Switch(on, { CloudVoice.setOn(c, it); on = CloudVoice.on(c) })
+        }
+        status?.let { Text(it, fontSize = 13.sp, color = if (it.startsWith("✓")) GreenDark else Color(0xFFC21E52), modifier = Modifier.padding(top = 4.dp)) }
+        CloudVoice.voices.forEach { (v, desc) ->
+            val sel = voice == v
+            Row(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (sel) Color(0xFFFFD9EE) else Color.White)
+                .clickable { voice = v; CloudVoice.setVoice(c, v); Haptics.tick(c) }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(v + if (sel) " ✓" else "", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
+                    Text(desc, fontSize = 12.sp, color = Muted)
+                }
+                Text(if (busy == v) "lädt …" else "▶ Probe", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+                    modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable {
+                        if (busy.isNotEmpty()) return@clickable
+                        busy = v
+                        scope.launch {
+                            val files = CloudVoice.synthAll(c, listOf("4 Kilometer.", "Gesamtzeit 38 Minuten.", "Letzter Kilometer 9 Minuten 40.", "Schönes Tempo, weiter so!"), v)
+                            if (files == null) status = "✗ " + (CloudVoice.lastError ?: "Hat nicht geklappt")
+                            else { status = "✓ Schlüssel funktioniert"; Speaker.begin(c); try { Speaker.playFiles(files) } finally { Speaker.end(c) } }
+                            busy = ""
+                        }
+                    }.padding(horizontal = 12.dp, vertical = 7.dp))
+            }
         }
     }
 }

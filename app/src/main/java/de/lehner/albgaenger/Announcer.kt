@@ -24,9 +24,8 @@ class Announcer(private val c: Context) {
     private var done = 0
     private var lastKmSecs = 0L
     private val am = c.getSystemService(AudioManager::class.java)
-    private val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
-    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attrs).build()
+    private val attrs = Speaker.attrs
+    private var waiting: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
     fun start() {
         current = this
@@ -41,8 +40,8 @@ class Announcer(private val c: Context) {
                 tts?.setAudioAttributes(attrs)
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(id: String?) {}
-                    override fun onDone(id: String?) { am.abandonAudioFocusRequest(focus) }
-                    @Deprecated("alt") override fun onError(id: String?) { am.abandonAudioFocusRequest(focus) }
+                    override fun onDone(id: String?) { if (id == "end") waiting?.complete(Unit) }
+                    @Deprecated("alt") override fun onError(id: String?) { waiting?.complete(Unit) }
                 })
                 ready = true
             }
@@ -50,7 +49,7 @@ class Announcer(private val c: Context) {
         tts = if (engine != null) TextToSpeech(c, listener, engine) else TextToSpeech(c, listener)
     }
 
-    fun hush() { try { tts?.stop() } catch (_: Exception) { } }
+    fun hush() { try { tts?.stop() } catch (_: Exception) { }; Speaker.stop(); waiting?.complete(Unit) }
     fun stop() { try { tts?.shutdown() } catch (_: Exception) { }; tts = null; ready = false }
 
     /** Bei jeder neuen Strecke aufrufen. movingSecs = Zeit ohne Pausen. */
@@ -73,7 +72,7 @@ class Announcer(private val c: Context) {
             parts += if (steps < goal) "Noch ${say(goal - steps)} Schritte bis zum Tagesziel." else "Tagesziel geschafft, ${say(steps - goal)} Schritte drüber."
             motivation(km, split, steps, goal)?.let { parts += it }
             prevSplit = split
-            speak(parts.joinToString(" "))
+            speak(parts)
         }
     }
 
@@ -111,11 +110,30 @@ class Announcer(private val c: Context) {
 
     private fun dist(k: Double): String = if (k < 1) "${((k * 1000) / 50).toInt() * 50} Meter" else "%.1f Kilometer".format(Locale.GERMANY, k).replace(",0 ", " ")
 
-    private fun speak(t: String) {
-        if (Live.muted) return
-        am.requestAudioFocus(focus)
-        tts?.speak(t, TextToSpeech.QUEUE_ADD, null, "km$done")
+    private val lock = kotlinx.coroutines.sync.Mutex()
+
+    /** Infos einzeln mit kurzer Pause; natürliche Stimme wenn möglich, sonst Handy-Stimme. */
+    private suspend fun speak(parts: List<String>) = lock.withLockSafe {
+        if (Live.muted) return@withLockSafe
+        // Natürliche Stimme vorab holen, damit es dann flüssig läuft
+        val files = if (CloudVoice.on(c)) CloudVoice.synthAll(c, parts) else null
+        if (Live.muted) return@withLockSafe
+        Speaker.begin(c)
+        try {
+            if (files != null) Speaker.playFiles(files)
+            else {
+                val t = tts ?: return@withLockSafe
+                val d = kotlinx.coroutines.CompletableDeferred<Unit>(); waiting = d
+                parts.forEachIndexed { i, p ->
+                    t.speak(p, TextToSpeech.QUEUE_ADD, null, if (i == parts.lastIndex) "end" else "p$i")
+                    if (i < parts.lastIndex) t.playSilentUtterance(Speaker.GAP_MS, TextToSpeech.QUEUE_ADD, "s$i")
+                }
+                kotlinx.coroutines.withTimeoutOrNull(60_000) { d.await() }
+            }
+        } finally { Speaker.end(c) }
     }
+
+    private suspend inline fun kotlinx.coroutines.sync.Mutex.withLockSafe(crossinline block: suspend () -> Unit) { lock(); try { block() } finally { unlock() } }
 
     private fun dur(s: Long): String {
         val h = s / 3600; val m = (s % 3600) / 60; val sec = s % 60
