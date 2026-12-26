@@ -597,8 +597,14 @@ class Health(private val context: Context, private val store: Store) {
 
     /** Einzelne Pulswerte (Zeit, Schläge) in einem Zeitraum. */
     suspend fun hrSamples(start: Long, end: Long): List<Pair<Long, Int>> = try {
-        client.readRecords(ReadRecordsRequest(HeartRateRecord::class, TimeRangeFilter.between(Instant.ofEpochMilli(start), Instant.ofEpochMilli(end))))
-            .records.flatMap { it.samples }.map { it.time.toEpochMilli() to it.beatsPerMinute.toInt() }.sortedBy { it.first }
+        val recs = mutableListOf<HeartRateRecord>(); var token: String? = null
+        do {
+            val r = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, TimeRangeFilter.between(Instant.ofEpochMilli(start), Instant.ofEpochMilli(end)), pageSize = 5000, pageToken = token))
+            recs += r.records; token = r.pageToken
+        } while (!token.isNullOrEmpty())
+        val p = Wear.pkg(context)
+        (recs.filter { it.metadata.dataOrigin.packageName == p }.ifEmpty { recs })
+            .flatMap { it.samples }.map { it.time.toEpochMilli() to it.beatsPerMinute.toInt() }.sortedBy { it.first }
     } catch (_: Exception) { emptyList() }
 
     /** Schritte pro Minute (Minutenbeginn, Schritte); lange Tagessummen werden übersprungen. */
