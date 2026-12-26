@@ -532,11 +532,20 @@ class Health(private val context: Context, private val store: Store) {
         ).mapNotNull { r -> r.result[HeartRateRecord.BPM_MIN]?.let { r.startTime.toLocalDate() to it } }.toMap()
     } catch (_: Exception) { emptyMap() }
 
+    /** Liest IMMER alle Seiten (WHOOP schreibt sehr viele Einzelwerte) – nie nur die erste. */
+    private suspend fun <T : androidx.health.connect.client.records.Record> readAll(type: kotlin.reflect.KClass<T>, range: TimeRangeFilter): List<T> {
+        val out = ArrayList<T>(); var token: String? = null
+        do {
+            val r = client.readRecords(ReadRecordsRequest(type, range, pageSize = 5000, pageToken = token))
+            out += r.records; token = r.pageToken
+        } while (!token.isNullOrEmpty())
+        return out
+    }
+
     /** Echter Ruhepuls pro Tag, falls Samsung ihn liefert (sonst leer). */
     suspend fun restingHeartRate(days: Int): Map<LocalDate, Long> = try {
         val zone = ZoneId.systemDefault()
-        client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.RestingHeartRateRecord::class,
-            TimeRangeFilter.between(Instant.now().minusSeconds(days * 86400L), Instant.now()))).records
+        readAll(androidx.health.connect.client.records.RestingHeartRateRecord::class, TimeRangeFilter.between(Instant.now().minusSeconds(days * 86400L), Instant.now()))
             .groupBy { it.time.atZone(zone).toLocalDate() }.mapValues { e ->
                 val pref = Wear.pkg(context)?.let { p -> e.value.filter { it.metadata.dataOrigin.packageName == p } }.orEmpty()
                 (pref.ifEmpty { e.value }).map { it.beatsPerMinute }.average().toLong()
@@ -546,23 +555,20 @@ class Health(private val context: Context, private val store: Store) {
 
     /** VO2max-Werte (Zeit, ml/kg/min), falls Samsung sie liefert. */
     suspend fun vo2max(days: Int): List<Pair<Long, Double>> = try {
-        client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.Vo2MaxRecord::class,
-            TimeRangeFilter.between(Instant.now().minusSeconds(days * 86400L), Instant.now()))).records
+        readAll(androidx.health.connect.client.records.Vo2MaxRecord::class, TimeRangeFilter.between(Instant.now().minusSeconds(days * 86400L), Instant.now()))
             .map { it.time.toEpochMilli() to it.vo2MillilitersPerMinuteKilogram }.filter { it.second in 10.0..90.0 }.sortedBy { it.first }
     } catch (_: Exception) { emptyList() }
 
     /** Herzfrequenzvariabilität (RMSSD, ms) im Zeitraum, falls geliefert. */
     suspend fun hrv(from: Long, to: Long): Double? = try {
-        client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord::class,
-            TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to)))).records
+        readAll(androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord::class, TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to)))
             .map { it.heartRateVariabilityMillis }.takeIf { it.isNotEmpty() }?.average()
     } catch (_: Exception) { null }
 
     /** HRV pro Nacht (Datum des Aufwachens → Mittel in ms), getragenes Gerät bevorzugt. */
     suspend fun hrvDaily(days: Int): Map<LocalDate, Double> = try {
         val zone = ZoneId.systemDefault(); val p = Wear.pkg(context)
-        client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord::class,
-            TimeRangeFilter.between(Instant.now().minusSeconds(days * 86400L), Instant.now()), pageSize = 5000)).records
+        readAll(androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord::class, TimeRangeFilter.between(Instant.now().minusSeconds(days * 86400L), Instant.now()))
             .groupBy { it.time.atZone(zone).plusHours(12).toLocalDate() }   // Nacht zählt zum Morgen
             .mapValues { e -> (e.value.filter { it.metadata.dataOrigin.packageName == p }.ifEmpty { e.value }).map { it.heartRateVariabilityMillis }.average() }
             .filterValues { it in 5.0..250.0 }
@@ -571,8 +577,7 @@ class Health(private val context: Context, private val store: Store) {
     /** Abweichung der Hauttemperatur in °C pro Nacht (vom Band selbst gegenüber seinem Normalwert). */
     suspend fun skinDaily(days: Int): Map<LocalDate, Double> = try {
         val zone = ZoneId.systemDefault()
-        client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.SkinTemperatureRecord::class,
-            TimeRangeFilter.between(Instant.now().minusSeconds(days * 86400L), Instant.now()))).records
+        readAll(androidx.health.connect.client.records.SkinTemperatureRecord::class, TimeRangeFilter.between(Instant.now().minusSeconds(days * 86400L), Instant.now()))
             .groupBy { it.endTime.atZone(zone).toLocalDate() }
             .mapValues { e -> e.value.flatMap { r -> r.deltas.map { it.delta.inCelsius } }.let { if (it.isEmpty()) Double.NaN else it.average() } }
             .filterValues { !it.isNaN() && it in -3.0..3.0 }
@@ -609,8 +614,7 @@ class Health(private val context: Context, private val store: Store) {
 
     /** Schritte pro Minute (Minutenbeginn, Schritte); lange Tagessummen werden übersprungen. */
     suspend fun stepsPerMinute(start: Long, end: Long): List<Pair<Long, Double>> = try {
-        val recs = client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.StepsRecord::class,
-            TimeRangeFilter.between(Instant.ofEpochMilli(start), Instant.ofEpochMilli(end)))).records
+        val recs = readAll(androidx.health.connect.client.records.StepsRecord::class, TimeRangeFilter.between(Instant.ofEpochMilli(start), Instant.ofEpochMilli(end)))
             .filter { java.time.Duration.between(it.startTime, it.endTime).toMinutes() <= 30 }
         // je Quelle getrennt, dann die Quelle mit den meisten Schritten nehmen
         val best = recs.groupBy { it.metadata.dataOrigin.packageName }.maxByOrNull { g -> g.value.sumOf { it.count } }?.value.orEmpty()
@@ -632,9 +636,8 @@ class Health(private val context: Context, private val store: Store) {
         val out = LongArray(4)
         walks.forEach { w ->
             try {
-                val r = client.readRecords(ReadRecordsRequest(HeartRateRecord::class,
-                    TimeRangeFilter.between(Instant.ofEpochMilli(w.start), Instant.ofEpochMilli(w.end))))
-                val samples = r.records.flatMap { it.samples }.sortedBy { it.time }
+                val r = readAll(HeartRateRecord::class, TimeRangeFilter.between(Instant.ofEpochMilli(w.start), Instant.ofEpochMilli(w.end)))
+                val samples = r.flatMap { it.samples }.sortedBy { it.time }
                 for (i in samples.indices) {
                     val dt = if (i + 1 < samples.size) java.time.Duration.between(samples[i].time, samples[i + 1].time).seconds.coerceIn(0, 120) else 5
                     val f = samples[i].beatsPerMinute.toDouble() / maxHr
@@ -648,17 +651,15 @@ class Health(private val context: Context, private val store: Store) {
     /** Schlafdauer in Minuten pro Nacht (Datum = Aufwachtag), null wenn keine Erlaubnis. */
     suspend fun sleepNights(days: Int): Map<LocalDate, Long>? = try {
         val zone = ZoneId.systemDefault()
-        val r = client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.SleepSessionRecord::class,
-            TimeRangeFilter.between(Instant.now().minusSeconds(days * 86400L), Instant.now())))
+        val r = readAll(androidx.health.connect.client.records.SleepSessionRecord::class, TimeRangeFilter.between(Instant.now().minusSeconds(days * 86400L), Instant.now()))
         val m = HashMap<LocalDate, Long>()
-        r.records.forEach { val d = it.endTime.atZone(zone).toLocalDate(); m[d] = (m[d] ?: 0L) + java.time.Duration.between(it.startTime, it.endTime).toMinutes() }
+        r.forEach { val d = it.endTime.atZone(zone).toLocalDate(); m[d] = (m[d] ?: 0L) + java.time.Duration.between(it.startTime, it.endTime).toMinutes() }
         m
     } catch (_: SecurityException) { null } catch (_: Exception) { emptyMap() }
 
     /** Schlafsitzungen mit Phasen: (Beginn, Ende, Phasen als (von, bis, Art)). Null = keine Erlaubnis. */
     suspend fun sleepSessions(from: Long, to: Long): List<Triple<Long, Long, List<Triple<Long, Long, Int>>>>? = try {
-        client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.SleepSessionRecord::class,
-            TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to)))).records.let { all ->
+        readAll(androidx.health.connect.client.records.SleepSessionRecord::class, TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to))).let { all ->
             // Pro Nacht die Daten des getragenen Geräts bevorzugen (sonst alles wie bisher)
             val p = Wear.pkg(context); val zone = ZoneId.systemDefault()
             if (p == null) all else all.groupBy { it.endTime.atZone(zone).toLocalDate() }.values.flatMap { n -> n.filter { it.metadata.dataOrigin.packageName == p }.ifEmpty { n } }
@@ -669,8 +670,7 @@ class Health(private val context: Context, private val store: Store) {
 
     /** Sauerstoff im Blut (Durchschnitt in %) in einem Zeitraum, null wenn nichts da oder keine Erlaubnis. */
     suspend fun oxygen(from: Long, to: Long): Double? = try {
-        client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.OxygenSaturationRecord::class,
-            TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to)))).records.map { it.percentage.value }
+        readAll(androidx.health.connect.client.records.OxygenSaturationRecord::class, TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to))).map { it.percentage.value }
             .takeIf { it.isNotEmpty() }?.average()
     } catch (_: Exception) { null }
 
@@ -681,8 +681,8 @@ class Health(private val context: Context, private val store: Store) {
     /** Letzter Pulswert der Uhr aus den letzten 15 Minuten (kommt mit etwas Verzögerung über Samsung Health). */
     suspend fun latestHeartRate(): Pair<Long, Instant>? = try {
         val now = Instant.now()
-        val r = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, TimeRangeFilter.between(now.minusSeconds(900), now)))
-        r.records.flatMap { it.samples }.maxByOrNull { it.time }?.let { it.beatsPerMinute to it.time }
+        val r = readAll(HeartRateRecord::class, TimeRangeFilter.between(now.minusSeconds(900), now))
+        r.flatMap { it.samples }.maxByOrNull { it.time }?.let { it.beatsPerMinute to it.time }
     } catch (_: Exception) { null }
 
     fun applyRoute(id: String, route: ExerciseRoute) {
