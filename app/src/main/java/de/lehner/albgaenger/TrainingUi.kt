@@ -9,6 +9,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
+import kotlin.math.roundToInt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -92,9 +94,7 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            HeroHeader(store, progress, walks, onBio, onMap = { Haptics.tick(c); onWalk() })
-            TagesformCard(store)
-            PulseCard(store)
+            HeroHeader(store, progress, walks, onBio, onMap = { Haptics.tick(c); onWalk() }, onSleep = onSleep)
             InfoBoard(store, walks, progress)
             if (strollerBackfillDue(c, walks)) GlowButton("👶 Kinderwagen bei alten Touren nachtragen") { Backfill.open = true }
             YearReviewCard()
@@ -533,11 +533,15 @@ private fun DrawScope.squatFigure(level: Int, k: Float, w: Float, h: Float, floo
 }
 
 // ---------------------------------------------------------------- Kopf der Startseite (Vorschlag B1)
+/** Ein Wert in der Übersicht: wie stark er heute von deinem Normalwert abweicht (für die große Kachel). */
+private data class Cell(val key: String, val icon: String, val name: String, val value: String, val unit: String, val col: Color,
+                        val dev: Double, val sentence: String, val good: Boolean, val progress: Float? = null)
+
+/** Startseite D5: Hallo-Banner mit Bento-Raster. Groß ist immer der Wert mit der stärksten Veränderung. */
 @Composable
-fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () -> Unit = {}, onMap: (() -> Unit)? = null) {
+fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () -> Unit = {}, onMap: (() -> Unit)? = null, onSleep: () -> Unit = {}) {
     var expand by remember { mutableStateOf("") }
     fun toggle(k: String) { expand = if (expand == k) "" else k }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     val c = LocalContext.current
     val t = StepsLive.tick
     val today = LocalDate.now()
@@ -549,63 +553,158 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
     val left = (goal - steps).coerceAtLeast(0)
     val streak = remember(t, walks) { store.streak(walks) }
     val level = Points.level(progress.points)
-    val bio = remember(walks) { BioAge.cached(c).lastOrNull()?.second }
-    val shape = RoundedCornerShape(24.dp)
-    Box(
-        Modifier.fillMaxWidth().clip(shape)
+    // Live-Daten: Puls, Ruhepuls, Tagesform
+    var hrNow by remember { mutableStateOf<Int?>(null) }
+    var rest by remember { mutableStateOf<Map<LocalDate, Long>>(emptyMap()) }
+    LaunchedEffect(Unit) {
+        val h = Health(c, store)
+        try { Form.refresh(c, store) } catch (_: Exception) { }
+        rest = try { h.restingHeartRate(35).ifEmpty { h.dailyMinHeartRate(35) } } catch (_: Exception) { emptyMap() }
+        while (true) { hrNow = try { h.hrToday().lastOrNull()?.second } catch (_: Exception) { null }; kotlinx.coroutines.delay(60_000) }
+    }
+    val form = remember(Form.tick) { Form.today(c) }
+    val cells = remember(t, walks, Form.tick, hrNow, rest, WeighCoach.tick) {
+        val out = mutableListOf<Cell>()
+        // Schritte: gegen deinen Schnitt zur gleichen Tageszeit
+        val avg = (1..7).map { store.stepsOn(today.minusDays(it.toLong())) }.average().coerceAtLeast(1.0)
+        val frac = ((java.time.LocalTime.now().toSecondOfDay() / 3600.0 - 6) / 16).coerceIn(0.1, 1.0)
+        val sDev = (steps - avg * frac) / (avg * 0.5)
+        out += Cell("steps", "👟", "Schritte", "%,d".format(Locale.GERMANY, steps), "", Neon, sDev,
+            if (left > 0) "noch %,d · Ziel %,d".format(Locale.GERMANY, left, goal) else "Ziel geschafft! +%,d".format(Locale.GERMANY, steps - goal),
+            sDev >= 0, (steps.toFloat() / goal).coerceIn(0f, 1f))
+        form?.let { f ->
+            out += Cell("form", "⚡", "Form", "${f.score}", "", formColor(f), (f.score - 65) / 18.0, f.label, f.score >= 55 && !f.ill)
+        }
+        val rNow = rest[today] ?: rest[today.minusDays(1)]
+        val rBase = rest.filterKeys { it < today.minusDays(1) }.values.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
+        val pDev = if (rNow != null && rBase != null) (rNow - rBase) / 4.0 else 0.0
+        if (hrNow != null || rNow != null) out += Cell("pulse", "❤️", "Puls", (hrNow ?: rNow)?.toString() ?: "–", "bpm", Color(0xFFFF4FB0), pDev,
+            if (rNow != null && rBase != null) "Ruhe $rNow · ${if (rNow <= rBase) "${rNow - rBase}" else "+${rNow - rBase}"} zu normal" else "aktuell", pDev <= 0)
+        val nights = Sleep.nights(c)
+        nights.lastOrNull { it.date == today }?.let { n ->
+            val base = nights.filter { it.date < today }.takeLast(7).map { it.asleep }.let { if (it.isEmpty()) n.asleep.toDouble() else it.average() }
+            val d = (n.asleep - base) / 60.0
+            out += Cell("sleep", "🌙", "Schlaf", "${n.asleep / 60}:${(n.asleep % 60).toString().padStart(2, '0')}", if (d >= 0.25) "↑" else if (d <= -0.25) "↓" else "",
+                Color(0xFFFF8A3D), d, if (kotlin.math.abs(d) < 0.25) "wie immer" else "%+d Min. zu sonst".format((d * 60).roundToInt()), d >= 0)
+        }
+        val bio = BioAge.cached(c)
+        bio.lastOrNull()?.let { (_, v) ->
+            val old = bio.firstOrNull()?.second ?: v
+            out += Cell("bio", "🧬", "Bio-Alter", "%.1f".format(Locale.GERMANY, v), "", Color(0xFFC9A7FF), (old - v) / 0.5,
+                if (kotlin.math.abs(old - v) < 0.1) "stabil" else "%.1f %s in 30 Tagen".format(Locale.GERMANY, kotlin.math.abs(old - v), if (v < old) "jünger" else "älter"), v <= old)
+        }
+        val ws = store.weights
+        ws.lastOrNull()?.let { w ->
+            val prev = ws.getOrNull(ws.size - 2)
+            val d = if (prev != null) w.kg - prev.kg else 0.0
+            out += Cell("weight", "⚖️", "Gewicht", "%.1f".format(Locale.GERMANY, w.kg), "", Color(0xFF7BD88F), -d / 1.0,
+                if (prev != null) "%+.1f kg zum letzten Wiegen".format(Locale.GERMANY, d) else "Startgewicht", d <= 0)
+        }
+        out
+    }
+    // Groß: stärkste Veränderung (bei kaum Bewegung bleiben die Schritte groß)
+    val big = cells.maxByOrNull { kotlin.math.abs(it.dev) }?.takeIf { kotlin.math.abs(it.dev) >= 0.6 } ?: cells.first()
+    val small = cells.filter { it !== big }.take(5)
+    fun tap(k: String) {
+        Haptics.tick(c)
+        when (k) {
+            "steps" -> MetricNav.open = "steps"
+            "form", "pulse" -> toggle(k)
+            "sleep" -> onSleep()
+            "bio" -> onBio()
+            "weight" -> StartNav.tab = 7
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val shape = RoundedCornerShape(26.dp)
+    Column(
+        Modifier.fillMaxWidth().shadow(16.dp, shape, ambientColor = Neon.copy(alpha = 0.35f), spotColor = Neon.copy(alpha = 0.35f)).clip(shape)
             .background(Brush.linearGradient(listOf(Color(0xFF141A3C), Color(0xFF3B1C6E))))
+            .border(1.5.dp, Neon.copy(alpha = 0.45f), shape)
             .drawBehind {
                 drawCircle(Brush.radialGradient(listOf(Purple.copy(alpha = 0.6f), Color.Transparent), center = Offset(30.dp.toPx(), 20.dp.toPx()), radius = 90.dp.toPx()),
                     radius = 90.dp.toPx(), center = Offset(30.dp.toPx(), 20.dp.toPx()))
             }
             .padding(16.dp),
     ) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(today.format(DateTimeFormatter.ofPattern("EEEE · dd.MM.", Locale.GERMANY)).uppercase(Locale.GERMANY),
-                            fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFB9B3E6), modifier = Modifier.weight(1f))
-                        if (onMap != null) HeaderButton("🗺️", onClick = onMap)
-                    }
-                    Text(hello, fontSize = 32.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                    Text(if (first.isNotEmpty()) "$first!" else "Albgänger!", fontSize = 32.sp, lineHeight = 33.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
-                    var pickTitle by remember { mutableStateOf(false) }
-                    val title = remember(Collection.tick) { Titles.selected(c) }
-                    Box(Modifier.padding(top = 6.dp).clip(RoundedCornerShape(99.dp)).background(Purple).clickable { pickTitle = true }
-                        .padding(horizontal = 10.dp, vertical = 4.dp)) {
-                        Text("👑 $title", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                    }
-                    if (pickTitle) TitleDialog(store, walks, progress) { pickTitle = false }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(today.format(DateTimeFormatter.ofPattern("EEEE · dd.MM.", Locale.GERMANY)).uppercase(Locale.GERMANY),
+                    fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFB9B3E6))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text("$hello ", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+                    Text(if (first.isNotEmpty()) "$first!" else "Albgänger!", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Neon, maxLines = 1)
                 }
-                Box(
-                    Modifier.size(86.dp)
-                        .drawBehind { drawCircle(Brush.radialGradient(listOf(Blue.copy(alpha = 0.55f), Color.Transparent)), radius = size.minDimension * 0.62f) }
-                        .clip(CircleShape).background(Blue).padding(3.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Avatar(store, 80.dp, ring = Neon) }
             }
-            androidx.compose.foundation.layout.FlowRow(
-                Modifier.padding(top = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Box(
-                    Modifier.drawBehind { drawRoundRect(Neon.copy(alpha = 0.45f), topLeft = Offset(-4.dp.toPx(), -4.dp.toPx()),
-                            size = androidx.compose.ui.geometry.Size(size.width + 8.dp.toPx(), size.height + 8.dp.toPx()),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(99.dp.toPx())) }
-                        .clip(RoundedCornerShape(99.dp)).background(Neon).clickable { Haptics.tick(c); toggle("steps") }.padding(horizontal = 13.dp, vertical = 7.dp),
-                ) {
-                    Text(if (left > 0) "🚩 noch " + "%,d".format(Locale.GERMANY, left) else "🚩 Gipfel erreicht!",
-                        fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-                }
-                HeroChip("🔥 $streak", Color(0xFFFFB36B), expand == "streak") { toggle("streak") }
-                HeroChip("Lvl $level ›", Color(0xFFE3D6FF)) { MetricNav.level = true }
-                if (bio != null) HeroChip("Bio " + "%.1f".format(Locale.GERMANY, bio) + " ›", Color(0xFF9FF2E6)) { onBio() }
+            if (onMap != null) HeaderButton("🗺️", onClick = onMap)
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.size(52.dp).clip(CircleShape).background(Neon).padding(3.dp), contentAlignment = Alignment.Center) { Avatar(store, 46.dp, ring = Neon) }
+        }
+        // Titel, Level, Serie
+        var pickTitle by remember { mutableStateOf(false) }
+        val title = remember(Collection.tick) { Titles.selected(c) }
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("👑 $title", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Purple).clickable { pickTitle = true }.padding(horizontal = 10.dp, vertical = 5.dp))
+            Text("⭐ Lvl $level ›", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { Haptics.tick(c); MetricNav.level = true }.padding(horizontal = 10.dp, vertical = 5.dp))
+            Text("🔥 $streak", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFFB36B), maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = if (expand == "streak") 0.25f else 0.12f))
+                    .clickable { Haptics.tick(c); toggle("streak") }.padding(horizontal = 10.dp, vertical = 5.dp))
+        }
+        if (pickTitle) TitleDialog(store, walks, progress) { pickTitle = false }
+        // Bento: großes Feld + kleine Felder
+        Row(Modifier.padding(top = 12.dp).height(132.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            BentoBig(big, Modifier.weight(2f).fillMaxHeight()) { tap(big.key) }
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                small.take(2).forEach { BentoSmall(it, Modifier.weight(1f).fillMaxWidth()) { tap(it.key) } }
             }
         }
+        if (small.size > 2) Row(Modifier.padding(top = 7.dp).height(62.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            small.drop(2).take(3).forEach { BentoSmall(it, Modifier.weight(1f).fillMaxHeight()) { tap(it.key) } }
+            repeat(3 - small.drop(2).take(3).size) { Spacer(Modifier.weight(1f)) }
+        }
     }
-    androidx.compose.animation.AnimatedVisibility(expand == "steps") { MetricQuickCard("steps", store, walks) }
     androidx.compose.animation.AnimatedVisibility(expand == "streak") { StreakQuickCard(store, walks) }
+    androidx.compose.animation.AnimatedVisibility(expand == "form") { TagesformCard(store) }
+    androidx.compose.animation.AnimatedVisibility(expand == "pulse") { PulseCard(store) }
+    }
+}
+
+@Composable
+private fun BentoBig(cell: Cell, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.08f))
+        .border(1.dp, cell.col.copy(alpha = 0.5f), RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${cell.icon} ${cell.name}", fontSize = 13.sp, color = Color(0xFFB9B3E6), modifier = Modifier.weight(1f), maxLines = 1)
+            Text("›", fontSize = 14.sp, color = Color(0xFFB9B3E6))
+        }
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(cell.value, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, color = cell.col, maxLines = 1)
+            if (cell.unit.isNotEmpty()) Text(" ${cell.unit}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB9B3E6), modifier = Modifier.padding(bottom = 6.dp))
+        }
+        Spacer(Modifier.weight(1f))
+        cell.progress?.let { p ->
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.12f))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(p).clip(RoundedCornerShape(99.dp)).background(cell.col))
+            }
+            Spacer(Modifier.height(5.dp))
+        }
+        Text((if (cell.key != "steps") (if (cell.good) "▲ " else "▼ ") else "") + cell.sentence, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            color = if (cell.key == "steps") Color(0xFFB9B3E6) else if (cell.good) Color(0xFF7BD88F) else Color(0xFFFF4FB0), maxLines = 2, lineHeight = 15.sp)
+    }
+}
+
+@Composable
+private fun BentoSmall(cell: Cell, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.08f))
+        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 9.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.Center) {
+        Text("${cell.icon} ${cell.name}", fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(cell.value, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = cell.col, maxLines = 1)
+            if (cell.unit.isNotEmpty() && cell.unit.length <= 3) Text(" ${cell.unit}", fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1, modifier = Modifier.padding(bottom = 2.dp))
+        }
     }
 }
 
