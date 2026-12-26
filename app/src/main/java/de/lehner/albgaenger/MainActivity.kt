@@ -416,8 +416,8 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
             if (showProfile) ProfileDialog(store, onDone = { showProfile = false; profileTick++ }, onDismiss = { showProfile = false; profileTick++ })
             if (showWeigh) { showWeigh = false; WeighNav.open = true }
             if (WeighNav.open) {
-                androidx.activity.compose.BackHandler { WeighNav.open = false }
-                WeighIn(store, walks) { WeighNav.open = false; profileTick++; reload() }
+                androidx.activity.compose.BackHandler { WeighNav.open = false; WeighNav.edit = null }
+                WeighIn(store, walks) { WeighNav.open = false; WeighNav.edit = null; profileTick++; reload() }
             }
         }
     }

@@ -422,8 +422,8 @@ object Lehners {
                     store.addWeight(w, t); added++
                 }
             }
-            val theirs = wlog.map { it.first }.toSet()
-            if (mine.keys.any { it !in theirs }) {
+            val theirMap = wlog.toMap()
+            if (mine.any { (d, w) -> theirMap[d]?.let { kotlin.math.abs(it - w) > 0.05 } ?: true }) {
                 val merged = (wlog.toMap() + mine).toSortedMap().entries.toList().takeLast(80)
                 writeWeights(tok, code, me.first, merged.map { it.key to it.value })
             }

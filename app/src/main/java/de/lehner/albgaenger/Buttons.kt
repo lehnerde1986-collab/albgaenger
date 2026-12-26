@@ -33,6 +33,14 @@ import androidx.compose.ui.unit.sp
 /** Kurzer, knackiger Tick wie bei der Apple Watch. */
 object Haptics {
     private var vib: Vibrator? = null
+    fun thud(c: Context) {
+        try {
+            val v = vib ?: (if (Build.VERSION.SDK_INT >= 31) c.getSystemService(VibratorManager::class.java)?.defaultVibrator
+                else @Suppress("DEPRECATION") c.getSystemService(Vibrator::class.java)).also { vib = it } ?: return
+            if (Build.VERSION.SDK_INT >= 29) v.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK))
+            else v.vibrate(VibrationEffect.createOneShot(40, 255))
+        } catch (_: Exception) { }
+    }
     fun tick(c: Context) {
         try {
             val v = vib ?: (if (Build.VERSION.SDK_INT >= 31) c.getSystemService(VibratorManager::class.java)?.defaultVibrator

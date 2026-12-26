@@ -172,6 +172,11 @@ class Store(val context: Context) {
             prefs.edit().putString("weights", a.toString()).apply()
         }
     fun addWeight(kg: Double, time: Long = System.currentTimeMillis()) { weights = weights + Weight(time, kg) }
+    /** Ersetzt alle Wiegungen eines Tages durch einen korrigierten Wert. */
+    fun replaceWeight(old: Weight, kg: Double) {
+        val d = WeighCoach.day(old.time)
+        weights = weights.filter { WeighCoach.day(it.time) != d } + Weight(old.time, kg)
+    }
 
     /** Gewicht zu einem Zeitpunkt: letzter Eintrag davor, sonst der erste. */
     fun weightAt(time: Long): Double? {

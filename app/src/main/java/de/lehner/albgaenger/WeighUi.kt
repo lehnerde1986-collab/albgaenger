@@ -48,6 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -73,7 +75,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-object WeighNav { var open by mutableStateOf(false) }
+object WeighNav { var open by mutableStateOf(false); var edit by mutableStateOf<Store.Weight?>(null) }
 
 private val Night1 = Color(0xFF141A3C)
 private val Night2 = Color(0xFF3B1C6E)
@@ -458,6 +460,9 @@ private fun Timeline(store: Store, walks: List<Walk>, ws: List<Store.Weight>) {
                     (if (open) why else why.take(1)).forEach { r ->
                         Text((if (r.good) "✅ " else "💧 ") + r.text, fontSize = 13.sp, color = Muted, lineHeight = 18.sp, modifier = Modifier.padding(top = 3.dp))
                     }
+                    if (open) Text("✏️ Gewicht korrigieren", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
+                        modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(99.dp)).background(Pink)
+                            .clickable { Haptics.tick(c); WeighNav.edit = w; WeighNav.open = true }.padding(horizontal = 14.dp, vertical = 8.dp))
                 }
             }
         }
@@ -507,10 +512,11 @@ private fun GoalCard(store: Store) {
 fun WeighIn(store: Store, walks: List<Walk>, onClose: () -> Unit) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
+    val editing = remember { WeighNav.edit }
     val ws = remember { WeighCoach.list(store) }
-    val prev = ws.lastOrNull()
-    val plan = remember { WeighCoach.plan(c, store, walks) }
-    var input by remember { mutableStateOf(prev?.kg?.let { de1(it) } ?: "") }
+    // Vergleichswert: beim Korrigieren die Wiegung davor, sonst die letzte
+    val prev = remember { if (editing != null) ws.lastOrNull { WeighCoach.day(it.time) < WeighCoach.day(editing.time) } else ws.lastOrNull() }
+    var input by remember { mutableStateOf("") }
     var phase by remember { mutableIntStateOf(0) }
     var result by remember { mutableStateOf<Store.Weight?>(null) }
     val roll = remember { Animatable(0f) }
@@ -518,16 +524,19 @@ fun WeighIn(store: Store, walks: List<Walk>, onClose: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = edge() + 8.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth()) {
-                Text("Wiegen", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
+                Text(if (editing != null) "Korrigieren · ${WeighCoach.fmtDate(WeighCoach.day(editing.time))}" else "Wiegen", fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
                 Text("✕", fontSize = 24.sp, color = Color.White, modifier = Modifier.clickable { onClose() }.padding(4.dp))
             }
             when (phase) {
                 0 -> {
                     Spacer(Modifier.weight(0.4f))
-                    if (prev != null) Text("Zuletzt ${de1(prev.kg)} kg · Coach schätzt ${WeighCoach.fmtKg(WeighCoach.expected(c, store, ws, LocalDate.now()))}",
+                    if (editing != null) Text("Eingetragen war ${de1(editing.kg)} kg – tipp den richtigen Wert ein", fontSize = 14.sp, color = Lilac)
+                    else if (prev != null) Text("Zuletzt ${de1(prev.kg)} kg · Coach schätzt ${WeighCoach.fmtKg(WeighCoach.expected(c, store, ws, LocalDate.now()))}",
                         fontSize = 14.sp, color = Lilac)
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(input.ifEmpty { "–" }, fontSize = 76.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        Text(input.ifEmpty { (editing ?: prev)?.kg?.let { de1(it) } ?: "–" }, fontSize = 76.sp, fontWeight = FontWeight.ExtraBold,
+                            color = if (input.isEmpty()) Color.White.copy(alpha = 0.3f) else Color.White)
                         Text(" kg", fontSize = 24.sp, color = Lilac, modifier = Modifier.padding(bottom = 16.dp))
                     }
                     Spacer(Modifier.weight(0.3f))
@@ -538,10 +547,13 @@ fun WeighIn(store: Store, walks: List<Walk>, onClose: () -> Unit) {
                                 Box(Modifier.weight(1f).height(60.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.1f))
                                     .clickable {
                                         Haptics.tick(c)
-                                        input = when (k) {
-                                            "⌫" -> input.dropLast(1)
-                                            "," -> if ("," in input || input.isEmpty()) input else "$input,"
-                                            else -> if (input.substringAfter(',', "").length >= 1 && "," in input) input else if (input.length < 5) input + k else input
+                                        val dec = input.substringAfter(',', "")
+                                        input = when {
+                                            k == "⌫" -> input.dropLast(1)
+                                            k == "," -> if ("," in input || input.isEmpty()) input else "$input,"
+                                            "," in input -> if (dec.isEmpty()) input + k else input
+                                            input.length < 3 -> input + k
+                                            else -> input
                                         }
                                     }, contentAlignment = Alignment.Center) {
                                     Text(k, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -551,11 +563,15 @@ fun WeighIn(store: Store, walks: List<Walk>, onClose: () -> Unit) {
                     }
                     Spacer(Modifier.height(10.dp))
                     val v = input.replace(',', '.').toDoubleOrNull()
-                    GlowButton("⚖️ Eintragen", height = 58.dp) {
-                        if (v == null || v < 30 || v > 300) return@GlowButton
-                        val w = Store.Weight(System.currentTimeMillis(), v)
-                        store.addWeight(v)
-                        WeighCoach.afterWeighIn(c, store, if (prev != null) WeighCoach.expected(c, store, ws, LocalDate.now()) else null, prev, w)
+                    if (input.isEmpty()) Text("Tippe dein Gewicht auf den Tasten ein", fontSize = 13.sp, color = Lilac, modifier = Modifier.padding(bottom = 6.dp))
+                    GlowButton(if (editing != null) "✏️ Korrektur speichern" else "⚖️ Eintragen", height = 58.dp) {
+                        if (v == null || v < 30 || v > 300) { Haptics.thud(c); return@GlowButton }
+                        val w = if (editing != null) { store.replaceWeight(editing, v); Store.Weight(editing.time, v) }
+                        else Store.Weight(System.currentTimeMillis(), v).also {
+                            store.addWeight(v)
+                            WeighCoach.afterWeighIn(c, store, if (prev != null) WeighCoach.expected(c, store, ws, LocalDate.now()) else null, prev, it)
+                        }
+                        WeighCoach.tick++
                         result = w; phase = 1
                         scope.launch { Lehners.sync(c, store) }
                     }
@@ -563,26 +579,55 @@ fun WeighIn(store: Store, walks: List<Walk>, onClose: () -> Unit) {
                 else -> {
                     val r = result!!
                     val from = prev?.kg ?: r.kg
+                    val delta = r.kg - from
+                    val pop = remember { Animatable(0f) }
+                    // Spannung: Zahl rattert erst wild, läuft dann langsam auf den echten Wert
                     LaunchedEffect(Unit) {
                         var lastStep = 0
-                        roll.animateTo(1f, tween(1900, easing = FastOutSlowInEasing)) {
-                            val step = ((from - (from - r.kg) * value) * 10).toInt()
+                        roll.animateTo(1f, tween(2600, easing = FastOutSlowInEasing)) {
+                            val step = (value * 40).toInt()
                             if (step != lastStep) { lastStep = step; Haptics.tick(c) }
                         }
+                        Haptics.thud(c)
                         phase = 2
+                        pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.35f, stiffness = 260f))
                     }
-                    val shown = from + (r.kg - from) * roll.value
-                    val delta = r.kg - from
-                    val wob = rememberInfiniteTransition(label = "w").animateFloat(-6f, 6f, infiniteRepeatable(tween(140, easing = LinearEasing), RepeatMode.Reverse), label = "wo")
-                    Spacer(Modifier.weight(0.5f))
-                    Box(Modifier.rotate(if (phase == 1) wob.value else 0f)) { ScaleIcon(64.dp, Neon) }
-                    Text(de1(shown), fontSize = 84.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    val p = roll.value
+                    // Start etwas über dem alten Wert, damit es sichtbar „herunterrattert“
+                    val top = maxOf(from, r.kg) + 3.0
+                    val shown = if (phase == 2) r.kg else if (p < 0.35f) top - (top - from) * (p / 0.35f) * (0.6 + 0.4 * kotlin.math.sin(p * 90.0).let { it * it })
+                        else from + (r.kg - from) * ((p - 0.35f) / 0.65f)
+                    val good = delta <= 0.0
+                    val wob = rememberInfiniteTransition(label = "w").animateFloat(-6f, 6f, infiniteRepeatable(tween(110, easing = LinearEasing), RepeatMode.Reverse), label = "wo")
+                    val glow = rememberInfiniteTransition(label = "g").animateFloat(0.85f, 1.15f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "gl")
+                    Spacer(Modifier.weight(0.4f))
+                    Box(contentAlignment = Alignment.Center) {
+                        if (phase == 2 && good) Box(Modifier.size(210.dp).graphicsLayer { scaleX = glow.value * pop.value; scaleY = glow.value * pop.value }
+                            .clip(CircleShape).background(Brush.radialGradient(listOf(Neon.copy(alpha = 0.45f), Color.Transparent))))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.rotate(if (phase == 1) wob.value * (1f - p) else 0f)) { ScaleIcon(64.dp, if (phase == 2 && good) Neon else Color.White) }
+                            Text(de1(shown), fontSize = 84.sp, fontWeight = FontWeight.ExtraBold, color = if (phase == 2 && good) Neon else Color.White,
+                                modifier = Modifier.graphicsLayer { val s = if (phase == 2) 1f + 0.12f * (1f - pop.value) + 0.06f * pop.value else 1f; scaleX = s; scaleY = s })
+                        }
+                    }
                     if (phase == 2 && prev != null) {
-                        Text((if (delta <= 0) "${WeighCoach.fmtKg(delta)} kg 🎉" else "${WeighCoach.fmtKg(delta)} kg"), fontSize = 36.sp, fontWeight = FontWeight.ExtraBold,
-                            color = if (delta <= 0) Neon else Pink)
+                        Text(if (good) "${WeighCoach.fmtKg(delta)} kg 🎉" else "${WeighCoach.fmtKg(delta)} kg", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold,
+                            color = if (good) Neon else Pink, modifier = Modifier.graphicsLayer { scaleX = 0.3f + 0.7f * pop.value; scaleY = 0.3f + 0.7f * pop.value; alpha = pop.value.coerceIn(0f, 1f) })
+                        // Fortschritt zur nächsten 5-kg-Etappe
+                        val next = remember { WeighCoach.stages(store, c).firstOrNull { it < r.kg } }
+                        if (next != null) {
+                            val upper = next + 5.0
+                            val frac = ((upper - r.kg) / 5.0).toFloat().coerceIn(0f, 1f)
+                            val bar = remember { Animatable(((upper - from) / 5.0).toFloat().coerceIn(0f, 1f)) }
+                            LaunchedEffect(Unit) { kotlinx.coroutines.delay(300); bar.animateTo(frac, tween(1200, easing = FastOutSlowInEasing)) }
+                            Text("Noch ${de1(r.kg - next)} kg bis zur Etappe $next kg", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 10.dp))
+                            Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(12.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.15f))) {
+                                Box(Modifier.fillMaxHeight().fillMaxWidth(bar.value).clip(RoundedCornerShape(99.dp)).background(Brush.horizontalGradient(listOf(ChartStart, Neon))))
+                            }
+                        }
                         val why = remember { WeighCoach.explain(c, store, walks, prev, r) }
-                        Text(if (delta <= 0) "Stark! Warum es geklappt hat:" else "Kein Drama – wahrscheinlich Wasser, kein Fett:", fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                            color = Color.White, modifier = Modifier.padding(top = 10.dp))
+                        Text(if (good) "Stark! Warum es geklappt hat:" else "Kein Drama – wahrscheinlich Wasser, kein Fett:", fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                            color = Color.White, modifier = Modifier.padding(top = 12.dp))
                         why.forEach { Text((if (it.good) "✅ " else "💧 ") + it.text, fontSize = 14.sp, color = Lilac, lineHeight = 19.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) }
                         val pw = WeighCoach.rate(WeighCoach.list(store)) * 7
                         if (pw < 0) Text("Dein Trend: ${WeighCoach.fmtKg(pw)} kg pro Woche.", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Neon, modifier = Modifier.padding(top = 8.dp))
@@ -599,15 +644,21 @@ fun WeighIn(store: Store, walks: List<Walk>, onClose: () -> Unit) {
 @Composable
 private fun WeighConfetti() {
     val a = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { a.animateTo(1f, tween(2600, easing = LinearEasing)) }
-    val parts = remember { List(70) { Triple(Math.random().toFloat(), Math.random().toFloat(), (Math.random() * 5).toInt()) } }
+    LaunchedEffect(Unit) { a.animateTo(1f, tween(3400, easing = LinearEasing)) }
+    val parts = remember { List(140) { floatArrayOf(Math.random().toFloat() * 6.283f, 0.4f + Math.random().toFloat(), Math.random().toFloat(), (Math.random() * 5).toFloat()) } }
     val cols = listOf(Neon, ChartStart, Purple, Pink, Color.White)
     Canvas(Modifier.fillMaxSize()) {
-        parts.forEach { (x, s, ci) ->
-            val p = a.value
-            val y = -20f + p * size.height * (0.7f + s * 0.6f)
-            val xx = x * size.width + kotlin.math.sin((p * 6 + s * 10).toDouble()).toFloat() * 30f
-            drawRect(cols[ci].copy(alpha = (1f - p).coerceIn(0f, 1f)), Offset(xx, y), Size(10f, 16f))
+        val t = a.value
+        val cx = size.width / 2; val cy = size.height * 0.33f
+        parts.forEach { (ang, sp, sh, ci) ->
+            // Explosion aus der Mitte, danach Schwerkraft
+            val dist = size.width * 0.55f * sp * (1f - (1f - t).let { it * it * it })
+            val x = cx + kotlin.math.cos(ang) * dist + kotlin.math.sin(t * 9f + sh * 20f) * 14f
+            val y = cy + kotlin.math.sin(ang) * dist * 0.8f + t * t * size.height * 0.75f
+            val al = (1.25f - t).coerceIn(0f, 1f)
+            rotate(t * 720f * (sh - 0.5f), Offset(x, y)) {
+                drawRect(cols[ci.toInt()].copy(alpha = al), Offset(x - 6f, y - 9f), Size(12f, 18f))
+            }
         }
     }
 }
