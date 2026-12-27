@@ -287,7 +287,10 @@ class TrackService : Service(), android.hardware.SensorEventListener {
             START_MANUAL, START_AUTO -> {
                 if (since != 0L) { if (intent.action == START_MANUAL) manual = true; stillAt = 0L; return START_STICKY }
                 manual = intent.action == START_MANUAL
-                begin()
+                // Abgebrochene Tour (z. B. durch Update) der letzten 6 Stunden? Dann dort weitermachen statt neu anfangen
+                val old = Tracker.runningSince(this)
+                if (old != 0L && System.currentTimeMillis() - old < 6 * 3_600_000L && File(Tracker.dir(this), "$old.part").exists()) { manual = true; begin(cont = true) }
+                else begin()
             }
         }
         return START_STICKY
