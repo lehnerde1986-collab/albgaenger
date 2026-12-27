@@ -18,7 +18,7 @@ class ShotTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private fun shot(name: String) {
-        repeat(90) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+        repeat(240) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
         val v = rule.activity.window.decorView
         val bmp = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
         v.draw(android.graphics.Canvas(bmp))
@@ -42,6 +42,7 @@ class ShotTest {
     private fun page(tab: Int, name: String) {
         rule.mainClock.autoAdvance = false
         val s = seed()
+        StartNav.tab = tab
         rule.setContent {
             androidx.compose.material3.MaterialTheme(colorScheme = androidx.compose.material3.lightColorScheme(primary = Blue, background = Ground, surface = Color.White)) {
                 androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.ui.text.TextStyle(fontFamily = Outfit)) {
@@ -49,8 +50,6 @@ class ShotTest {
                 }
             }
         }
-        rule.mainClock.advanceTimeBy(500)
-        StartNav.tab = tab
         shot(name)
     }
 
@@ -64,6 +63,13 @@ class ShotTest {
         val now = System.currentTimeMillis()
         Live.since = now - 1_520_000; Live.now = now; Live.meters = 2340f; Live.steps = 3120; Live.acc = 6f
         Live.pts = (0..40).map { 48.40 + it * 0.0002 to 9.30 + it * 0.0003 }; Live.fix = Live.pts.last(); Live.open = true
-        page(0, "aufnahme")
+        rule.mainClock.autoAdvance = false
+        val s = seed()
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.ui.text.TextStyle(fontFamily = Outfit)) {
+                LiveScreen(s, Progress(s, emptyList()))
+            }
+        }
+        shot("aufnahme")
     }
 }
