@@ -597,7 +597,8 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
     }
     val liveHr = HrSensor.live()
     val form = remember(Form.tick) { Form.today(c) }
-    val cells = remember(t, walks, Form.tick, hrNow, rest, WeighCoach.tick, liveHr) {
+    LaunchedEffect(Unit) { Hrv.load(c, store) }
+    val cells = remember(t, walks, Form.tick, hrNow, rest, WeighCoach.tick, liveHr, Hrv.data) {
         val out = mutableListOf<Cell>()
         // Schritte: gegen deinen Schnitt zur gleichen Tageszeit
         val avg = (1..7).map { store.stepsOn(today.minusDays(it.toLong())) }.average().coerceAtLeast(1.0)
@@ -627,6 +628,11 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
             out += Cell("bio", "🧬", "Bio-Alter", "%.1f".format(Locale.GERMANY, v), "", Color(0xFFC9A7FF), (old - v) / 0.5,
                 if (kotlin.math.abs(old - v) < 0.1) "stabil" else "%.1f %s in 30 Tagen".format(Locale.GERMANY, kotlin.math.abs(old - v), if (v < old) "jünger" else "älter"), v <= old)
         }
+        Hrv.last()?.let { (_, v) ->
+            val p = Hrv.pct()
+            out += Cell("hrv", "〰️", "HRV", "${v.roundToInt()}", "ms", Neon, if (p != null && p >= 8) p / 8.0 else 0.0,
+                p?.let { if (it >= 8) "$it % über normal – super erholt! 🚀" else if (it <= -8) "${-it} % unter normal" else "im Normalbereich" } ?: "letzte Nacht", (p ?: 0) > -8)
+        }
         val ws = store.weights
         ws.lastOrNull()?.let { w ->
             val prev = ws.getOrNull(ws.size - 2)
@@ -638,7 +644,7 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
     }
     // Groß: stärkste Veränderung (bei kaum Bewegung bleiben die Schritte groß)
     val big = cells.maxByOrNull { kotlin.math.abs(it.dev) }?.takeIf { kotlin.math.abs(it.dev) >= 0.6 } ?: cells.first()
-    val small = cells.filter { it !== big }.take(5)
+    val small = cells.filter { it !== big }
     fun tap(k: String) {
         Haptics.tick(c)
         when (k) {
@@ -647,6 +653,7 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
             "sleep" -> onSleep()
             "bio" -> onBio()
             "weight" -> StartNav.tab = 7
+            "hrv" -> { StatsNav.seg = 8; StartNav.tab = 4 }
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -694,10 +701,18 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
                 small.take(2).forEach { BentoSmall(it, Modifier.weight(1f).fillMaxWidth()) { tap(it.key) } }
             }
         }
-        if (small.size > 2) Row(Modifier.padding(top = 7.dp).height(62.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            small.drop(2).take(3).forEach { BentoSmall(it, Modifier.weight(1f).fillMaxHeight()) { tap(it.key) } }
-            repeat(3 - small.drop(2).take(3).size) { Spacer(Modifier.weight(1f)) }
+        small.drop(2).chunked(3).forEach { row ->
+            Row(Modifier.padding(top = 7.dp).height(62.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                row.forEach { BentoSmall(it, Modifier.weight(1f).fillMaxHeight()) { tap(it.key) } }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
+        // Feiern: HRV mehrere Nächte über normal
+        val hs = remember(Hrv.data) { Hrv.streakAbove() }
+        if (big.key == "hrv" && hs >= 3) Text("🎉 Deine HRV ist seit $hs Nächten über normal – dein Körper steckt das Training gerade richtig gut weg.",
+            fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, lineHeight = 19.sp,
+            modifier = Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF7BD88F).copy(alpha = 0.18f))
+                .border(1.dp, Color(0xFF7BD88F).copy(alpha = 0.6f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp))
     }
     androidx.compose.animation.AnimatedVisibility(expand == "streak") { StreakQuickCard(store, walks) }
     androidx.compose.animation.AnimatedVisibility(expand == "form") { TagesformCard(store) }

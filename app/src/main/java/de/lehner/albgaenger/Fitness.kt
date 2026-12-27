@@ -131,7 +131,7 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
                 StatsHome(f, hrDaily, vo2, sleep, progress, open = { Haptics.tick(c); seg = it }, onActivities = onActivities, onBadges = onBadges, onMap = onMap)
             } else {
                 androidx.activity.compose.BackHandler { seg = -1 }
-                val titles = listOf("Heute & Woche", "Verlauf & Trends", "Form", "Bio-Alter", "Herz", "Schlaf", "Rekorde", "Körper")
+                val titles = listOf("Heute & Woche", "Verlauf & Trends", "Form", "Bio-Alter", "Herz", "Schlaf", "Rekorde", "Körper", "HRV")
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { seg = -1 }) {
                     Text("‹ Statistik", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF8A3D))
                 }
@@ -144,6 +144,7 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
                     4 -> HeartCard(hrDaily, zones, maxHr, realRest, vo2)
                     5 -> SleepStats(onNight, connect)
                     6 -> RecordsCard(f)
+                    8 -> HrvPage(f.store)
                     else -> BodyCard(f, sleep, connect)
                 }
             }
@@ -159,6 +160,7 @@ private fun pct(a: Double, b: Double) = if (b <= 0) null else ((a - b) / b * 100
 private fun StatsHome(f: FitCalc, hr: Map<LocalDate, Long>, vo2: List<Pair<Long, Double>>, sleep: Map<LocalDate, Long>?, progress: Progress?,
                       open: (Int) -> Unit, onActivities: () -> Unit, onBadges: () -> Unit, onMap: () -> Unit) {
     val c = LocalContext.current
+    LaunchedEffect(Unit) { Hrv.load(c, f.store) }
     val wk = f.daysBack(7); val prev = (7 until 14).map { f.today.minusDays(it.toLong()) }
     val stepAvg = f.avg(wk.map { f.steps(it).toDouble() }); val stepPrev = f.avg(prev.map { f.steps(it).toDouble() })
     val goalDays = wk.count { f.steps(it) >= f.store.goalOn(it) }
@@ -197,18 +199,23 @@ private fun StatsHome(f: FitCalc, hr: Map<LocalDate, Long>, vo2: List<Pair<Long,
             if (slPrev != null) "%+d Min. zur Vorwoche".format((slAvg - slPrev).roundToInt()) else if (slAvg < 390) "unter 6 ½ Stunden" else "pro Nacht", slAvg >= 390))
         if (bNow != null) add(Cell("bio", "🧬", "Bio-Alter", "%.1f".format(Locale.GERMANY, bNow), "", Color(0xFFC9A7FF), if (bOld != null) (bOld - bNow) / 0.5 else 0.0,
             if (bOld != null && kotlin.math.abs(bNow - bOld) >= 0.1) "%.1f %s in 30 Tagen".format(Locale.GERMANY, kotlin.math.abs(bNow - bOld), if (bNow < bOld) "jünger" else "älter") else "stabil", bOld == null || bNow <= bOld))
+        Hrv.last()?.let { (_, v) ->
+            val p = Hrv.pct()
+            add(Cell("hrv", "〰️", "HRV", "${v.roundToInt()}", "ms", Neon, (p ?: 0) / 12.0, p?.let { if (it >= 5) "$it % über normal" else if (it <= -5) "${-it} % unter normal" else "normal" } ?: "letzte Nacht", (p ?: 0) >= -5))
+        }
         add(Cell("badges", "🏆", "Erfolge", "$earned", "🏅", Color(0xFF7BD88F), 0.0, "Abzeichen gesammelt", true))
     }
     OverviewCard("Statistik", "📈", Color(0xFFFF8A3D), "DIESE WOCHE", trailing = { HeaderButton("🗺️") { Haptics.tick(c); onMap() } }) {
         BentoGrid(cells, "steps") { k ->
             Haptics.tick(c)
-            when (k) { "steps" -> MetricNav.open = "steps"; "km" -> MetricNav.open = "km"; "hr" -> open(4); "sleep" -> open(5); "bio" -> open(3); "badges" -> onBadges() }
+            when (k) { "steps" -> MetricNav.open = "steps"; "km" -> MetricNav.open = "km"; "hr" -> open(4); "sleep" -> open(5); "bio" -> open(3); "hrv" -> open(8); "badges" -> onBadges() }
         }
         Text("Groß ist immer die stärkste Veränderung der Woche", fontSize = 11.sp, color = Color(0xFFB9B3E6), modifier = Modifier.padding(top = 8.dp))
     }
     // Alle weiteren Bereiche als kleine Knöpfe
     StatGroup("Alle Bereiche")
     val more = listOf(
+        Triple("〰️", "HRV", Hrv.last()?.let { "${it.second.roundToInt()} ms" } ?: "–") to { open(8) },
         Triple("⚡", "Aktiv", "$act Min.") to { MetricNav.open = "active" },
         Triple("🔥", "Kalorien", n(kcal)) to { MetricNav.open = "kcal" },
         Triple("📈", "Verlauf", "& Trends") to { open(1) },
@@ -644,3 +651,81 @@ fun TodayRings(store: Store) { val t = StepsLive.tick; RingsCard(remember(t) { F
 
 /** Welcher Bereich in der Statistik offen ist (damit „Heute“ direkt dorthin springen kann). */
 object StatsNav { var seg by androidx.compose.runtime.mutableIntStateOf(-1) }
+
+
+/** HRV-Seite: Zeitraum, letzte Nacht, Verlauf mit Normalbereich, Kennzahlen, was dahinter steckt. */
+@Composable
+fun HrvPage(store: Store) {
+    val c = LocalContext.current
+    LaunchedEffect(Unit) { Hrv.load(c, store, force = true) }
+    var range by remember { mutableIntStateOf(30) }
+    val all = Hrv.data
+    val night = Color(0xFF141A3C); val night2 = Color(0xFF3B1C6E); val lila = Color(0xFFB9B3E6)
+    Text("HRV (Herzfrequenzvariabilität) zeigt, wie unterschiedlich die Abstände zwischen deinen Herzschlägen sind. Höher als dein Normalwert = gut erholt, deutlich niedriger = Körper gestresst (wenig Schlaf, harte Belastung, Infekt). Zählt nur im Vergleich mit dir selbst.",
+        fontSize = 13.sp, color = Muted, lineHeight = 18.sp)
+    if (all.isEmpty()) { Card { Text("Noch keine HRV-Werte. Sie kommen nach der ersten Nacht mit dem Band.", fontSize = 15.sp, color = Ink) }; return }
+    val shape = RoundedCornerShape(26.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(listOf(night, night2))).border(1.5.dp, Neon.copy(alpha = 0.45f), shape).padding(16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(7 to "7 T", 30 to "30 T", 90 to "90 T", 365 to "Jahr").forEach { (d, l) ->
+                Text(l, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = if (range == d) Ink else Color.White,
+                    modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (range == d) Neon else Color.White.copy(alpha = 0.1f)).clickable { range = d }.padding(horizontal = 12.dp, vertical = 6.dp))
+            }
+        }
+        val (ld, lv) = Hrv.last()!!
+        val base = Hrv.baseline(ld)
+        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 12.dp)) {
+            Text("${lv.roundToInt()}", fontSize = 46.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
+            Text(" ms " + if (ld == LocalDate.now()) "letzte Nacht" else "am ${ld.dayOfMonth}.${ld.monthValue}.", fontSize = 15.sp, color = lila, modifier = Modifier.padding(bottom = 9.dp))
+        }
+        Hrv.pct()?.let { p ->
+            Text(when { p >= 5 -> "▲ $p % über deinem Normalwert (Ø ${base!!.roundToInt()} ms)"; p <= -5 -> "▼ ${-p} % unter deinem Normalwert (Ø ${base!!.roundToInt()} ms)"; else -> "im Normalbereich (Ø ${base!!.roundToInt()} ms)" },
+                fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (p >= 5) Color(0xFF7BD88F) else if (p <= -5) Color(0xFFFF4FB0) else lila)
+        }
+        val pts = all.filterKeys { it > LocalDate.now().minusDays(range.toLong()) }.toList()
+        if (pts.size >= 2) {
+            val vals = pts.map { it.second }
+            val sorted = all.values.sorted()
+            val lo = sorted[sorted.size / 4]; val hi = sorted[sorted.size * 3 / 4]
+            val mn = minOf(vals.min(), lo) - 3; val mx = maxOf(vals.max(), hi) + 3
+            val roll = vals.indices.map { i -> vals.subList(maxOf(0, i - 6), i + 1).average() }
+            Canvas(Modifier.fillMaxWidth().height(130.dp).padding(top = 10.dp)) {
+                fun x(i: Int) = i * size.width / (vals.size - 1)
+                fun y(v: Double) = (size.height - (v - mn) / (mx - mn) * size.height).toFloat()
+                drawRoundRect(Color(0xFF00A396).copy(alpha = 0.18f), Offset(0f, y(hi)), Size(size.width, y(lo) - y(hi)), androidx.compose.ui.geometry.CornerRadius(12f))
+                vals.forEachIndexed { i, v -> drawCircle(if (i == vals.lastIndex) Neon else Color.White.copy(alpha = 0.55f), if (range > 90) 2.dp.toPx() else 3.dp.toPx(), Offset(x(i), y(v))) }
+                val p = Path(); roll.forEachIndexed { i, v -> if (i == 0) p.moveTo(x(i), y(v)) else p.lineTo(x(i), y(v)) }
+                drawPath(p, Neon.copy(alpha = 0.3f), style = Stroke(8.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                drawPath(p, Neon, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
+            Row(Modifier.fillMaxWidth()) {
+                Text("${pts.first().first.dayOfMonth}.${pts.first().first.monthValue}.", fontSize = 11.sp, color = lila)
+                Text("Band = dein Normalbereich", fontSize = 11.sp, color = lila, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text("heute", fontSize = 11.sp, color = lila)
+            }
+            val a7 = all.filterKeys { it > LocalDate.now().minusDays(7) }.values.takeIf { it.isNotEmpty() }?.average()
+            val a30 = all.filterKeys { it > LocalDate.now().minusDays(30) }.values.takeIf { it.isNotEmpty() }?.average()
+            val prev = all.filterKeys { it in LocalDate.now().minusDays(37)..LocalDate.now().minusDays(30) }.values.takeIf { it.isNotEmpty() }?.average()
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                listOf("Ø 7 Tage" to (a7?.roundToInt()?.toString() ?: "–"), "Ø 30 Tage" to (a30?.roundToInt()?.toString() ?: "–"), "Bestwert" to "${vals.max().roundToInt()}",
+                    "Trend" to (if (a7 != null && prev != null) (a7 - prev).roundToInt().let { if (it >= 0) "▲ +$it" else "▼ $it" } else "–")).forEach { (l, v) ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(l, fontSize = 11.sp, color = lila); Text(v, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    }
+                }
+            }
+        }
+    }
+    val ins = remember(all) { Hrv.insights(c, store) }
+    if (ins.isNotEmpty()) {
+        Text("Was dahinter steckt", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 4.dp))
+        Card {
+            ins.forEach { i ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                    Text("${i.icon} ${i.text}", fontSize = 14.sp, color = Ink, modifier = Modifier.weight(1f))
+                    Text(i.value, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (i.good) GreenDark else Color(0xFFFF8A3D))
+                }
+            }
+        }
+    } else Text("Sobald genug Nächte da sind, zeigt die App hier, was deine HRV hebt oder senkt.", fontSize = 13.sp, color = Muted)
+}
