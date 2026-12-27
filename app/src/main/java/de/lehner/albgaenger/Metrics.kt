@@ -193,7 +193,7 @@ private fun Seg(sel: Period, onSel: (Period) -> Unit) {
     val c = LocalContext.current
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(99.dp)).background(Track).padding(3.dp)) {
         Period.entries.forEach { p ->
-            Box(Modifier.weight(1f).clip(RoundedCornerShape(99.dp)).background(if (p == sel) Ink else Color.Transparent)
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(99.dp)).background(if (p == sel) InkDark else Color.Transparent)
                 .clickable { onSel(p); Haptics.tick(c) }.padding(vertical = 7.dp), contentAlignment = Alignment.Center) {
                 Text(p.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (p == sel) Neon else Muted)
             }
@@ -228,7 +228,7 @@ private fun NowAndTrend(m: Metric, p: Period, today: LocalDate) {
         }
         changeText(now, before, what)?.let { (t, up) ->
             Text(t, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = if (up) BlueDark else Red,
-                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (up) Color(0xFFCDF3EC) else Color(0xFFFFD9E4))
+                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (up) Color(0x3366FFE2) else Color(0x33FF6692))
                     .padding(horizontal = 10.dp, vertical = 6.dp).width(130.dp), textAlign = TextAlign.Center)
         }
     }
@@ -297,7 +297,7 @@ fun MetricPage(key: String, store: Store, walks: List<Walk>, onBack: () -> Unit)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(prev, avg4, lastYear).forEachIndexed { i, v ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White).padding(8.dp)) {
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.08f)).padding(8.dp)) {
                             Text(names[i], fontSize = 11.sp, color = Muted, maxLines = 2, lineHeight = 13.sp)
                             Text(if (v > 0) m.fmt(v) else "–", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
                         }
@@ -375,7 +375,7 @@ fun StreakQuickCard(store: Store, walks: List<Walk>) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("🔥 Serie: $streak Tage", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
-            if (streak > 0 && streak >= best) Text("Rekord!", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+            if (streak > 0 && streak >= best) Text("Rekord!", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = InkDark,
                 modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).padding(horizontal = 10.dp, vertical = 4.dp))
         }
         Text("Jeder Tag mit geschafftem Schrittziel zählt. Die letzten 8 Wochen:", fontSize = 13.sp, color = Muted, modifier = Modifier.padding(vertical = 6.dp))
@@ -394,7 +394,7 @@ fun StreakQuickCard(store: Store, walks: List<Walk>) {
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Längste Serie" to "$best Tage", "Nächster Meilenstein" to "$next 🎉 (noch ${next - streak})").forEach { (a, b) ->
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White).padding(10.dp)) {
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.08f)).padding(10.dp)) {
                     Text(a, fontSize = 12.sp, color = Muted); Text(b, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                 }
             }
@@ -439,7 +439,7 @@ fun LevelPage(store: Store, progress: Progress, onBack: () -> Unit) {
                     "🎁 Wochenquests" to progress.questPoints, "💪 Training" to progress.trainingPoints, "😴 Schlaf" to progress.sleepPoints).chunked(2).forEach { row ->
                     Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEach { (a, b) ->
-                            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White).padding(10.dp)) {
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.08f)).padding(10.dp)) {
                                 Text(a, fontSize = 12.sp, color = Muted); Text("+$b", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                             }
                         }

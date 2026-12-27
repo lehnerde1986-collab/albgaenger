@@ -205,13 +205,28 @@ private fun StatsHome(f: FitCalc, hr: Map<LocalDate, Long>, vo2: List<Pair<Long,
         }
         add(Cell("badges", "🏆", "Erfolge", "$earned", "🏅", Color(0xFF7BD88F), 0.0, "Abzeichen gesammelt", true))
     }
-    OverviewCard("Statistik", "📈", Color(0xFFFF8A3D), "DIESE WOCHE", trailing = { HeaderButton("🗺️") { Haptics.tick(c); onMap() } }) {
-        BentoGrid(cells, "steps") { k ->
-            Haptics.tick(c)
-            when (k) { "steps" -> MetricNav.open = "steps"; "km" -> MetricNav.open = "km"; "hr" -> open(4); "sleep" -> open(5); "bio" -> open(3); "hrv" -> open(8); "badges" -> onBadges() }
-        }
-        Text("Groß ist immer die stärkste Veränderung der Woche", fontSize = 11.sp, color = Color(0xFFB9B3E6), modifier = Modifier.padding(top = 8.dp))
+    // Körper: eine Kartenart, Farbe = Bedeutung, ein Satz zu jeder Zahl
+    val form = remember(Form.tick) { Form.today(c) }
+    val load = remember(f.walks) { Load.state(f.store) }
+    val full = remember(Form.tick, f.walks) { Load.hoursToFull(f.store) }
+    val icons = mapOf("steps" to "steps", "km" to "pin", "hr" to "heart", "sleep" to "moon", "bio" to "dna", "hrv" to "wave", "badges" to "trophy")
+    val tiles = mutableListOf<@Composable androidx.compose.foundation.layout.RowScope.() -> Unit>()
+    form?.let { fm ->
+        val good = fm.score >= 55 && !fm.ill
+        tiles += { MTile("bolt", formColor(fm), "Erholung", "${fm.score} %", "", Badge(if (fm.ill) "ACHTUNG" else if (good) "GUT" else "KNAPP", if (fm.ill) Alert else if (good) Good else Warn, if (fm.ill) Color.White else InkDark),
+            if (full > 0) "voll erholt in $full h" else "voll erholt", Modifier.weight(1f), viz = { ProgressLine(fm.score / 100f, formColor(fm)) }) { Haptics.tick(c); open(2) } }
     }
+    tiles += { MTile("flame", load.color, "Belastung", "${load.pct} %", "", Badge(load.label, load.color, if (load.zone == 4) Color.White else InkDark),
+        "7 Tage gegen deine Basis", Modifier.weight(1f), viz = { MiniBars(load.days, load.color) }) { Haptics.tick(c); open(2) } }
+    cells.forEach { cell ->
+        tiles += { MTile(icons[cell.key] ?: "bolt", cell.col, cell.name, cell.value, cell.unit.takeIf { it.length > 1 || it.firstOrNull()?.isLetter() == true } ?: "", null, cell.sentence, Modifier.weight(1f),
+            viz = when (cell.key) { "steps" -> ({ MiniBars(stepSeries, Neon) }); "hr" -> if (hrSeries.size >= 2) ({ Spark(hrSeries.map { it.toFloat() }, Alert) }) else null; else -> null }) {
+            Haptics.tick(c)
+            when (cell.key) { "steps" -> MetricNav.open = "steps"; "km" -> MetricNav.open = "km"; "hr" -> open(4); "sleep" -> open(5); "bio" -> open(3); "hrv" -> open(8); "badges" -> onBadges() }
+        } }
+    }
+    Text("DIESE WOCHE", fontSize = 11.sp, letterSpacing = 1.5.sp, color = Lila, modifier = Modifier.padding(top = 4.dp))
+    tiles.chunked(2).forEach { row -> TileRow { row.forEach { it() }; if (row.size == 1) Spacer(Modifier.weight(1f)) } }
     // Alle weiteren Bereiche als kleine Knöpfe
     StatGroup("Alle Bereiche")
     val more = listOf(
@@ -229,9 +244,9 @@ private fun StatsHome(f: FitCalc, hr: Map<LocalDate, Long>, vo2: List<Pair<Long,
     more.chunked(3).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { (t, go) ->
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.62f)).border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(18.dp))
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.06f)).border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(18.dp))
                     .clickable { Haptics.tick(c); go() }.padding(horizontal = 10.dp, vertical = 9.dp)) {
-                    Text("${t.first} ${t.second}", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFF8A3D), maxLines = 1)
+                    Text(t.second, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Lila, maxLines = 1)
                     Text(t.third, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
                 }
             }
@@ -251,7 +266,7 @@ private fun StatTile(icon: String, col: Color, title: String, value: String, uni
     val shape = RoundedCornerShape(24.dp)
     val glow = if (wide) Neon else col
     Box(modifier.shadow(if (wide) 14.dp else 8.dp, shape, ambientColor = glow.copy(alpha = if (wide) 0.7f else 0.18f), spotColor = glow.copy(alpha = if (wide) 0.7f else 0.18f)).clip(shape)
-        .background(Color.White.copy(alpha = 0.62f)).border(if (wide) 1.5.dp else 1.dp, if (wide) Neon else Color.White.copy(alpha = 0.9f), shape).clickable(onClick = onClick)) {
+        .background(Color.White.copy(alpha = 0.06f)).border(if (wide) 1.5.dp else 1.dp, if (wide) Neon else Color.White.copy(alpha = 0.1f), shape).clickable(onClick = onClick)) {
         Canvas(Modifier.matchParentSize()) { drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.22f), Color.Transparent), Offset(size.width - 30f, 30f), size.minDimension * 0.75f), size.minDimension * 0.75f, Offset(size.width - 30f, 30f)) }
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

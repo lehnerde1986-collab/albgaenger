@@ -63,7 +63,7 @@ fun LiveScreen(store: Store, progress: Progress) {
     val after = village?.let { v -> Places.villageProgress(progress.discovered + liveCells).firstOrNull { it.first.name == v.name }?.second } ?: 0f
     val newCells = (liveCells - progress.discovered).size
 
-    Box(Modifier.fillMaxSize().background(Color(0xFFE9EBEE))) {
+    Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.08f))) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
                 .padding(horizontal = edge(), vertical = 10.dp),

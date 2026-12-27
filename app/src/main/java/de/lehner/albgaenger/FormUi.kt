@@ -107,7 +107,7 @@ fun TagesformCard(store: Store) {
             Text("🎯 Ziel heute auf ${"%,d".format(java.util.Locale.GERMANY, low)} senken? Deine Serie bleibt geschützt.", fontSize = 14.sp, fontWeight = FontWeight.Bold,
                 color = Neon, modifier = Modifier.padding(top = 10.dp))
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Ja, senken", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon)
+                Text("Ja, senken", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = InkDark, modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon)
                     .clickable { store.setDayGoal(today, low); prefs.edit().putBoolean("ask_$today", true).apply(); asked = true; Haptics.tick(c); WidgetDraw.updateAll(c) }.padding(horizontal = 16.dp, vertical = 9.dp))
                 Text("Nein, Ziel bleibt", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.14f))
                     .clickable { prefs.edit().putBoolean("ask_$today", true).apply(); asked = true }.padding(horizontal = 16.dp, vertical = 9.dp))

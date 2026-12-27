@@ -102,7 +102,7 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
             YearReviewCard()
             TodayRings(store)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Brush.verticalGradient(listOf(CardBg, Color(0xFFE3EEF0))))
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Brush.verticalGradient(listOf(CardBg, Color.White.copy(alpha = 0.08f))))
                     .border(1.5.dp, Color(0xFFCDEFEA), RoundedCornerShape(32.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -114,7 +114,6 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
                     TrainingRun.start(sug.exercises, test = !Training.tested(c))
                 }
             }
-            BigButton("▶  Los geht's – Spaziergang", Color(0xFF00C2A8)) { WalkStart.requested = true; onWalk() }
             if (last != null) Box(Modifier.clickable(remember { MutableInteractionSource() }, null) { onOpen(last.id) }) { LastWalkCard(store, last, onStroller) }
         }
     }
@@ -657,64 +656,51 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
             "hrv" -> { StatsNav.seg = 8; StartNav.tab = 4 }
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    val shape = RoundedCornerShape(26.dp)
-    Column(
-        Modifier.fillMaxWidth().shadow(16.dp, shape, ambientColor = Neon.copy(alpha = 0.35f), spotColor = Neon.copy(alpha = 0.35f)).clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF141A3C), Color(0xFF3B1C6E))))
-            .border(1.5.dp, Neon.copy(alpha = 0.45f), shape)
-            .drawBehind {
-                drawCircle(Brush.radialGradient(listOf(Purple.copy(alpha = 0.6f), Color.Transparent), center = Offset(30.dp.toPx(), 20.dp.toPx()), radius = 90.dp.toPx()),
-                    radius = 90.dp.toPx(), center = Offset(30.dp.toPx(), 20.dp.toPx()))
-            }
-            .padding(16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(today.format(DateTimeFormatter.ofPattern("EEEE · dd.MM.", Locale.GERMANY)).uppercase(Locale.GERMANY),
-                    fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFB9B3E6))
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text("$hello ", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
-                    Text(if (first.isNotEmpty()) "$first!" else "Albgänger!", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Neon, maxLines = 1)
-                }
-            }
-            if (onMap != null) HeaderButton("🗺️", onClick = onMap)
-            Spacer(Modifier.width(8.dp))
-            Box(Modifier.size(52.dp).clip(CircleShape).background(Neon).padding(3.dp), contentAlignment = Alignment.Center) { Avatar(store, 46.dp, ring = Neon) }
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Titel, Level, Serie
         var pickTitle by remember { mutableStateOf(false) }
         val title = remember(Collection.tick) { Titles.selected(c) }
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("👑 $title", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1,
-                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Purple).clickable { pickTitle = true }.padding(horizontal = 10.dp, vertical = 5.dp))
-            Text("⭐ Lvl $level ›", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1,
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Purple.copy(alpha = 0.55f)).clickable { pickTitle = true }.padding(horizontal = 10.dp, vertical = 5.dp))
+            Text("Level $level ›", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = InkDark, maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { Haptics.tick(c); MetricNav.level = true }.padding(horizontal = 10.dp, vertical = 5.dp))
-            Text("🔥 $streak", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFFB36B), maxLines = 1,
-                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = if (expand == "streak") 0.25f else 0.12f))
-                    .clickable { Haptics.tick(c); toggle("streak") }.padding(horizontal = 10.dp, vertical = 5.dp))
-        }
-        if (pickTitle) TitleDialog(store, walks, progress) { pickTitle = false }
-        // Bento: großes Feld + kleine Felder
-        Row(Modifier.padding(top = 12.dp).height(132.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            BentoBig(big, Modifier.weight(2f).fillMaxHeight()) { tap(big.key) }
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                small.take(2).forEach { BentoSmall(it, Modifier.weight(1f).fillMaxWidth()) { tap(it.key) } }
+            Row(Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = if (expand == "streak") 0.2f else 0.08f))
+                .clickable { Haptics.tick(c); toggle("streak") }.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                LineIcon("flame", Warn, 14.dp); Text(" $streak Tage", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Warn, maxLines = 1)
             }
         }
-        small.drop(2).chunked(3).forEach { row ->
-            Row(Modifier.padding(top = 7.dp).height(62.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                row.forEach { BentoSmall(it, Modifier.weight(1f).fillMaxHeight()) { tap(it.key) } }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+        if (pickTitle) TitleDialog(store, walks, progress) { pickTitle = false }
+        // Kacheln: alles auf einen Blick, die stärkste Veränderung leuchtet
+        val order = listOf("form", "steps", "pulse", "hrv", "sleep", "weight", "bio")
+        val icons = mapOf("form" to "bolt", "steps" to "steps", "pulse" to "heart", "hrv" to "wave", "sleep" to "moon", "weight" to "scale", "bio" to "dna")
+        val sorted = cells.sortedBy { order.indexOf(it.key) }
+        val full = remember(Form.tick, walks) { Load.hoursToFull(store) }
+        sorted.chunked(2).forEach { row ->
+            TileRow {
+                row.forEach { cell ->
+                    val isForm = cell.key == "form"
+                    val badge = when {
+                        cell.key == "pulse" && cell.live -> Badge("LIVE", Alert, Color.White)
+                        isForm -> Badge(if (cell.good) "GUT" else "KNAPP", if (cell.good) Good else Warn)
+                        cell.key == "steps" && cell.progress != null && cell.progress >= 1f -> Badge("ZIEL", Good)
+                        else -> null
+                    }
+                    MTile(icons[cell.key] ?: "bolt", cell.col, if (isForm) "Erholung" else cell.name, cell.value + if (isForm) " %" else "",
+                        if (isForm) "" else cell.unit, badge,
+                        if (isForm) (if (full > 0) "voll erholt in $full h" else "voll erholt") else cell.sentence,
+                        Modifier.weight(1f), highlight = cell === big && kotlin.math.abs(cell.dev) >= 0.6,
+                        viz = cell.progress?.let { p -> { ProgressLine(p, cell.col) } } ?: if (isForm) ({ ProgressLine(cell.value.toFloatOrNull()?.div(100f) ?: 0f, cell.col) }) else null) { tap(cell.key) }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
         // Feiern: HRV mehrere Nächte über normal
         val hs = remember(Hrv.data) { Hrv.streakAbove() }
-        if (big.key == "hrv" && hs >= 3) Text("🎉 Deine HRV ist seit $hs Nächten über normal – dein Körper steckt das Training gerade richtig gut weg.",
+        if (big.key == "hrv" && hs >= 3) Text("Deine HRV ist seit $hs Nächten über normal – dein Körper steckt das Training gerade richtig gut weg.",
             fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, lineHeight = 19.sp,
-            modifier = Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF7BD88F).copy(alpha = 0.18f))
-                .border(1.dp, Color(0xFF7BD88F).copy(alpha = 0.6f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp))
-    }
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Good.copy(alpha = 0.18f))
+                .border(1.dp, Good.copy(alpha = 0.6f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp))
     androidx.compose.animation.AnimatedVisibility(expand == "streak") { StreakQuickCard(store, walks) }
     androidx.compose.animation.AnimatedVisibility(expand == "form") { TagesformCard(store) }
     androidx.compose.animation.AnimatedVisibility(expand == "pulse") { PulseCard(store) }

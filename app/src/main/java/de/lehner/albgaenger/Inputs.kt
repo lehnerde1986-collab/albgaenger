@@ -185,7 +185,7 @@ fun PadSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit)
                 Modifier.padding(16.dp).widthIn(max = 360.dp).fillMaxWidth().heightIn(max = 760.dp)
                     .shadow(24.dp, RoundedCornerShape(32.dp))
                     .clip(RoundedCornerShape(32.dp))
-                    .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFF7F8FA))))
+                    .background(Brush.verticalGradient(listOf(Color.White, Color.White.copy(alpha = 0.08f))))
                     .border(1.dp, Color.White, RoundedCornerShape(32.dp))
                     .clickable(remember { MutableInteractionSource() }, null) {}
                     .verticalScroll(rememberScrollState())

@@ -114,7 +114,7 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(30, 90, 365).forEach { r ->
                 Text(if (r == 365) "Jahr" else "$r Tage", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (range == r) Color.White else Ink,
-                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (range == r) Ink else Track)
+                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (range == r) InkDark else Track)
                         .then(Modifier.clickableNoRipple { range = r }).padding(horizontal = 12.dp, vertical = 7.dp))
             }
         }

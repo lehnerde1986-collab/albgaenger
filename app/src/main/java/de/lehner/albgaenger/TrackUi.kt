@@ -161,7 +161,7 @@ private fun Countdown(onDone: () -> Unit) {
         Box(Modifier.fillMaxSize().background(Color(0xCC0F1A37)), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(220.dp).androidx_scale(scale.value).clip(CircleShape)
-                    .background(androidx.compose.ui.graphics.Brush.radialGradient(if (n == 0) listOf(Color(0xFF7BE495), Green) else listOf(Color(0xFF5B93FF), Blue))),
+                    .background(androidx.compose.ui.graphics.Brush.radialGradient(if (n == 0) listOf(Color(0x3366FF8B), Green) else listOf(Color(0xFF5B93FF), Blue))),
                     contentAlignment = Alignment.Center) {
                     Text(if (n == 0) "Los!" else "$n", color = Color.White, fontSize = if (n == 0) 64.sp else 110.sp, fontWeight = FontWeight.ExtraBold)
                 }
@@ -353,7 +353,7 @@ fun VoicePicker() {
         onDispose { try { t?.shutdown() } catch (_: Exception) { } }
     }
     Spacer(Modifier.padding(top = 10.dp))
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White).clickable { open = !open }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.08f)).clickable { open = !open }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Stimme", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
             Text(if (sel != null) "Ausgewählt ✓ · antippen zum Ändern" else "Automatisch: weibliche Stimme", fontSize = 13.sp, color = Muted)
@@ -365,13 +365,13 @@ fun VoicePicker() {
             engines.forEach { e ->
                 val on = (engine ?: tts?.defaultEngine) == e.name
                 Text(e.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else Ink,
-                    modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) Ink else Color.White).clickable { engine = e.name; voices = emptyList() }.padding(horizontal = 12.dp, vertical = 7.dp))
+                    modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) InkDark else Color.White).clickable { engine = e.name; voices = emptyList() }.padding(horizontal = 12.dp, vertical = 7.dp))
             }
         }
         if (voices.isEmpty()) Text("Stimmen werden geladen …", fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
         voices.forEachIndexed { i, v ->
             val on = sel == v.name
-            Row(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Color(0xFFFFD9EE) else Color.White)
+            Row(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Color(0x33FF66BA) else Color.White)
                 .clickable { sel = v.name; Voices.set(c, engine ?: tts?.defaultEngine, v.name); Haptics.tick(c) }.padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -379,7 +379,7 @@ fun VoicePicker() {
                         fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
                     Text(if (v.isNetworkConnectionRequired) "braucht Internet" else "geht auch offline", fontSize = 12.sp, color = Muted)
                 }
-                Text("▶ Probe", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+                Text("▶ Probe", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = InkDark,
                     modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable {
                         tts?.let { t -> t.voice = v; t.speak("4 Kilometer geschafft. Schönes Tempo, weiter so!", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "probe") }
                     }.padding(horizontal = 12.dp, vertical = 7.dp))
@@ -416,13 +416,13 @@ fun HrSensorCard() {
             if (HrSensor.found.isEmpty()) Text(if (HrSensor.scanning) "Suche …" else "Nichts gefunden", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
             HrSensor.found.forEach { (addr, name) ->
                 val on = saved?.first == addr
-                Row(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Color(0xFFFFD9EE) else Color.White)
+                Row(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Color(0x33FF66BA) else Color.White)
                     .clickable { HrSensor.save(c, addr, name); saved = addr to name; Haptics.tick(c); HrService.ensure(c) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("❤️ $name" + if (on) " ✓" else "", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
                 }
             }
             if (saved != null) Text("Entkoppeln", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted,
-                modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(99.dp)).background(Color.White).clickable { HrSensor.save(c, null, null); saved = null; HrService.ensure(c) }.padding(horizontal = 12.dp, vertical = 7.dp))
+                modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.08f)).clickable { HrSensor.save(c, null, null); saved = null; HrService.ensure(c) }.padding(horizontal = 12.dp, vertical = 7.dp))
         }
     }
 }
@@ -441,7 +441,7 @@ fun CloudVoiceCard() {
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf("") }
     Spacer(Modifier.padding(top = 10.dp))
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Ink else Color.White).clickable { open = !open }.padding(12.dp),
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) InkDark else Color.White).clickable { open = !open }.padding(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("✨ Natürliche Stimme (Google)", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (on) Neon else Ink)
@@ -462,7 +462,7 @@ fun CloudVoiceCard() {
         "4. Nach „Cloud Text-to-Speech API“ suchen und „Aktivieren“ tippen.\n" +
         "5. „APIs & Dienste“ → „Anmeldedaten“ → „Anmeldedaten erstellen“ → „API-Schlüssel“.\n" +
         "6. Schlüssel kopieren und hier oben einfügen.", fontSize = 13.sp, color = Ink, lineHeight = 19.sp,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White).padding(12.dp))
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.08f)).padding(12.dp))
     if (key.length > 20) {
         Row(Modifier.padding(top = 8.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Natürliche Stimme benutzen", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
@@ -471,13 +471,13 @@ fun CloudVoiceCard() {
         status?.let { Text(it, fontSize = 13.sp, color = if (it.startsWith("✓")) GreenDark else Color(0xFFC21E52), modifier = Modifier.padding(top = 4.dp)) }
         CloudVoice.voices.forEach { (v, desc) ->
             val sel = voice == v
-            Row(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (sel) Color(0xFFFFD9EE) else Color.White)
+            Row(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (sel) Color(0x33FF66BA) else Color.White)
                 .clickable { voice = v; CloudVoice.setVoice(c, v); Haptics.tick(c) }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(v + if (sel) " ✓" else "", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
                     Text(desc, fontSize = 12.sp, color = Muted)
                 }
-                Text(if (busy == v) "lädt …" else "▶ Probe", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+                Text(if (busy == v) "lädt …" else "▶ Probe", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = InkDark,
                     modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable {
                         if (busy.isNotEmpty()) return@clickable
                         busy = v

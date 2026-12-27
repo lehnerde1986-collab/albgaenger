@@ -217,7 +217,7 @@ fun BioAgeSection(store: Store, walks: List<Walk>) {
             Text("Verlauf", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
             listOf(7 to "Woche", 30 to "Monat", 365 to "Jahr").forEach { (r, n) ->
                 Text(n, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (range == r) Color.White else Ink,
-                    modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(999.dp)).background(if (range == r) Ink else Track).clickable { range = r }.padding(horizontal = 11.dp, vertical = 7.dp))
+                    modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(999.dp)).background(if (range == r) InkDark else Track).clickable { range = r }.padding(horizontal = 11.dp, vertical = 7.dp))
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -252,7 +252,7 @@ fun BioAgeSection(store: Store, walks: List<Walk>) {
                         if (b.years <= 0) { Spacer(Modifier.weight((0.5f - frac).coerceAtLeast(0.001f))); Box(Modifier.weight(frac.coerceAtLeast(0.001f)).fillMaxHeight().background(Blue)); Spacer(Modifier.weight(0.5f)) }
                         else { Spacer(Modifier.weight(0.5f)); Box(Modifier.weight(frac.coerceAtLeast(0.001f)).fillMaxHeight().background(Red)); Spacer(Modifier.weight((0.5f - frac).coerceAtLeast(0.001f))) }
                     }
-                    Box(Modifier.align(Alignment.Center).width(2.dp).fillMaxHeight().background(Ink))
+                    Box(Modifier.align(Alignment.Center).width(2.dp).fillMaxHeight().background(InkDark))
                 }
                 Text(b.note, fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 2.dp))
             }

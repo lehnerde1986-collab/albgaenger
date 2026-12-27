@@ -101,25 +101,25 @@ import java.util.Locale
 
 // Farben aus dem Optikkonzept
 val Blue = Color(0xFF00A396)
-val BlueDark = Color(0xFF00756C)
-val BlueTint = Color(0xFFCDEFEA)
+val BlueDark = Color(0xFF4FE3D1)
+val BlueTint = Color(0x3300A396)
 val Red = Color(0xFFE8336A)
-val RedTint = Color(0xFFFFD9E4)
+val RedTint = Color(0x33E8336A)
 val Yellow = Color(0xFFE6FF2E)
-val YellowTint = Color(0xFFF3FFB8)
-val YellowDark = Color(0xFF5E6B00)
+val YellowTint = Color(0x33E6FF2E)
+val YellowDark = Color(0xFFE6FF2E)
 val Green = Color(0xFF00C2A8)
-val GreenTint = Color(0xFFCDF3EC)
-val GreenDark = Color(0xFF00756C)
-val Ground = Color(0xFFCED8DC)
-val CardBg = Color(0xA6FFFFFF) // Glas: halbdurchsichtiges Weiß über weichem Farbhintergrund
+val GreenTint = Color(0x3300C2A8)
+val GreenDark = Color(0xFF7BD88F)
+val Ground = Color(0xFF0E1230)
+val CardBg = Color(0x14FFFFFF) // Midnight: dunkles Glas
 val Neon = Color(0xFFE6FF2E)
 val Purple = Color(0xFF8E44FF)
-val Ink = Color(0xFF1E2A33)
-val Muted = Color(0xFF5D6E75)
+val Ink = Color(0xFFF2F4FF) // Midnight: Haupt-Schrift hell (für Schrift auf Neon: InkDark)
+val Muted = Color(0xFFB9B3E6)
 val Orange = Color(0xFF8E44FF)
-val OrangeTint = Color(0xFFE9DDFF)
-val OrangeDark = Color(0xFF5B21B6)
+val OrangeTint = Color(0x338E44FF)
+val OrangeDark = Color(0xFFC9A7FF)
 
 fun paceText(w: Walk): String {
     val p = w.pace
@@ -127,7 +127,7 @@ fun paceText(w: Walk): String {
     val m = p.toInt(); val sec = ((p - m) * 60).toInt()
     return "%d:%02d".format(m, sec)
 }
-val Track = Color(0xFFDDE5E8)
+val Track = Color(0x1FFFFFFF)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -149,8 +149,10 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 5)
         }
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Blue, background = Ground, surface = Color.White)) {
-                val fam = remember { PhoneFont.family() }
+            MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Neon, onPrimary = InkDark, secondary = Alert,
+                background = MidBg, onBackground = Ink, surface = Color(0xFF1A1F45), onSurface = Ink, surfaceVariant = Color(0xFF252A55), onSurfaceVariant = Lila,
+                outline = Color.White.copy(alpha = 0.25f))) {
+                val fam = Outfit
                 androidx.compose.runtime.CompositionLocalProvider(
                     androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = fam),
                 ) { App(store, health, openWeigh, openTraining) }
@@ -303,12 +305,9 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
         update = Updater.check()
     }
 
-    Scaffold(
-        containerColor = Color(0xFFDCE5E8),
-    ) { pad ->
-        Box(Modifier.padding(top = pad.calculateTopPadding()).fillMaxSize()) {
-            GlassBackdrop(tab)
-            when (tab) {
+    // Inhalt eines Bereichs (Reiter-Nummern wie bisher)
+    val tabContent: @Composable (Int) -> Unit = { t ->
+            when (t) {
                 0 -> MapTab(store, walks, progress, connected, ::connect, onStroller = { id, v -> store.setStroller(id, v); reload() },
                     tick = profileTick, onWeigh = { showWeigh = true }, onOpen = { openWalk = it }, onBadges = { tab = 2 })
                 1 -> WalksTab(store, walks, connected, status, ::connect, ::sync,
@@ -334,11 +333,39 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                     tick = profileTick, onProfile = { showProfile = true }, onWeigh = { showWeigh = true },
                     homeMsg = homeMsg, onSetHome = { locLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION)) })
             }
+    }
+    val pageOf = PAGES.indexOfFirst { it.second == tab }
+    var lastPage by remember { mutableIntStateOf(0) }
+    if (pageOf >= 0) lastPage = pageOf
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = maxOf(pageOf, 0)) { PAGES.size }
+    LaunchedEffect(tab) { if (pageOf >= 0 && pager.currentPage != pageOf) pager.animateScrollToPage(pageOf) }
+    LaunchedEffect(pager.currentPage) { if (pageOf >= 0 && PAGES[pager.currentPage].second != tab) tab = PAGES[pager.currentPage].second }
+
+    Scaffold(
+        containerColor = MidBg,
+    ) { pad ->
+        Box(Modifier.padding(top = pad.calculateTopPadding()).fillMaxSize()) {
+            MidnightBackdrop()
+            if (pageOf >= 0) {
+                androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = PAGES[pager.currentPage].second != 0,
+                    beyondViewportPageCount = 0, key = { PAGES[it].second }) { p ->
+                    Box(Modifier.fillMaxSize().padding(top = 112.dp)) { tabContent(PAGES[p].second) }
+                }
+                TopBar(store, pager.currentPage, onPage = { tab = PAGES[it].second }, onMap = { tab = 0 }, onMe = { tab = 3 })
+                if (Live.since == 0L) StartFab(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp)) {
+                    WalkStart.requested = true; tab = 0
+                }
+            } else {
+                androidx.activity.compose.BackHandler { tab = PAGES[lastPage].second }
+                Box(Modifier.fillMaxSize().padding(top = 44.dp)) { tabContent(tab) }
+                Text("‹ zurück", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Neon,
+                    modifier = Modifier.statusBarsPadding().padding(start = 14.dp, top = 8.dp).clickable { tab = PAGES[lastPage].second }.padding(6.dp))
+            }
             val u = update
             if (u != null && tab != 3 && dlProgress < 0) {
                 Row(
                     Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 4.dp)
-                        .clip(RoundedCornerShape(999.dp)).background(Ink)
+                        .clip(RoundedCornerShape(999.dp)).background(InkDark)
                         .clickable { startInstall(u) }
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -346,7 +373,6 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                     Text("Neue Version da · Aktualisieren", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
             }
-            FloatingNav(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
             LiveTicker()
             // Nach dem Ende einer Aufnahme die Liste neu laden, sobald die Strecke abgelegt ist
             LaunchedEffect(Live.since) {
@@ -789,7 +815,7 @@ fun MeTab(
                     )
                     if (bits.isNotEmpty()) Text(bits.joinToString(" · "), fontSize = 13.sp, color = Color(0xFFB9B3E6), maxLines = 1)
                     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("⭐ Level $level", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+                        Text("⭐ Level $level", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = InkDark,
                             modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { page = "Statistik" }.padding(horizontal = 10.dp, vertical = 4.dp))
                         Text("👑 " + remember(Collection.tick) { Titles.selected(ctx) }, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1,
                             modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Purple).padding(horizontal = 10.dp, vertical = 4.dp))
@@ -1476,7 +1502,7 @@ fun QuestsCard(store: Store, walks: List<Walk>, onChest: (String) -> Unit) {
         Spacer(Modifier.height(10.dp))
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                .background(if (allDone && !opened) Color(0xFFFEF0C7) else Color(0xFFF4F5F7))
+                .background(if (allDone && !opened) Color(0x33FFD866) else Color.White.copy(alpha = 0.08f))
                 .clickable(enabled = allDone && !opened) { opened = true; onChest(key) }
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1587,7 +1613,7 @@ fun QuestHistory(store: Store, walks: List<Walk>) {
             Spacer(Modifier.height(6.dp))
             states.forEach { q ->
                 Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(if (q.done) Green else Color(0xFFDADCE0)))
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(if (q.done) Green else Color.White.copy(alpha = 0.08f)))
                     Spacer(Modifier.width(8.dp))
                     Text(q.title, fontSize = 13.sp, color = if (q.done) Ink else Muted, modifier = Modifier.weight(1f))
                     Text(q.label, fontSize = 12.sp, color = Muted)
@@ -1727,7 +1753,7 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, startKm: Boolean 
             if (route.size > 1) {
                 NeonRouteMap(store, w, Modifier.fillMaxSize(), tilt = 34f)
             } else {
-                Box(Modifier.fillMaxSize().background(Color(0xFFCDD3DB)), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
                         Text("Keine Route vorhanden", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
                         Text(if (w.routeNeedsConsent) "Samsung Health möchte, dass du die Route einmal freigibst." else "Für diese Aktivität hat Samsung Health keine GPS-Route geschickt.",
@@ -1866,7 +1892,7 @@ fun MenuRow(icon: String, bg: Color, title: String, info: String, last: Boolean 
             if (info.isNotEmpty()) Text(info, fontSize = 13.sp, color = Muted, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp))
             Chevron()
         }
-        if (!last) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFF1F3F4)))
+        if (!last) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
     }
 }
 
@@ -1976,7 +2002,7 @@ fun WearPicker(sync: () -> Unit) {
     var m by remember { mutableStateOf(Wear.mode(c)) }
     Wear.modes.forEach { (key, name, text) ->
         val on = m == key
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(if (on) Ink else CardBg)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(if (on) InkDark else CardBg)
             .border(if (on) 2.dp else 1.dp, if (on) Neon else Color.White.copy(alpha = 0.85f), RoundedCornerShape(24.dp))
             .clickable { Haptics.tick(c); Wear.set(c, key); m = key; sync() }.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1990,7 +2016,7 @@ fun WearPicker(sync: () -> Unit) {
         Text("Symbol in der Leiste ausblenden", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         Text("Der Puls-Rekorder braucht von Android aus eine Mitteilung. Du kannst sie ausblenden – die Aufzeichnung läuft trotzdem weiter.\nTippe unten auf den Knopf und schalte dort „Puls-Rekorder“ aus.",
             fontSize = 14.sp, color = Muted, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
-        Text("🔕 Mitteilung ausblenden", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+        Text("🔕 Mitteilung ausblenden", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = InkDark,
             modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(99.dp)).background(Neon).clickable { HrService.openNoteSettings(c) }.padding(horizontal = 16.dp, vertical = 10.dp))
     }
     if (m == "whoop") Card {

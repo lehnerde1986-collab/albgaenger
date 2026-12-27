@@ -49,7 +49,7 @@ fun TabHeader(title: String, icon: String, col: Color, kicker: String = todayKic
             Text(title, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 29.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(kicker, fontSize = 12.sp, letterSpacing = 0.5.sp, color = Color(0xFFB9B3E6), maxLines = 1)
         }
-        if (info != null) Text(info, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1,
+        if (info != null) Text(info, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = InkDark, maxLines = 1,
             modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(99.dp)).background(Neon).padding(horizontal = 11.dp, vertical = 6.dp))
         trailing?.invoke(this)
     }

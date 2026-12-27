@@ -79,7 +79,6 @@ import kotlin.math.roundToLong
 object WeighNav { var open by mutableStateOf(false); var edit by mutableStateOf<Store.Weight?>(null) }
 
 private val Night1 = Color(0xFF141A3C)
-private val Night2 = Color(0xFF3B1C6E)
 private val Lilac = Color(0xFFD9D4FF)
 private val Pink = Color(0xFFFF4FB0)
 private fun de1(v: Double) = "%.1f".format(Locale.GERMANY, v)
@@ -436,7 +435,7 @@ private fun OnCourseCard(store: Store, walks: List<Walk>, plan: WeighCoach.Plan)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (reached) "Heute auf Kurs ✓" else "Heute: noch ${"%,d".format(Locale.GERMANY, goal - steps)} Schritte", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
-            Text("≈ −$grams g", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+            Text("≈ −$grams g", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = InkDark,
                 modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).padding(horizontal = 12.dp, vertical = 6.dp))
         }
         Text(
@@ -496,7 +495,7 @@ private fun WeeklyCard(store: Store) {
     val max = wk.maxOf { abs(it.third) }.coerceAtLeast(0.5)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).padding(16.dp)) {
         Text(if (streak >= 2) "$streak Wochen am Stück leichter 🔥" else "Woche für Woche", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-        Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(2.dp).background(Ink))
+        Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(2.dp).background(InkDark))
         Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
             wk.forEach { (d, _, delta) ->
                 Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = if (delta < 0) Arrangement.Top else Arrangement.Top) {
@@ -560,12 +559,12 @@ private fun Timeline(store: Store, walks: List<Walk>, ws: List<Store.Weight>) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${WeighCoach.fmtDate(WeighCoach.day(w.time))} · ${de1(w.kg)} kg", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
                         Text(WeighCoach.fmtKg(delta), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = if (delta <= 0) BlueDark else Color(0xFFC2187A),
-                            modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (delta <= 0) Color(0xFFCDF3EC) else Color(0xFFFFD9E4)).padding(horizontal = 9.dp, vertical = 3.dp))
+                            modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (delta <= 0) Color(0x3366FFE2) else Color(0x33FF6692)).padding(horizontal = 9.dp, vertical = 3.dp))
                         Spacer(Modifier.width(6.dp)); FoldArrow(open)
                     }
                     if (open) {
                         val st = remember(w.time) { WeighCoach.windowStats(c, store, walks, ws[ws.indexOf(w) - 1], w) }
-                        Column(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White).padding(10.dp)) {
+                        Column(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.08f)).padding(10.dp)) {
                             st.chunked(2).forEach { row ->
                                 Row { row.forEach { (a, b) -> Column(Modifier.weight(1f).padding(vertical = 3.dp)) { Text(a, fontSize = 11.sp, color = Muted); Text(b, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink) } } }
                             }
@@ -598,7 +597,7 @@ private fun LehnersCard(store: Store) {
             Text("Den Sync-Code findest du in Die Lehners: Zahnrad → „Daten, Sync & Sicherung“.", fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
             BasicTextField(code, { code = it.uppercase().take(20) }, singleLine = true,
                 textStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink, letterSpacing = 2.sp, textAlign = TextAlign.Center),
-                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(14.dp))
+                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.08f)).padding(14.dp))
             GlowButton("Verbinden") { Lehners.setCode(c, code); Lehners.status = "Verbinde …"; scope.launch { Lehners.sync(c, store); open = false } }
         }
     }
@@ -612,7 +611,7 @@ private fun GoalCard(store: Store) {
         Text("🏁 Zielgewicht", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
         BasicTextField(g, { v -> g = v.filter { it.isDigit() }.take(3); g.toIntOrNull()?.takeIf { it in 40..250 }?.let { WeighCoach.setGoal(c, it.toDouble()) } },
             singleLine = true, textStyle = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Ink, textAlign = TextAlign.Center),
-            modifier = Modifier.width(70.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(8.dp))
+            modifier = Modifier.width(70.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.08f)).padding(8.dp))
         Text(" kg", fontSize = 16.sp, color = Muted)
     }
 }

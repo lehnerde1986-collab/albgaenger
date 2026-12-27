@@ -262,7 +262,7 @@ fun SleepStats(onNight: (LocalDate) -> Unit, connect: () -> Unit) {
             Text("Schlafdauer", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
             listOf("Woche", "Monat").forEachIndexed { i, n ->
                 Text(n, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (mode == i) Color.White else Ink,
-                    modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(999.dp)).background(if (mode == i) Ink else Track).clickable { mode = i }.padding(horizontal = 12.dp, vertical = 7.dp))
+                    modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(999.dp)).background(if (mode == i) InkDark else Track).clickable { mode = i }.padding(horizontal = 12.dp, vertical = 7.dp))
             }
         }
         Spacer(Modifier.height(10.dp))

@@ -1,13 +1,6 @@
 package de.lehner.albgaenger
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onRoot
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,15 +8,16 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w412dp-h900dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi")
 class ShotTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private fun shot(name: String) {
-        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1500)
         val v = rule.activity.window.decorView
         val bmp = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
         v.draw(android.graphics.Canvas(bmp))
@@ -31,8 +25,38 @@ class ShotTest {
         File("/tmp/shots/$name.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    @Test fun hello() {
-        rule.setContent { Box(Modifier.fillMaxSize()) { Text("Hallo Albgänger") } }
-        shot("hello")
+    private fun seed(): Store {
+        val c = rule.activity
+        val s = Store(c)
+        s.profileName = "Dennis Lehner"; s.profileBirth = "1986-08-31"; s.profileHeight = 186; s.dailyGoal = 8000
+        val t = LocalDate.now()
+        s.dailySteps = (0..30).associate { t.minusDays(it.toLong()).toString() to (if (it == 0) 5420L else 6000L + (it * 937 % 5000)) }
+        val now = System.currentTimeMillis()
+        listOf(121.0, 120.4, 119.8, 119.1, 118.6, 118.0, 117.6).forEachIndexed { i, kg -> s.addWeight(kg, now - (6 - i) * 4 * 86_400_000L) }
+        c.getSharedPreferences("form", 0).edit().putString("day",
+            """{"d":"$t","s":78,"p":[{"i":"heart","n":"Ruhepuls","t":"58, normal","b":false}],"r":"","ill":false,"l":40}""").commit()
+        return s
     }
+
+    private fun page(tab: Int, name: String) {
+        rule.mainClock.autoAdvance = false
+        val s = seed()
+        rule.setContent {
+            androidx.compose.material3.MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Neon, background = MidBg, surface = MidBg)) {
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.ui.text.TextStyle(fontFamily = Outfit)) {
+                    App(s, Health(rule.activity, s))
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(500)
+        StartNav.tab = tab
+        rule.mainClock.advanceTimeBy(1500)
+        shot(name)
+    }
+
+    @Test fun heute() = page(5, "heute")
+    @Test fun koerper() = page(4, "koerper")
+    @Test fun training() = page(6, "training")
+    @Test fun gewicht() = page(7, "gewicht")
+    @Test fun ich() = page(3, "ich")
 }

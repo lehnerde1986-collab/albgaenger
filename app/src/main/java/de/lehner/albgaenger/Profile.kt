@@ -299,7 +299,7 @@ fun WeightCard(store: Store, tick: Int, onWeigh: () -> Unit) {
         WeightChart(store, list, tick)
         Spacer(Modifier.height(12.dp))
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFFFEF0C7)).padding(12.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x33FFD866)).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Nur noch ", fontSize = 15.sp, color = Ink)

@@ -294,7 +294,7 @@ fun RoundUpDialog(store: Store, onDone: () -> Unit) {
             fontSize = 15.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Tiers.all.forEachIndexed { i, t ->
             val cur = i == store.round
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (cur) t.c1.copy(alpha = 0.35f) else Color(0xFFF1F3F4))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (cur) t.c1.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.08f))
                 .then(if (cur) Modifier.border(1.5.dp, t.c2, RoundedCornerShape(16.dp)) else Modifier).padding(horizontal = 14.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(22.dp).clip(CircleShape).background(Brush.linearGradient(listOf(t.c1, t.c2))))
