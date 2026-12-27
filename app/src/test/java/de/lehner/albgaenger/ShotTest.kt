@@ -44,7 +44,7 @@ class ShotTest {
     private fun page(tab: Int, name: String) {
         rule.mainClock.autoAdvance = false
         val s = seed()
-        StartNav.tab = tab
+        StartNav.tab = tab; HrSensor.battery = 90
         rule.setContent {
             androidx.compose.material3.MaterialTheme(colorScheme = androidx.compose.material3.lightColorScheme(primary = Blue, background = Ground, surface = Color.White)) {
                 androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.ui.text.TextStyle(fontFamily = Outfit)) {
