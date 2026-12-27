@@ -608,8 +608,15 @@ class Health(private val context: Context, private val store: Store) {
             recs += r.records; token = r.pageToken
         } while (!token.isNullOrEmpty())
         val p = Wear.pkg(context)
-        (recs.filter { it.metadata.dataOrigin.packageName == p }.ifEmpty { recs })
-            .flatMap { it.samples }.map { it.time.toEpochMilli() to it.beatsPerMinute.toInt() }.sortedBy { it.first }
+        val hc = (recs.filter { it.metadata.dataOrigin.packageName == p }.ifEmpty { recs })
+            .flatMap { it.samples }.map { it.time.toEpochMilli() to it.beatsPerMinute.toInt() }
+        // Eigene Live-Werte vom Band (Puls-Rekorder) dort ergänzen, wo Health Connect nichts hat
+        val have = hc.map { it.first / 60_000 }.toHashSet()
+        val z = ZoneId.systemDefault()
+        var d = Instant.ofEpochMilli(start).atZone(z).toLocalDate(); val last = Instant.ofEpochMilli(end).atZone(z).toLocalDate()
+        val own = mutableListOf<Pair<Long, Int>>()
+        while (!d.isAfter(last)) { HrLog.day(context, d).forEach { (t, b, _) -> if (t in start..end && t / 60_000 !in have) own += t to b }; d = d.plusDays(1) }
+        (hc + own).sortedBy { it.first }
     } catch (_: Exception) { emptyList() }
 
     /** Schritte pro Minute (Minutenbeginn, Schritte); lange Tagessummen werden übersprungen. */
@@ -636,11 +643,10 @@ class Health(private val context: Context, private val store: Store) {
         val out = LongArray(4)
         walks.forEach { w ->
             try {
-                val r = readAll(HeartRateRecord::class, TimeRangeFilter.between(Instant.ofEpochMilli(w.start), Instant.ofEpochMilli(w.end)))
-                val samples = r.flatMap { it.samples }.sortedBy { it.time }
+                val samples = hrSamples(w.start, w.end)
                 for (i in samples.indices) {
-                    val dt = if (i + 1 < samples.size) java.time.Duration.between(samples[i].time, samples[i + 1].time).seconds.coerceIn(0, 120) else 5
-                    val f = samples[i].beatsPerMinute.toDouble() / maxHr
+                    val dt = if (i + 1 < samples.size) ((samples[i + 1].first - samples[i].first) / 1000).coerceIn(0, 120) else 5
+                    val f = samples[i].second.toDouble() / maxHr
                     out[when { f < 0.55 -> 0; f < 0.65 -> 1; f < 0.80 -> 2; else -> 3 }] += dt
                 }
             } catch (_: Exception) { }

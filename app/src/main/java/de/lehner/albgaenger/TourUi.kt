@@ -198,7 +198,7 @@ fun SplitsPage(w: Walk, s: TourStats, prev: Pair<Walk, TourStats?>? = null, onBa
 fun HeartPage(store: Store, w: Walk, s: TourStats, onBack: () -> Unit) {
     PageFrame("Puls", subOf(w) + " · von der Uhr", onBack) {
         if (s.hr.isEmpty()) {
-            Card { Text("Für diese Tour sind (noch) keine Pulswerte da. Die Uhr schickt sie oft erst ein paar Minuten nach der Tour – schau gleich nochmal rein.", fontSize = 15.sp, color = Ink) }
+            Card { Text("Für diese Tour sind keine Pulswerte da. Mit dem WHOOP schreibt der Puls-Rekorder sie ab jetzt bei jeder Tour automatisch mit.", fontSize = 15.sp, color = Ink) }
             return@PageFrame
         }
         Card {
