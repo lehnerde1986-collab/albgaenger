@@ -29,6 +29,48 @@ object HrSensor {
     private val SERVICE = UUID.fromString("0000180d-0000-1000-8000-00805f9b34fb")
     private val MEASURE = UUID.fromString("00002a37-0000-1000-8000-00805f9b34fb")
     private val CCC = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+    private val BAT_SERVICE = UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb")
+    private val BAT_LEVEL = UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb")
+
+    /** Akkustand des Bands in % (-1 = Band gibt ihn nicht heraus / noch unbekannt). */
+    var battery by mutableStateOf(-1)
+    var batteryAt = 0L
+    private val batHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    @SuppressLint("MissingPermission")
+    private fun readBattery(g: BluetoothGatt) {
+        val ch = g.getService(BAT_SERVICE)?.getCharacteristic(BAT_LEVEL) ?: return
+        try { g.readCharacteristic(ch) } catch (_: Exception) { }
+    }
+    private fun gotBattery(v: ByteArray) {
+        val pct = (v.firstOrNull()?.toInt() ?: return) and 0xFF
+        if (pct !in 0..100) return
+        battery = pct; batteryAt = System.currentTimeMillis()
+        app?.let { c ->
+            prefs(c).edit().putInt("bat", pct).putLong("batAt", batteryAt).apply()
+            if (pct < 20) lowBattery(c, pct)
+        }
+    }
+    /** Einmal am Tag erinnern, wenn das Band fast leer ist. */
+    private fun lowBattery(c: Context, pct: Int) {
+        val day = java.time.LocalDate.now().toString()
+        if (prefs(c).getString("batWarn", "") == day) return
+        prefs(c).edit().putString("batWarn", day).apply()
+        if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val nm = c.getSystemService(android.app.NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel("band") == null)
+            nm.createNotificationChannel(android.app.NotificationChannel("band", "Band-Akku", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+        val open = android.app.PendingIntent.getActivity(c, 8, android.content.Intent(c, MainActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE)
+        val n = androidx.core.app.NotificationCompat.Builder(c, "band").setSmallIcon(R.drawable.ic_stat_albg)
+            .setContentTitle("Band fast leer: $pct %").setContentText("Kurz aufladen, damit Puls und Schlaf weiter aufgezeichnet werden.")
+            .setContentIntent(open).setAutoCancel(true).build()
+        try { nm.notify(45, n) } catch (_: Exception) { }
+    }
+    /** Letzter bekannter Akkustand (auch nach Neustart der App), wenn höchstens 12 h alt. */
+    fun batteryKnown(c: Context): Int? {
+        if (battery >= 0) return battery
+        val at = prefs(c).getLong("batAt", 0L)
+        return prefs(c).getInt("bat", -1).takeIf { it >= 0 && System.currentTimeMillis() - at < 12 * 3_600_000L }
+    }
 
     var bpm by mutableStateOf(0)
     var at = 0L
@@ -89,7 +131,21 @@ object HrSensor {
                 if (Build.VERSION.SDK_INT >= 33) g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
                 else { @Suppress("DEPRECATION") run { d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE; g.writeDescriptor(d) } }
             }
-            override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray) { read(value) }
+            override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
+                // Puls-Meldungen laufen – jetzt den Akku abfragen, danach alle 20 Minuten
+                readBattery(g)
+                batHandler.removeCallbacksAndMessages(null)
+                val again = object : Runnable { override fun run() { gatt?.let { readBattery(it) }; batHandler.postDelayed(this, 20 * 60_000L) } }
+                batHandler.postDelayed(again, 20 * 60_000L)
+            }
+            override fun onCharacteristicRead(g: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
+                if (ch.uuid == BAT_LEVEL && status == BluetoothGatt.GATT_SUCCESS) gotBattery(value)
+            }
+            @Deprecated("alt")
+            override fun onCharacteristicRead(g: BluetoothGatt, ch: BluetoothGattCharacteristic, status: Int) {
+                @Suppress("DEPRECATION") if (ch.uuid == BAT_LEVEL && status == BluetoothGatt.GATT_SUCCESS) ch.value?.let { gotBattery(it) }
+            }
+            override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray) { if (ch.uuid == BAT_LEVEL) gotBattery(value) else read(value) }
             @Deprecated("alt")
             override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic) { @Suppress("DEPRECATION") ch.value?.let { read(it) } }
         })

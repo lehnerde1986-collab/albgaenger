@@ -683,6 +683,7 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
                 row.forEach { cell ->
                     val isForm = cell.key == "form"
                     val badge = when {
+                        cell.key == "pulse" && (HrSensor.batteryKnown(c) ?: 100) < 20 -> Badge("AKKU ${HrSensor.batteryKnown(c)} %", Alert, Color.White)
                         cell.key == "pulse" && cell.live -> Badge("LIVE", Alert, Color.White)
                         isForm -> Badge(if (cell.good) "GUT" else "KNAPP", if (cell.good) Good else Warn)
                         cell.key == "steps" && cell.progress != null && cell.progress >= 1f -> Badge("ZIEL", Good)

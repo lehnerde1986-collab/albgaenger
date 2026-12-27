@@ -171,6 +171,11 @@ fun PulseCard(store: Store) {
             EText(when { live != null -> "● live · $src"; ago < 1 -> "gerade eben · $src"; ago < 90 -> "vor $ago Min. · $src"; else -> "vor ${ago / 60} Std. · $src wartet auf Abgleich" },
                 fontSize = 12.sp, color = if (live != null) Neon else FLila)
         }
+        // Akku des Bands (nur wenn das Band ihn über Bluetooth herausgibt)
+        HrSensor.batteryKnown(c)?.let { b ->
+            Text(if (b < 20) "Band-Akku $b % – bitte bald laden" else "Band-Akku $b %", fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                color = if (b < 20) FPink else FLila, modifier = Modifier.padding(top = 2.dp))
+        }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             EText("$bpm", fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
             Column(Modifier.padding(start = 10.dp).weight(1f)) {
