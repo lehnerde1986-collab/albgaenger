@@ -98,8 +98,8 @@ fun SleepPage(store: Store, date: LocalDate?, connect: () -> Unit, onBack: () ->
                 Pressable(onBack, Modifier.size(44.dp).gloss(Color.White, Ink, radius = 22.dp)) { EText("‹", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink) }
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text(if (date == null || date == LocalDate.now()) "Schlaf letzte Nacht" else "Schlaf", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-                    Text(night?.date?.let { it.minusDays(1).format(DateTimeFormatter.ofPattern("EE", Locale.GERMANY)) + " → " + it.format(DateTimeFormatter.ofPattern("EE d.M.", Locale.GERMANY)) + " · von der Uhr über Samsung" } ?: "",
+                    EText(if (date == null || date == LocalDate.now()) "Schlaf letzte Nacht" else "Schlaf", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                    EText(night?.date?.let { it.minusDays(1).format(DateTimeFormatter.ofPattern("EE", Locale.GERMANY)) + " → " + it.format(DateTimeFormatter.ofPattern("EE d.M.", Locale.GERMANY)) + " · von der Uhr über Samsung" } ?: "",
                         fontSize = 13.sp, color = Muted)
                 }
             }
@@ -117,9 +117,9 @@ fun SleepPage(store: Store, date: LocalDate?, connect: () -> Unit, onBack: () ->
                     ScoreRing(sc, 120.dp, 12.dp, a)
                     Spacer(Modifier.width(16.dp))
                     Column {
-                        Text(hhmm(night.asleep), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = SleepInk)
+                        EText(hhmm(night.asleep), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = SleepInk)
                         EText("geschlafen · Ziel ${hhmm(Sleep.GOAL_MIN)}–${hhmm(Sleep.GOAL_MAX)}", fontSize = 13.sp, color = Muted)
-                        Text(Sleep.scoreText(sc), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = SleepInk, modifier = Modifier.padding(top = 2.dp))
+                        EText(Sleep.scoreText(sc), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = SleepInk, modifier = Modifier.padding(top = 2.dp))
                         Spacer(Modifier.height(6.dp))
                         EText("${clock(night.start)} eingeschlafen", fontSize = 14.sp, color = Ink)
                         EText("${clock(night.end)} aufgewacht", fontSize = 14.sp, color = Ink)
@@ -132,7 +132,7 @@ fun SleepPage(store: Store, date: LocalDate?, connect: () -> Unit, onBack: () ->
                 if (stages.isNotEmpty()) {
                     val lanes = listOf("Wach", "REM", "Leicht", "Tief")
                     Row {
-                        Column(Modifier.width(48.dp).height(132.dp), verticalArrangement = Arrangement.SpaceAround) { lanes.forEach { Text(it, fontSize = 11.sp, color = Muted) } }
+                        Column(Modifier.width(48.dp).height(132.dp), verticalArrangement = Arrangement.SpaceAround) { lanes.forEach { EText(it, fontSize = 11.sp, color = Muted) } }
                         Canvas(Modifier.weight(1f).height(132.dp)) {
                             val t0 = stages.first().first; val t1 = stages.last().second.coerceAtLeast(t0 + 1)
                             val lh = size.height / 4
@@ -148,8 +148,8 @@ fun SleepPage(store: Store, date: LocalDate?, connect: () -> Unit, onBack: () ->
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(start = 48.dp)) {
-                        Text(clock(stages.first().first), fontSize = 11.sp, color = Muted, modifier = Modifier.weight(1f))
-                        Text(clock(stages.last().second), fontSize = 11.sp, color = Muted)
+                        EText(clock(stages.first().first), fontSize = 11.sp, color = Muted, modifier = Modifier.weight(1f))
+                        EText(clock(stages.last().second), fontSize = 11.sp, color = Muted)
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -158,11 +158,11 @@ fun SleepPage(store: Store, date: LocalDate?, connect: () -> Unit, onBack: () ->
                     .forEachIndexed { i, (n, m, col) ->
                         val g = anim(300 + i * 120, 700)
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(n, fontSize = 14.sp, color = Ink, modifier = Modifier.width(104.dp))
+                            EText(n, fontSize = 14.sp, color = Ink, modifier = Modifier.width(104.dp))
                             Box(Modifier.weight(1f).height(12.dp)) {
                                 Box(Modifier.fillMaxWidth((m.toFloat() / tot * 1.6f).coerceIn(0.02f, 1f) * g).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(col))
                             }
-                            Text(hhmm(m) + " · ${m * 100 / tot} %", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                            EText(hhmm(m) + " · ${m * 100 / tot} %", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
                         }
                     }
             }
@@ -233,7 +233,7 @@ fun SleepStats(onNight: (LocalDate) -> Unit, connect: () -> Unit) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(if (streak > 0) "$streak ${if (streak == 1) "Nacht" else "Nächte"} am Stück im Ziel (${hhmm(Sleep.GOAL_MIN)}–${hhmm(Sleep.GOAL_MAX)})" else "Noch keine Serie – Ziel: ${hhmm(Sleep.GOAL_MIN)} bis ${hhmm(Sleep.GOAL_MAX)}",
+        EText(if (streak > 0) "$streak ${if (streak == 1) "Nacht" else "Nächte"} am Stück im Ziel (${hhmm(Sleep.GOAL_MIN)}–${hhmm(Sleep.GOAL_MAX)})" else "Noch keine Serie – Ziel: ${hhmm(Sleep.GOAL_MIN)} bis ${hhmm(Sleep.GOAL_MAX)}",
             fontSize = 15.sp, color = Ink)
         EText("Ab der 3. Nacht am Stück gibt es pro Nacht +${Sleep.STREAK_POINTS} Punkte.", fontSize = 12.sp, color = Muted)
     }
@@ -243,7 +243,7 @@ fun SleepStats(onNight: (LocalDate) -> Unit, connect: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EText("Schlafdauer", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
             listOf("Woche", "Monat").forEachIndexed { i, n ->
-                Text(n, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (mode == i) Color.White else Ink,
+                EText(n, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (mode == i) Color.White else Ink,
                     modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(999.dp)).background(if (mode == i) Ink else Track).clickable { mode = i }.padding(horizontal = 12.dp, vertical = 7.dp))
             }
         }
@@ -271,7 +271,7 @@ fun SleepStats(onNight: (LocalDate) -> Unit, connect: () -> Unit) {
             }
         }
         if (mode == 0) Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            days.forEach { d -> Text(d.format(DateTimeFormatter.ofPattern("EE", Locale.GERMANY)).take(2), fontSize = 12.sp, color = if (d == today) Ink else Muted,
+            days.forEach { d -> EText(d.format(DateTimeFormatter.ofPattern("EE", Locale.GERMANY)).take(2), fontSize = 12.sp, color = if (d == today) Ink else Muted,
                 modifier = Modifier.weight(1f), textAlign = TextAlign.Center) }
         }
         EText("Grünes Band = Ziel ${hhmm(Sleep.GOAL_MIN)}–${hhmm(Sleep.GOAL_MAX)} · Balken antippen für die Nacht", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
@@ -291,7 +291,7 @@ fun SleepStats(onNight: (LocalDate) -> Unit, connect: () -> Unit) {
                 drawRoundRect(SleepInk.copy(alpha = 0.8f), Offset(a, i * 12.dp.toPx() + 3.dp.toPx()), Size((b - a) * g, 7.dp.toPx()), CornerRadius(3.5f.dp.toPx()))
             }
         }
-        Row(Modifier.fillMaxWidth()) { listOf("20 Uhr", "0 Uhr", "4 Uhr", "8 Uhr", "12 Uhr").forEach { Text(it, fontSize = 11.sp, color = Muted, modifier = Modifier.weight(1f)) } }
+        Row(Modifier.fillMaxWidth()) { listOf("20 Uhr", "0 Uhr", "4 Uhr", "8 Uhr", "12 Uhr").forEach { EText(it, fontSize = 11.sp, color = Muted, modifier = Modifier.weight(1f)) } }
         EText("Je gerader die Balken untereinander, desto regelmäßiger.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
     }
     // Trend Tiefschlaf / REM
@@ -303,10 +303,10 @@ fun SleepStats(onNight: (LocalDate) -> Unit, connect: () -> Unit) {
         listOf(Triple("Tiefschlaf", { n: Night -> n.deep }, CDeep), Triple("REM", { n: Night -> n.rem }, CRem)).forEach { (name, f, col) ->
             val v = now30.map(f).average().toInt(); val p = if (prev30.size >= 3) prev30.map(f).average().toInt() else -1
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(name, fontSize = 14.sp, color = Ink, modifier = Modifier.width(96.dp))
+                EText(name, fontSize = 14.sp, color = Ink, modifier = Modifier.width(96.dp))
                 Box(Modifier.weight(1f).height(12.dp)) { Box(Modifier.fillMaxWidth((v / 150f).coerceIn(0.05f, 1f)).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(col)) }
-                Text(hhmm(v), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(horizontal = 8.dp))
-                Text(when { p < 0 -> ""; v > p + 5 -> "▲"; v < p - 5 -> "▼"; else -> "●" }, color = when { p < 0 -> Muted; v > p + 5 -> GreenDark; v < p - 5 -> Red; else -> Muted }, fontWeight = FontWeight.ExtraBold)
+                EText(hhmm(v), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(horizontal = 8.dp))
+                EText(when { p < 0 -> ""; v > p + 5 -> "▲"; v < p - 5 -> "▼"; else -> "●" }, color = when { p < 0 -> Muted; v > p + 5 -> GreenDark; v < p - 5 -> Red; else -> Muted }, fontWeight = FontWeight.ExtraBold)
             }
         }
         EText("Ø letzte 30 Nächte im Vergleich zu den 30 davor.", fontSize = 12.sp, color = Muted)

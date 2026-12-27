@@ -251,7 +251,7 @@ fun CelebrationOverlay(win: Win, progress: Progress, walks: List<Walk> = emptyLi
                         .padding(vertical = 15.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(when { win.repeat -> "ACHTUNG · NEUER STERN"; win.stamp -> "ACHTUNG · NEUER STEMPEL"; else -> "ACHTUNG · NEUE AUSZEICHNUNG" },
+                    EText(when { win.repeat -> "ACHTUNG · NEUER STERN"; win.stamp -> "ACHTUNG · NEUER STEMPEL"; else -> "ACHTUNG · NEUE AUSZEICHNUNG" },
                         color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, letterSpacing = 1.5.sp, maxLines = 1)
                 }
                 Spacer(Modifier.height(18.dp))
@@ -293,12 +293,12 @@ fun CelebrationOverlay(win: Win, progress: Progress, walks: List<Walk> = emptyLi
                 }
                 Spacer(Modifier.height(10.dp))
                 val a2 = ease((t - base - 0.15f) * 2.5f)
-                Text(when { win.repeat -> "${win.name} zum ${win.stars + 1}. Mal!"; win.stamp -> "${win.name} gestempelt!"; else -> win.name },
+                EText(when { win.repeat -> "${win.name} zum ${win.stars + 1}. Mal!"; win.stamp -> "${win.name} gestempelt!"; else -> win.name },
                     color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center, lineHeight = 34.sp, modifier = Modifier.graphicsLayer { alpha = a2; translationY = (1 - a2) * 60f })
                 val a3 = ease((t - base - 0.35f) * 2.5f)
                 Spacer(Modifier.height(6.dp))
-                Text(win.sub, color = Color.White.copy(alpha = 0.8f), fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.graphicsLayer { alpha = a3 })
+                EText(win.sub, color = Color.White.copy(alpha = 0.8f), fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.graphicsLayer { alpha = a3 })
                 if (win.stamp && !win.repeat) {
                     val pb = ease((t - base - 0.5f) * 1.5f)
                     val f = ((progress.stamps.size - 1) + pb) / Places.pois.size
@@ -425,7 +425,7 @@ private fun StampPass(win: Win, progress: Progress, t: Float, onOrigin: (Offset)
                             }
                             if (hidden) EText("?", fontSize = 30.sp, color = Color(0xFFD9CFBD), fontWeight = FontWeight.ExtraBold)
                         }
-                        Text(if (hidden) "Geheimtipp" else p.name, fontSize = 12.sp, color = Color(0xFF8A7F6C), fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+                        EText(if (hidden) "Geheimtipp" else p.name, fontSize = 12.sp, color = Color(0xFF8A7F6C), fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -557,7 +557,7 @@ fun LevelUpOverlay(level: Int, progress: Progress, walks: List<Walk>, onDone: ()
                     rows.forEachIndexed { i, (n, v, col) ->
                         val g = ease((t - 2.0f - i * 0.15f) * 1.6f)
                         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(n, fontSize = 14.sp, color = Ink, modifier = Modifier.width(150.dp), maxLines = 1)
+                            EText(n, fontSize = 14.sp, color = Ink, modifier = Modifier.width(150.dp), maxLines = 1)
                             Box(Modifier.weight(1f).height(12.dp)) {
                                 Box(Modifier.fillMaxWidth((v.toFloat() / mx * g).coerceIn(0.02f, 1f)).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(col))
                             }
@@ -573,7 +573,7 @@ fun LevelUpOverlay(level: Int, progress: Progress, walks: List<Walk>, onDone: ()
                         EText("Zuletzt dazugekommen", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                         recent.forEach { w ->
                             Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                                Text(Instant.ofEpochMilli(w.start).atZone(ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("EE d.M.", Locale.GERMANY)) +
+                                EText(Instant.ofEpochMilli(w.start).atZone(ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("EE d.M.", Locale.GERMANY)) +
                                     " · %.1f km".format(Locale.GERMANY, w.km) + (if (w.running) " gejoggt" else ""), fontSize = 14.sp, color = Ink, modifier = Modifier.weight(1f))
                                 EText("+${Points.forWalk(w)}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00756C))
                             }

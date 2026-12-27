@@ -98,13 +98,13 @@ fun YearReview(store: Store, walks: List<Walk>, progress: Progress, onClose: () 
             val s = slides[k]
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(s.colors)), contentAlignment = Alignment.Center) {
                 Column(Modifier.padding(30.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(s.top, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center)
+                    EText(s.top, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center)
                     if (s.count != null) {
                         val a = remember(k) { Animatable(0f) }
                         LaunchedEffect(k) { a.animateTo(1f, tween(1400)) }
-                        Text(s.fmt(s.count * a.value), fontSize = 64.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, textAlign = TextAlign.Center)
-                    } else Text(s.big, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFE6FF2E), textAlign = TextAlign.Center, lineHeight = 56.sp)
-                    if (s.bottom.isNotEmpty()) Text(s.bottom, fontSize = 18.sp, color = Color.White, textAlign = TextAlign.Center)
+                        EText(s.fmt(s.count * a.value), fontSize = 64.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, textAlign = TextAlign.Center)
+                    } else EText(s.big, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFE6FF2E), textAlign = TextAlign.Center, lineHeight = 56.sp)
+                    if (s.bottom.isNotEmpty()) EText(s.bottom, fontSize = 18.sp, color = Color.White, textAlign = TextAlign.Center)
                 }
             }
         }

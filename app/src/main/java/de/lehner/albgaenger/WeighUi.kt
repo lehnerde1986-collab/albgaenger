@@ -154,12 +154,12 @@ private fun Banner(store: Store, ws: List<Store.Weight>, plan: WeighCoach.Plan, 
             Column(Modifier.weight(1f)) {
                 EText("DEIN ABSTIEG · ${WeighCoach.fmtDate(WeighCoach.day(last.time))}", fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFB9B3E6))
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(de1(last.kg), fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 46.sp)
+                    EText(de1(last.kg), fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 46.sp)
                     EText(" kg", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(bottom = 7.dp))
                 }
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(WeighCoach.fmtKg(last.kg - start), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
+                EText(WeighCoach.fmtKg(last.kg - start), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
                 EText("kg seit Start", fontSize = 12.sp, color = Lilac)
             }
         }
@@ -177,8 +177,8 @@ private fun Banner(store: Store, ws: List<Store.Weight>, plan: WeighCoach.Plan, 
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp)).background(Color.White.copy(alpha = 0.1f))
                 .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp)).padding(12.dp)) {
-                Text(plan.title, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                Text(plan.message, fontSize = 13.sp, color = Lilac, lineHeight = 18.sp)
+                EText(plan.title, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                EText(plan.message, fontSize = 13.sp, color = Lilac, lineHeight = 18.sp)
             }
         }
         val today = LocalDate.now()
@@ -194,7 +194,7 @@ private fun Banner(store: Store, ws: List<Store.Weight>, plan: WeighCoach.Plan, 
 }
 
 @Composable
-private fun DarkChip(t: String, col: Color) = Text(t, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = col,
+private fun DarkChip(t: String, col: Color) = EText(t, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = col,
     modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 11.dp, vertical = 6.dp))
 
 /** Abstieg vom Gipfel: weiche Trendkurve als Berghang, echte Wiegungen als Punkte, abflachende Prognose mit Fächer. */
@@ -293,10 +293,10 @@ private fun DescentChart(store: Store, ws: List<Store.Weight>, plan: WeighCoach.
             fc.rate < 0 -> "Das Tempo flacht mit der Zeit ab – ganz normal. Dranbleiben hält die Kurve steil."
             else -> "Gerade hält sich dein Gewicht."
         }
-        Text(line2, fontSize = 13.sp, color = Color.White, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
+        EText(line2, fontSize = 13.sp, color = Color.White, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
         if (fc.intake != null && fc.burn != null) {
             val diff = fc.burn - fc.intake
-            Text(if (diff > 0) "🍽️ Eingerechnet: Ø ${fc.intake.roundToInt()} kcal gegessen, ca. ${fc.burn.roundToInt()} verbraucht → ${diff.roundToInt()} kcal Defizit am Tag"
+            EText(if (diff > 0) "🍽️ Eingerechnet: Ø ${fc.intake.roundToInt()} kcal gegessen, ca. ${fc.burn.roundToInt()} verbraucht → ${diff.roundToInt()} kcal Defizit am Tag"
                 else "🍽️ Ø ${fc.intake.roundToInt()} kcal gegessen, nur ca. ${fc.burn.roundToInt()} verbraucht → ${(-diff).roundToInt()} kcal zu viel – das zieht die Kurve hoch",
                 fontSize = 12.sp, color = if (diff > 0) Lilac else Pink, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp))
         }
@@ -350,7 +350,7 @@ private fun WeighWay(store: Store, ws: List<Store.Weight>) {
             val done = low <= v; val next = v == st[nextI]; val goal = v == st.last()
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(30.dp).clip(CircleShape).background(when { done -> ChartStart; next -> Neon; goal -> Pink; else -> Color.White.copy(alpha = 0.15f) }),
-                    contentAlignment = Alignment.Center) { Text(when { done -> "✓"; goal -> "🏁"; else -> "" }, fontSize = 12.sp, color = Ink, fontWeight = FontWeight.Bold) }
+                    contentAlignment = Alignment.Center) { EText(when { done -> "✓"; goal -> "🏁"; else -> "" }, fontSize = 12.sp, color = Ink, fontWeight = FontWeight.Bold) }
                 EText("$v", fontSize = 10.sp, color = Color(0xFFB9B3E6), modifier = Modifier.padding(top = 3.dp))
             }
         }
@@ -362,7 +362,7 @@ private fun WeighWay(store: Store, ws: List<Store.Weight>) {
     }
     val rate = WeighCoach.rate(ws)
     val need = cur - nx
-    Text(buildString {
+    EText(buildString {
         append("Noch ${de1(need.coerceAtLeast(0.0))} kg bis zur Etappe $nx")
         if (rate < -0.01 && need > 0) append(" – bei deinem Tempo in ca. ${(need / -rate).roundToInt()} Tagen.") else append(".")
     }, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 8.dp))
@@ -397,7 +397,7 @@ private fun StagesCard(store: Store, ws: List<Store.Weight>) {
                     Box(Modifier.size(if (goal || hundred) 34.dp else 30.dp).clip(CircleShape)
                         .background(when { done -> ChartStart; next -> Neon; goal -> Pink; else -> Color(0xFF2A2F5A) })
                         .let { if (next) it.border(2.dp, Neon, CircleShape) else it }, contentAlignment = Alignment.Center) {
-                        Text(when { done -> "✓"; goal -> "🏁"; hundred -> "💯"; else -> "" }, fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                        EText(when { done -> "✓"; goal -> "🏁"; hundred -> "💯"; else -> "" }, fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.Bold)
                     }
                     EText("$v", fontSize = 11.sp, color = Lilac, modifier = Modifier.padding(top = 3.dp))
                 }
@@ -435,11 +435,11 @@ private fun OnCourseCard(store: Store, walks: List<Walk>, plan: WeighCoach.Plan)
     val days = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.toList().takeLast(10)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (reached) "Heute auf Kurs ✓" else "Heute: noch ${"%,d".format(Locale.GERMANY, goal - steps)} Schritte", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
+            EText(if (reached) "Heute auf Kurs ✓" else "Heute: noch ${"%,d".format(Locale.GERMANY, goal - steps)} Schritte", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
             EText("≈ −$grams g", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
                 modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).padding(horizontal = 12.dp, vertical = 6.dp))
         }
-        Text(
+        EText(
             (if (reached) "Schrittziel voll (${"%,d".format(Locale.GERMANY, steps)})" else "${"%,d".format(Locale.GERMANY, steps)} von ${"%,d".format(Locale.GERMANY, goal)} Schritten") +
                 (if (tourToday > 0.5) " + Tour ${de1(tourToday)} km" else "") +
                 ". Das sind rund ${"%,d".format(Locale.GERMANY, kcal.roundToInt())} aktive kcal – etwa $grams g Fett, wenn du nicht mehr isst als sonst.",
@@ -461,7 +461,7 @@ private fun OnCourseCard(store: Store, walks: List<Walk>, plan: WeighCoach.Plan)
                             DayInfo(store, walks, d)
                         }
                         Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(8.dp)).background(col))
-                        Text(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.GERMANY).take(2), fontSize = 10.sp, color = Muted)
+                        EText(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.GERMANY).take(2), fontSize = 10.sp, color = Muted)
                     }
                 }
             }
@@ -483,7 +483,7 @@ private fun TipsCard(plan: WeighCoach.Plan) {
         }
         if (plan.plateau) {
             EText("Ideen gegen das Plateau", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-            plan.tips.forEach { Text(it, fontSize = 14.sp, color = Ink, lineHeight = 19.sp, modifier = Modifier.padding(top = 6.dp)) }
+            plan.tips.forEach { EText(it, fontSize = 14.sp, color = Ink, lineHeight = 19.sp, modifier = Modifier.padding(top = 6.dp)) }
         }
     }
 }
@@ -495,7 +495,7 @@ private fun WeeklyCard(store: Store) {
     val streak = WeighCoach.weekStreak(store)
     val max = wk.maxOf { abs(it.third) }.coerceAtLeast(0.5)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).padding(16.dp)) {
-        Text(if (streak >= 2) "$streak Wochen am Stück leichter 🔥" else "Woche für Woche", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        EText(if (streak >= 2) "$streak Wochen am Stück leichter 🔥" else "Woche für Woche", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(2.dp).background(Ink))
         Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
             wk.forEach { (d, _, delta) ->
@@ -504,7 +504,7 @@ private fun WeeklyCard(store: Store) {
                     if (delta < 0) Box(Modifier.fillMaxWidth(0.75f).height(hgt).clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
                         .background(Brush.verticalGradient(listOf(ChartStart, ChartEnd))))
                     else Box(Modifier.fillMaxWidth(0.75f).height((hgt / 2).coerceAtLeast(4.dp)).clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)).background(Pink.copy(alpha = 0.6f)))
-                    Text(WeighCoach.fmtKg(delta), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = if (delta < 0) BlueDark else Color(0xFFC2187A))
+                    EText(WeighCoach.fmtKg(delta), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = if (delta < 0) BlueDark else Color(0xFFC2187A))
                     EText("KW" + d.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR), fontSize = 9.sp, color = Muted)
                 }
             }
@@ -532,8 +532,8 @@ private fun BadgesRow(store: Store) {
                     }
                     NeonCrest(e.name.take(6).let { if (e.key.startsWith("Km")) it else when (e.key) { "K100" -> "100"; "Kserie" -> "${e.state.count}×"; "Kbreak" -> "⚡"; "Kkurs" -> "✓"; "Kpunkt" -> "🎯"; "Kziel" -> "🏁"; else -> it } },
                         e.state.tier, e.state.stars, 74.dp, kind = "scale")
-                    Text(e.name, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Ink, textAlign = TextAlign.Center, maxLines = 1)
-                    Text(e.sub, fontSize = 10.sp, color = Muted, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 12.sp)
+                    EText(e.name, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Ink, textAlign = TextAlign.Center, maxLines = 1)
+                    EText(e.sub, fontSize = 10.sp, color = Muted, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 12.sp)
                 }
             }
         }
@@ -559,7 +559,7 @@ private fun Timeline(store: Store, walks: List<Walk>, ws: List<Store.Weight>) {
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(CardBg).clickable { open = !open }.padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         EText("${WeighCoach.fmtDate(WeighCoach.day(w.time))} · ${de1(w.kg)} kg", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
-                        Text(WeighCoach.fmtKg(delta), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = if (delta <= 0) BlueDark else Color(0xFFC2187A),
+                        EText(WeighCoach.fmtKg(delta), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = if (delta <= 0) BlueDark else Color(0xFFC2187A),
                             modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (delta <= 0) Color(0xFFCDF3EC) else Color(0xFFFFD9E4)).padding(horizontal = 9.dp, vertical = 3.dp))
                         Spacer(Modifier.width(6.dp)); FoldArrow(open)
                     }
@@ -567,12 +567,12 @@ private fun Timeline(store: Store, walks: List<Walk>, ws: List<Store.Weight>) {
                         val st = remember(w.time) { WeighCoach.windowStats(c, store, walks, ws[ws.indexOf(w) - 1], w) }
                         Column(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White).padding(10.dp)) {
                             st.chunked(2).forEach { row ->
-                                Row { row.forEach { (a, b) -> Column(Modifier.weight(1f).padding(vertical = 3.dp)) { Text(a, fontSize = 11.sp, color = Muted); Text(b, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink) } } }
+                                Row { row.forEach { (a, b) -> Column(Modifier.weight(1f).padding(vertical = 3.dp)) { EText(a, fontSize = 11.sp, color = Muted); EText(b, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink) } } }
                             }
                         }
                     }
                     (if (open) why else why.take(1)).forEach { r ->
-                        Text((if (r.good) "✅ " else "💧 ") + r.text, fontSize = 13.sp, color = Muted, lineHeight = 18.sp, modifier = Modifier.padding(top = 3.dp))
+                        EText((if (r.good) "✅ " else "💧 ") + r.text, fontSize = 13.sp, color = Muted, lineHeight = 18.sp, modifier = Modifier.padding(top = 3.dp))
                     }
                 }
             }
@@ -590,7 +590,7 @@ private fun LehnersCard(store: Store) {
         Row(Modifier.clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 EText("🍽️ Verbindung zu „Die Lehners“", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-                Text(Lehners.status.ifBlank { if (code.isBlank()) "Für Ernährung und gemeinsame Gewichte" else "Code $code" }, fontSize = 12.sp, color = Muted)
+                EText(Lehners.status.ifBlank { if (code.isBlank()) "Für Ernährung und gemeinsame Gewichte" else "Code $code" }, fontSize = 12.sp, color = Muted)
             }
             FoldArrow(open)
         }
@@ -635,7 +635,7 @@ fun WeighIn(store: Store, walks: List<Walk>, onClose: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = edge() + 8.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth()) {
-                Text(if (editing != null) "Korrigieren · ${WeighCoach.fmtDate(WeighCoach.day(editing.time))}" else "Wiegen", fontSize = 22.sp,
+                EText(if (editing != null) "Korrigieren · ${WeighCoach.fmtDate(WeighCoach.day(editing.time))}" else "Wiegen", fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
                 EText("✕", fontSize = 24.sp, color = Color.White, modifier = Modifier.clickable { onClose() }.padding(4.dp))
             }
@@ -646,7 +646,7 @@ fun WeighIn(store: Store, walks: List<Walk>, onClose: () -> Unit) {
                     else if (prev != null) EText("Zuletzt ${de1(prev.kg)} kg · Coach schätzt ${WeighCoach.fmtKg(WeighCoach.expected(c, store, ws, LocalDate.now()))}",
                         fontSize = 14.sp, color = Lilac)
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(input.ifEmpty { (editing ?: prev)?.kg?.let { de1(it) } ?: "–" }, fontSize = 76.sp, fontWeight = FontWeight.ExtraBold,
+                        EText(input.ifEmpty { (editing ?: prev)?.kg?.let { de1(it) } ?: "–" }, fontSize = 76.sp, fontWeight = FontWeight.ExtraBold,
                             color = if (input.isEmpty()) Color.White.copy(alpha = 0.3f) else Color.White)
                         EText(" kg", fontSize = 24.sp, color = Lilac, modifier = Modifier.padding(bottom = 16.dp))
                     }
@@ -667,7 +667,7 @@ fun WeighIn(store: Store, walks: List<Walk>, onClose: () -> Unit) {
                                             else -> input
                                         }
                                     }, contentAlignment = Alignment.Center) {
-                                    Text(k, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                    EText(k, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                 }
                             }
                         }
@@ -717,12 +717,12 @@ fun WeighIn(store: Store, walks: List<Walk>, onClose: () -> Unit) {
                             .clip(CircleShape).background(Brush.radialGradient(listOf(Neon.copy(alpha = 0.45f), Color.Transparent))))
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.rotate(if (phase == 1) wob.value * (1f - p) else 0f)) { ScaleIcon(64.dp, if (phase == 2 && good) Neon else Color.White) }
-                            Text(de1(shown), fontSize = 84.sp, fontWeight = FontWeight.ExtraBold, color = if (phase == 2 && good) Neon else Color.White,
+                            EText(de1(shown), fontSize = 84.sp, fontWeight = FontWeight.ExtraBold, color = if (phase == 2 && good) Neon else Color.White,
                                 modifier = Modifier.graphicsLayer { val s = if (phase == 2) 1f + 0.12f * (1f - pop.value) + 0.06f * pop.value else 1f; scaleX = s; scaleY = s })
                         }
                     }
                     if (phase == 2 && prev != null) {
-                        Text(if (good) "${WeighCoach.fmtKg(delta)} kg 🎉" else "${WeighCoach.fmtKg(delta)} kg", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold,
+                        EText(if (good) "${WeighCoach.fmtKg(delta)} kg 🎉" else "${WeighCoach.fmtKg(delta)} kg", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold,
                             color = if (good) Neon else Pink, modifier = Modifier.graphicsLayer { scaleX = 0.3f + 0.7f * pop.value; scaleY = 0.3f + 0.7f * pop.value; alpha = pop.value.coerceIn(0f, 1f) })
                         // Fortschritt zur nächsten 5-kg-Etappe
                         val next = remember { WeighCoach.stages(store, c).firstOrNull { it < r.kg } }
@@ -737,9 +737,9 @@ fun WeighIn(store: Store, walks: List<Walk>, onClose: () -> Unit) {
                             }
                         }
                         val why = remember { WeighCoach.explain(c, store, walks, prev, r) }
-                        Text(if (good) "Stark! Warum es geklappt hat:" else "Kein Drama – wahrscheinlich Wasser, kein Fett:", fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        EText(if (good) "Stark! Warum es geklappt hat:" else "Kein Drama – wahrscheinlich Wasser, kein Fett:", fontSize = 15.sp, fontWeight = FontWeight.Bold,
                             color = Color.White, modifier = Modifier.padding(top = 12.dp))
-                        why.forEach { Text((if (it.good) "✅ " else "💧 ") + it.text, fontSize = 14.sp, color = Lilac, lineHeight = 19.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) }
+                        why.forEach { EText((if (it.good) "✅ " else "💧 ") + it.text, fontSize = 14.sp, color = Lilac, lineHeight = 19.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) }
                         val pw = WeighCoach.rate(WeighCoach.list(store)) * 7
                         if (pw < 0) EText("Dein Trend: ${WeighCoach.fmtKg(pw)} kg pro Woche.", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Neon, modifier = Modifier.padding(top = 8.dp))
                     } else if (phase == 2) EText("Startgewicht eingetragen – los geht's! 🚀", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Neon)

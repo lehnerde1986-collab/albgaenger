@@ -83,16 +83,16 @@ fun TagesformCard(store: Store) {
             Spacer(Modifier.width(14.dp))
             Column {
                 EText("DEINE TAGESFORM", fontSize = 11.sp, letterSpacing = 1.sp, color = FLila)
-                Text((if (d.ill) "🤧 " else "") + d.label, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = col, lineHeight = 24.sp)
-                Text(d.sub, fontSize = 13.sp, color = FLila)
+                EText((if (d.ill) "🤧 " else "") + d.label, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = col, lineHeight = 24.sp)
+                EText(d.sub, fontSize = 13.sp, color = FLila)
             }
         }
-        if (d.reason.isNotEmpty()) Text(d.reason, fontSize = 14.sp, color = Color.White, lineHeight = 19.sp, modifier = Modifier.padding(top = 10.dp))
+        if (d.reason.isNotEmpty()) EText(d.reason, fontSize = 14.sp, color = Color.White, lineHeight = 19.sp, modifier = Modifier.padding(top = 10.dp))
         Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.07f)).padding(horizontal = 12.dp, vertical = 8.dp)) {
             d.parts.forEach { p ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                     EText("${p.icon} ${p.name}", fontSize = 14.sp, color = Color.White, modifier = Modifier.weight(1f))
-                    Text(p.text, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (p.bad) FPink else Neon)
+                    EText(p.text, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (p.bad) FPink else Neon)
                 }
             }
         }
@@ -168,14 +168,14 @@ fun PulseCard(store: Store) {
     NightCard(FPink) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EText("❤️ Puls", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = FPink, modifier = Modifier.weight(1f))
-            Text(when { live != null -> "● live · $src"; ago < 1 -> "gerade eben · $src"; ago < 90 -> "vor $ago Min. · $src"; else -> "vor ${ago / 60} Std. · $src wartet auf Abgleich" },
+            EText(when { live != null -> "● live · $src"; ago < 1 -> "gerade eben · $src"; ago < 90 -> "vor $ago Min. · $src"; else -> "vor ${ago / 60} Std. · $src wartet auf Abgleich" },
                 fontSize = 12.sp, color = if (live != null) Neon else FLila)
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             EText("$bpm", fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
             Column(Modifier.padding(start = 10.dp).weight(1f)) {
                 EText("bpm", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                Text(zone, fontSize = 12.sp, color = FLila)
+                EText(zone, fontSize = 12.sp, color = FLila)
                 if (live != null && HrSensor.hrv > 0) EText("HRV ${HrSensor.hrv} ms · live", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Neon)
             }
             // Herzschlag-Linie, läuft im Takt des Pulses
@@ -211,13 +211,13 @@ fun PulseCard(store: Store) {
             drawCircle(FPink, 4.5.dp.toPx(), Offset(x(lp.first), y(lp.second))); drawCircle(Color.White, 4.5.dp.toPx(), Offset(x(lp.first), y(lp.second)), style = Stroke(2.dp.toPx()))
         }
         Row(Modifier.fillMaxWidth()) {
-            Text(java.time.Instant.ofEpochMilli(hr.first().first).atZone(zone0).let { "%d Uhr".format(it.hour) }, fontSize = 11.sp, color = FLila, modifier = Modifier.weight(1f))
+            EText(java.time.Instant.ofEpochMilli(hr.first().first).atZone(zone0).let { "%d Uhr".format(it.hour) }, fontSize = 11.sp, color = FLila, modifier = Modifier.weight(1f))
             EText("jetzt", fontSize = 11.sp, color = FLila)
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
             listOf("Ruhe" to (rest?.toString() ?: "–"), "Tief" to "${hr.minOf { it.second }}", "Hoch" to "${hr.maxOf { it.second }}", "Ø heute" to "${hr.map { it.second }.average().toInt()}").forEach { (a, b) ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(a, fontSize = 11.sp, color = FLila); Text(b, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    EText(a, fontSize = 11.sp, color = FLila); EText(b, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                 }
             }
         }
@@ -240,12 +240,12 @@ fun CheckInCard() {
             EText("CHECK-IN · ${r.kind.uppercase()} · " + java.time.Instant.ofEpochMilli(r.time).atZone(ZoneId.systemDefault()).toLocalTime().let { "%d:%02d".format(it.hour, it.minute) },
                 fontSize = 11.sp, letterSpacing = 1.sp, color = FLila, modifier = Modifier.weight(1f))
         }
-        Text(r.title.replace(Regex(" [🟢🟡🔴]$"), ""), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 23.sp, modifier = Modifier.padding(top = 6.dp))
+        EText(r.title.replace(Regex(" [🟢🟡🔴]$"), ""), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 23.sp, modifier = Modifier.padding(top = 6.dp))
         r.lines.forEach { EText(it, fontSize = 13.sp, color = FLila, lineHeight = 18.sp, modifier = Modifier.padding(top = 3.dp)) }
         r.rows.forEach { row ->
             Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                 EText("${row.icon} ${row.name}", fontSize = 14.sp, color = Color.White, modifier = Modifier.weight(1f))
-                Text(row.value, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = when (row.amp) { 'r' -> FPink; 'y' -> Neon; else -> Color(0xFF7BD88F) })
+                EText(row.value, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = when (row.amp) { 'r' -> FPink; 'y' -> Neon; else -> Color(0xFF7BD88F) })
             }
         }
         EText("💡 " + r.tip, fontSize = 13.sp, color = FLila, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))

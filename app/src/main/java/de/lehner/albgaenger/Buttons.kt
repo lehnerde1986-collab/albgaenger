@@ -88,7 +88,7 @@ fun GlowButton(text: String, modifier: Modifier = Modifier.fillMaxWidth(), heigh
                 .border(1.dp, Color.White, shape)
                 .padding(horizontal = 18.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
-        ) { Text(text, color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, maxLines = 1) }
+        ) { EText(text, color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, maxLines = 1) }
     }
 }
 
@@ -108,7 +108,7 @@ fun GlassButton(text: String, modifier: Modifier = Modifier.fillMaxWidth(), heig
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.7f - 0.5f * p), 0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.04f + 0.10f * p))))
-        Text(text, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 14.dp))
+        EText(text, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 14.dp))
     }
 }
 

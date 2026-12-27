@@ -46,10 +46,10 @@ fun TabHeader(title: String, icon: String, col: Color, kicker: String = todayKic
             contentAlignment = Alignment.Center) { EText(icon, fontSize = 21.sp) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 29.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(kicker, fontSize = 12.sp, letterSpacing = 0.5.sp, color = Color(0xFFB9B3E6), maxLines = 1)
+            EText(title, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 29.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            EText(kicker, fontSize = 12.sp, letterSpacing = 0.5.sp, color = Color(0xFFB9B3E6), maxLines = 1)
         }
-        if (info != null) Text(info, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1,
+        if (info != null) EText(info, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1,
             modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(99.dp)).background(Neon).padding(horizontal = 11.dp, vertical = 6.dp))
         trailing?.invoke(this)
     }
@@ -81,8 +81,8 @@ fun OverviewCard(title: String, icon: String, col: Color, kicker: String = today
                 contentAlignment = Alignment.Center) { EText(icon, fontSize = 20.sp) }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 26.sp, maxLines = 1)
-                Text(kicker, fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFB9B3E6), maxLines = 1)
+                EText(title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 26.sp, maxLines = 1)
+                EText(kicker, fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFFB9B3E6), maxLines = 1)
             }
             trailing?.invoke(this)
         }
@@ -120,7 +120,7 @@ fun MiniLinks(items: List<Pair<String, String>>, sel: String, onTap: (String) ->
             Box(Modifier.weight(1f).clip(RoundedCornerShape(99.dp)).background(if (on) Neon else Color.White.copy(alpha = 0.1f))
                 .border(1.dp, if (on) Neon else Color.White.copy(alpha = 0.18f), RoundedCornerShape(99.dp)).clickable { onTap(k) }
                 .padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                Text(label, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (on) Ink else Color.White, maxLines = 1)
+                EText(label, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (on) Ink else Color.White, maxLines = 1)
             }
         }
     }

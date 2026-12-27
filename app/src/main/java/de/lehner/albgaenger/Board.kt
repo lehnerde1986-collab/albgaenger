@@ -61,8 +61,8 @@ fun InfoPopup(onDismiss: () -> Unit, offset: IntOffset = IntOffset(0, 0), alignm
     }
 }
 
-@Composable fun PopTitle(t: String) = Text(t, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-@Composable fun PopLine(t: String, color: Color = Ink) = Text(t, fontSize = 13.sp, color = color, lineHeight = 18.sp)
+@Composable fun PopTitle(t: String) = EText(t, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+@Composable fun PopLine(t: String, color: Color = Ink) = EText(t, fontSize = 13.sp, color = color, lineHeight = 18.sp)
 
 /** Kurzinfo zu einem Tag (für Wochen-Berge und Tagesstreifen). */
 @Composable
@@ -116,13 +116,13 @@ fun InfoBoard(store: Store, walks: List<Walk>, progress: Progress) {
         if (focus != null && !hideFocus) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).border(2.dp, Color(focus.color), RoundedCornerShape(24.dp)).padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(focus.title, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
-                    if (focus.badge.isNotEmpty()) Text(focus.badge, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(focus.color),
+                    EText(focus.title, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
+                    if (focus.badge.isNotEmpty()) EText(focus.badge, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(focus.color),
                         modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color(focus.color).copy(alpha = 0.15f)).padding(horizontal = 9.dp, vertical = 3.dp))
                 }
-                Text(focus.text, fontSize = 13.sp, color = Muted, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
+                EText(focus.text, fontSize = 13.sp, color = Muted, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(focus.action, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+                    EText(focus.action, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
                         modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { Haptics.tick(c); focus.onAction() }.padding(horizontal = 12.dp, vertical = 7.dp))
                     EText("Heute nicht mehr", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted,
                         modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White).clickable {
@@ -138,8 +138,8 @@ fun InfoBoard(store: Store, walks: List<Walk>, progress: Progress) {
                 Column(Modifier.width(158.dp).clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(Color(n.color), Color(n.color).copy(alpha = 0.7f))))
                     .padding(12.dp)) {
                     EText(n.icon, fontSize = 22.sp)
-                    Text(n.title, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
-                    Text(n.sub, fontSize = 12.sp, color = Color.White.copy(alpha = 0.9f), maxLines = 2, lineHeight = 15.sp)
+                    EText(n.title, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+                    EText(n.sub, fontSize = 12.sp, color = Color.White.copy(alpha = 0.9f), maxLines = 2, lineHeight = 15.sp)
                 }
             }
         }
@@ -220,9 +220,9 @@ private fun WeekReview(store: Store, walks: List<Walk>) {
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { (a, b, d) ->
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.1f)).padding(10.dp)) {
-                        Text(a, fontSize = 11.sp, color = Color(0xFFB9B3E6))
+                        EText(a, fontSize = 11.sp, color = Color(0xFFB9B3E6))
                         Row(verticalAlignment = Alignment.Bottom) {
-                            Text(b, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                            EText(b, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                             if (d.isNotEmpty()) EText("  $d", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (d.startsWith("▲")) Neon else Color(0xFFFF4FB0))
                         }
                     }
@@ -234,7 +234,7 @@ private fun WeekReview(store: Store, walks: List<Walk>) {
             s0 > 0 && s1 < s0 * 0.9 -> "Etwas ruhiger als die Woche davor – diese Woche holen wir's zurück."
             else -> "Schön konstant geblieben."
         } + (longest?.let { " Längste Tour: %.1f km.".format(Locale.GERMANY, it.km) } ?: "")
-        Text(txt, fontSize = 13.sp, color = Color(0xFFD9D4FF), modifier = Modifier.padding(top = 8.dp))
+        EText(txt, fontSize = 13.sp, color = Color(0xFFD9D4FF), modifier = Modifier.padding(top = 8.dp))
     }
 }
 

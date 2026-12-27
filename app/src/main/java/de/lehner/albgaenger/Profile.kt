@@ -108,7 +108,7 @@ fun Avatar(store: Store, size: Dp, ring: Color = Color.White, tick: Int = 0) {
         contentAlignment = Alignment.Center,
     ) {
         if (img != null) Image(img, null, Modifier.size(size), contentScale = ContentScale.Crop)
-        else Text(store.profileName.take(1).ifBlank { "A" }.uppercase(), fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Bold, color = BlueDark)
+        else EText(store.profileName.take(1).ifBlank { "A" }.uppercase(), fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Bold, color = BlueDark)
     }
 }
 
@@ -152,7 +152,7 @@ fun ProfileDialog(store: Store, onDone: () -> Unit, onDismiss: () -> Unit) {
         if (uri != null) { if (savePhoto(context, uri, store)) photoTick++ else err = "Bild konnte nicht geladen werden." }
     }
     PadSheet(onDismiss) {
-        Text(if (store.hasProfile) "Profil bearbeiten" else "Profil anlegen", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        EText(if (store.hasProfile) "Profil bearbeiten" else "Profil anlegen", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.clickable { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
@@ -172,7 +172,7 @@ fun ProfileDialog(store: Store, onDone: () -> Unit, onDismiss: () -> Unit) {
                     GlassField("Gewicht heute", now, "kg", accent, Modifier.weight(1f)) { padErr = ""; pad = "now" }
                 }
             }
-            if (err.isNotEmpty()) Text(err, color = Red, fontSize = 13.sp)
+            if (err.isNotEmpty()) EText(err, color = Red, fontSize = 13.sp)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Spacer(Modifier.weight(1f))
@@ -252,8 +252,8 @@ fun WeightCard(store: Store, tick: Int, onWeigh: () -> Unit) {
         }
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text(if (lost >= 0) "schon geschafft" else "seit Start", fontSize = 13.sp, color = Muted)
-                Text(
+                EText(if (lost >= 0) "schon geschafft" else "seit Start", fontSize = 13.sp, color = Muted)
+                EText(
                     (if (lost >= 0) "−" else "+") + "%.1f kg".format(Locale.GERMANY, kotlin.math.abs(shown.value)),
                     fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = if (lost >= 0) GreenDark else YellowDark,
                 )
@@ -271,7 +271,7 @@ fun WeightCard(store: Store, tick: Int, onWeigh: () -> Unit) {
             lost > 0 -> "Klasse, du bist auf einem richtig guten Weg."
             else -> "Jeder Spaziergang bringt dich weiter."
         }
-        Text(cheer, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (list.size >= 3 && lastDelta > 0.05) YellowDark else GreenDark)
+        EText(cheer, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (list.size >= 3 && lastDelta > 0.05) YellowDark else GreenDark)
         Spacer(Modifier.height(12.dp))
         WeightChart(store, list, tick)
         Spacer(Modifier.height(12.dp))
@@ -467,7 +467,7 @@ fun FlipTile(modifier: Modifier, bg: Color, fg: Color, front: @Composable () -> 
         ) {
             Column {
                 back(page).forEachIndexed { i, line ->
-                    Text(line, fontSize = if (i == 1) 15.sp else 12.sp, lineHeight = if (i == 1) 17.sp else 14.sp,
+                    EText(line, fontSize = if (i == 1) 15.sp else 12.sp, lineHeight = if (i == 1) 17.sp else 14.sp,
                         fontWeight = if (i == 1) FontWeight.ExtraBold else FontWeight.Medium, color = fg, maxLines = 2)
                 }
             }

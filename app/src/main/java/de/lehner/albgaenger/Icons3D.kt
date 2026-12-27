@@ -36,7 +36,9 @@ object Icons3D {
         "🚀" to R.drawable.ic3d_rakete, "🏰" to R.drawable.ic3d_lichtenstein, "⛰" to R.drawable.ic3d_berg, "🏔" to R.drawable.ic3d_berg, "☀" to R.drawable.ic3d_sonne,
         "👑" to R.drawable.ic3d_krone, "📈" to R.drawable.ic3d_chart, "📉" to R.drawable.ic3d_chart, "💧" to R.drawable.ic3d_tropfen, "🍽" to R.drawable.ic3d_teller,
         "🎁" to R.drawable.ic3d_geschenk, "⚙" to R.drawable.ic3d_zahnrad, "💬" to R.drawable.ic3d_sprechblase, "🌡" to R.drawable.ic3d_thermo, "🤧" to R.drawable.ic3d_thermo,
-        "⏱" to R.drawable.ic3d_uhr, "✅" to R.drawable.ic3d_haken, "🧬" to R.drawable.ic3d_blitz,
+        "⏱" to R.drawable.ic3d_uhr, "⌚" to R.drawable.ic3d_uhr, "⏰" to R.drawable.ic3d_uhr, "📆" to R.drawable.ic3d_kalender,
+        "🗺" to R.drawable.ic3d_pin, "🛰" to R.drawable.ic3d_pin, "👍" to R.drawable.ic3d_haken, "💯" to R.drawable.ic3d_stern, "🧠" to R.drawable.ic3d_birne,
+        "🦵" to R.drawable.ic3d_lauf2, "🛤" to R.drawable.ic3d_schritte, "📏" to R.drawable.ic3d_chart, "🏘" to R.drawable.ic3d_berg, "📖" to R.drawable.ic3d_kalender, "✅" to R.drawable.ic3d_haken, "🧬" to R.drawable.ic3d_blitz,
     )
     private val cache = HashMap<String, Pair<AnnotatedString, List<String>>>()
 
@@ -85,18 +87,18 @@ object Icons3D {
 fun EText(
     text: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified, fontSize: TextUnit = TextUnit.Unspecified,
     fontWeight: FontWeight? = null, textAlign: TextAlign? = null, lineHeight: TextUnit = TextUnit.Unspecified, maxLines: Int = Int.MAX_VALUE,
-    overflow: TextOverflow = TextOverflow.Clip, letterSpacing: TextUnit = TextUnit.Unspecified, style: TextStyle = LocalTextStyle.current,
+    overflow: TextOverflow = TextOverflow.Clip, letterSpacing: TextUnit = TextUnit.Unspecified, style: TextStyle = LocalTextStyle.current, softWrap: Boolean = true,
 ) {
     if (!Icons3D.has(text)) {
-        Text(text, modifier, color = color, fontSize = fontSize, fontWeight = fontWeight, textAlign = textAlign, lineHeight = lineHeight, maxLines = maxLines, overflow = overflow, letterSpacing = letterSpacing, style = style)
+        Text(text, modifier, color = color, fontSize = fontSize, fontWeight = fontWeight, textAlign = textAlign, lineHeight = lineHeight, maxLines = maxLines, overflow = overflow, letterSpacing = letterSpacing, style = style, softWrap = softWrap)
         return
     }
     val (a, keys) = remember(text) { Icons3D.parse(text) }
     if (keys.isEmpty()) {
-        Text(text, modifier, color = color, fontSize = fontSize, fontWeight = fontWeight, textAlign = textAlign, lineHeight = lineHeight, maxLines = maxLines, overflow = overflow, letterSpacing = letterSpacing, style = style)
+        Text(text, modifier, color = color, fontSize = fontSize, fontWeight = fontWeight, textAlign = textAlign, lineHeight = lineHeight, maxLines = maxLines, overflow = overflow, letterSpacing = letterSpacing, style = style, softWrap = softWrap)
         return
     }
     val inline = remember(keys) { Icons3D.inline(keys) }
     Text(a, modifier, color = color, fontSize = fontSize, fontWeight = fontWeight, textAlign = textAlign, lineHeight = lineHeight, maxLines = maxLines, overflow = overflow,
-        letterSpacing = letterSpacing, inlineContent = inline, style = style)
+        letterSpacing = letterSpacing, inlineContent = inline, style = style, softWrap = softWrap)
 }

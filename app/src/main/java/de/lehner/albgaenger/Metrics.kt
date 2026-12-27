@@ -161,7 +161,7 @@ private fun MetricBars(m: Metric, list: List<Bucket>, goal: Double?) {
     val max = (list.maxOfOrNull { it.value } ?: 0.0).coerceAtLeast(goal ?: 0.0).coerceAtLeast(1.0)
     Column {
         val s = list.getOrNull(sel)
-        Text(if (s != null) "${s.label}: ${m.fmt(s.value)}" else "", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Purple)
+        EText(if (s != null) "${s.label}: ${m.fmt(s.value)}" else "", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Purple)
         Canvas(Modifier.fillMaxWidth().height(120.dp).padding(top = 6.dp).pointerInput(list) {
             detectTapGestures { o -> sel = (o.x / (size.width / list.size)).toInt().coerceIn(0, list.lastIndex); }
         }) {
@@ -181,7 +181,7 @@ private fun MetricBars(m: Metric, list: List<Bucket>, goal: Double?) {
         }
         Row(Modifier.fillMaxWidth()) {
             list.forEachIndexed { i, b ->
-                Text(if (list.size <= 14 || i % 2 == 0) b.label else "", fontSize = 10.sp, color = if (i == sel) Ink else Muted,
+                EText(if (list.size <= 14 || i % 2 == 0) b.label else "", fontSize = 10.sp, color = if (i == sel) Ink else Muted,
                     textAlign = TextAlign.Center, modifier = Modifier.weight(1f), maxLines = 1)
             }
         }
@@ -195,7 +195,7 @@ private fun Seg(sel: Period, onSel: (Period) -> Unit) {
         Period.entries.forEach { p ->
             Box(Modifier.weight(1f).clip(RoundedCornerShape(99.dp)).background(if (p == sel) Ink else Color.Transparent)
                 .clickable { onSel(p); Haptics.tick(c) }.padding(vertical = 7.dp), contentAlignment = Alignment.Center) {
-                Text(p.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (p == sel) Neon else Muted)
+                EText(p.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (p == sel) Neon else Muted)
             }
         }
     }
@@ -220,14 +220,14 @@ private fun NowAndTrend(m: Metric, p: Period, today: LocalDate) {
         if (p != Period.DAY && !m.avg) " (gleich viele Tage)" else ""
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(m.fmt(now), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-            Text(when (p) {
+            EText(m.fmt(now), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            EText(when (p) {
                 Period.DAY -> "heute"
                 else -> (if (m.avg) "Ø pro Nacht" else "Ø ${m.fmt(now / elapsed.size)} pro Tag") + " · " + when (p) { Period.WEEK -> "diese Woche"; Period.MONTH -> "diesen Monat"; else -> "dieses Jahr" }
             }, fontSize = 13.sp, color = Muted)
         }
         changeText(now, before, what)?.let { (t, up) ->
-            Text(t, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = if (up) BlueDark else Red,
+            EText(t, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = if (up) BlueDark else Red,
                 modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (up) Color(0xFFCDF3EC) else Color(0xFFFFD9E4))
                     .padding(horizontal = 10.dp, vertical = 6.dp).width(130.dp), textAlign = TextAlign.Center)
         }
@@ -256,7 +256,7 @@ fun MetricPage(key: String, store: Store, walks: List<Walk>, onBack: () -> Unit)
             .padding(horizontal = edge(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 EText("‹", fontSize = 32.sp, color = Ink, modifier = Modifier.clip(RoundedCornerShape(99.dp)).clickable { onBack() }.padding(horizontal = 10.dp))
-                Text(m.title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                EText(m.title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             }
             Seg(p) { p = it }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).padding(14.dp)) {
@@ -281,8 +281,8 @@ fun MetricPage(key: String, store: Store, walks: List<Walk>, onBack: () -> Unit)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(prev, avg4, lastYear).forEachIndexed { i, v ->
                         Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White).padding(8.dp)) {
-                            Text(names[i], fontSize = 11.sp, color = Muted, maxLines = 2, lineHeight = 13.sp)
-                            Text(if (v > 0) m.fmt(v) else "–", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
+                            EText(names[i], fontSize = 11.sp, color = Muted, maxLines = 2, lineHeight = 13.sp)
+                            EText(if (v > 0) m.fmt(v) else "–", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
                         }
                     }
                 }
@@ -309,7 +309,7 @@ fun MetricPage(key: String, store: Store, walks: List<Walk>, onBack: () -> Unit)
                     StepLabel("⑤ WIE WIRD DAS BERECHNET?", Modifier.weight(1f))
                     FoldArrow(how)
                 }
-                if (how) Text(m.how + (m.goal?.let { "\n\nZiel: " + m.fmt(it) + if (m.avg) " pro Nacht" else " pro Tag" } ?: ""),
+                if (how) EText(m.how + (m.goal?.let { "\n\nZiel: " + m.fmt(it) + if (m.avg) " pro Nacht" else " pro Tag" } ?: ""),
                     fontSize = 14.sp, color = Ink, lineHeight = 20.sp, modifier = Modifier.padding(top = 8.dp))
             }
             Spacer(Modifier.height(30.dp))
@@ -319,13 +319,13 @@ fun MetricPage(key: String, store: Store, walks: List<Walk>, onBack: () -> Unit)
 
 @Composable
 private fun StepLabel(t: String, modifier: Modifier = Modifier) =
-    Text(t, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, color = Purple, modifier = modifier)
+    EText(t, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, color = Purple, modifier = modifier)
 
 @Composable
 private fun RecordLine(label: String, value: String?) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(label, fontSize = 14.sp, color = Muted, modifier = Modifier.weight(1f))
-        Text(value ?: "–", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink)
+        EText(label, fontSize = 14.sp, color = Muted, modifier = Modifier.weight(1f))
+        EText(value ?: "–", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink)
     }
 }
 
@@ -363,7 +363,7 @@ fun StreakQuickCard(store: Store, walks: List<Walk>) {
         }
         EText("Jeder Tag mit geschafftem Schrittziel zählt. Die letzten 8 Wochen:", fontSize = 13.sp, color = Muted, modifier = Modifier.padding(vertical = 6.dp))
         Row(Modifier.fillMaxWidth()) {
-            listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEach { Text(it, fontSize = 10.sp, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
+            listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEach { EText(it, fontSize = 10.sp, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
         }
         (0 until 8).forEach { w ->
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -378,7 +378,7 @@ fun StreakQuickCard(store: Store, walks: List<Walk>) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Längste Serie" to "$best Tage", "Nächster Meilenstein" to "$next 🎉 (noch ${next - streak})").forEach { (a, b) ->
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White).padding(10.dp)) {
-                    Text(a, fontSize = 12.sp, color = Muted); Text(b, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                    EText(a, fontSize = 12.sp, color = Muted); EText(b, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                 }
             }
         }
@@ -423,7 +423,7 @@ fun LevelPage(store: Store, progress: Progress, onBack: () -> Unit) {
                     Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEach { (a, b) ->
                             Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White).padding(10.dp)) {
-                                Text(a, fontSize = 12.sp, color = Muted); EText("+$b", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                                EText(a, fontSize = 12.sp, color = Muted); EText("+$b", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                             }
                         }
                         if (row.size == 1) Spacer(Modifier.weight(1f))

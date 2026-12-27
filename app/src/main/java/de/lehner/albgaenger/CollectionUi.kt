@@ -77,7 +77,7 @@ fun NeonCrest(label: String, tier: Int, stars: Int, size: Dp, icon: String = "",
                 drawPath(p, Neon); drawPath(p, InkDark, style = Stroke(1f))
             }
         }
-        if (label.isNotEmpty()) Text(label, fontSize = (size.value * 0.13f).sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1,
+        if (label.isNotEmpty()) EText(label, fontSize = (size.value * 0.13f).sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1,
             lineHeight = (size.value * 0.15f).sp,
             modifier = Modifier.align(Alignment.BottomCenter).clip(RoundedCornerShape(99.dp)).background(InkDark.copy(alpha = 0.88f)).padding(horizontal = 5.dp, vertical = 1.dp))
     }
@@ -94,8 +94,8 @@ fun CollectionRow(crest: @Composable () -> Unit, title: String, sub: String, fra
         crest()
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sub, fontSize = 13.sp, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            EText(title, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            EText(sub, fontSize = 13.sp, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(7.dp).clip(RoundedCornerShape(7.dp)).background(Track)) {
                 Box(Modifier.fillMaxWidth(fraction.coerceIn(0.02f, 1f)).height(7.dp).clip(RoundedCornerShape(7.dp))
                     .background(Brush.horizontalGradient(listOf(ChartStart, Neon))))
@@ -107,8 +107,8 @@ fun CollectionRow(crest: @Composable () -> Unit, title: String, sub: String, fra
 @Composable
 fun SectionTitle(text: String, right: String = "") {
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.Bottom) {
-        Text(text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
-        if (right.isNotEmpty()) Text(right, fontSize = 13.sp, color = Muted)
+        EText(text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
+        if (right.isNotEmpty()) EText(right, fontSize = 13.sp, color = Muted)
     }
 }
 
@@ -135,7 +135,7 @@ fun CollectionSections(store: Store, walks: List<Walk>) {
     val visited = groups.filter { g -> g.orte.any { res[it.id]?.near == true } }
     SectionTitle("Orte", if (groups.isEmpty()) "" else "${groups.count { g -> g.orte.isNotEmpty() && g.orte.all { res[it.id]?.crossed == true } }} von ${groups.size} Gemeinden")
     if (groups.isEmpty()) {
-        Text(if (Orte.loading) "Orte im 15-km-Kreis werden geladen …" else "Die Orte im 15-km-Kreis um deinen Startpunkt werden beim nächsten Öffnen mit Internet geladen.",
+        EText(if (Orte.loading) "Orte im 15-km-Kreis werden geladen …" else "Die Orte im 15-km-Kreis um deinen Startpunkt werden beim nächsten Öffnen mit Internet geladen.",
             fontSize = 14.sp, color = Muted)
     }
     visited.sortedByDescending { g -> g.orte.count { res[it.id]?.crossed == true }.toFloat() / g.orte.size }.forEach { g ->
@@ -195,11 +195,11 @@ fun TitleDialog(store: Store, walks: List<Walk>, progress: Progress, onDone: () 
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(if (tt.earned) "👑" else "🔒", fontSize = 18.sp)
+                        EText(if (tt.earned) "👑" else "🔒", fontSize = 18.sp)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(tt.name, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = if (sel) Neon else if (tt.earned) Ink else Muted)
-                            Text(tt.hint, fontSize = 12.sp, color = if (sel) Color.White.copy(alpha = 0.7f) else Muted)
+                            EText(tt.name, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = if (sel) Neon else if (tt.earned) Ink else Muted)
+                            EText(tt.hint, fontSize = 12.sp, color = if (sel) Color.White.copy(alpha = 0.7f) else Muted)
                         }
                     }
                 }
@@ -246,10 +246,10 @@ fun StrollerBackfill(store: Store, walks: List<Walk>, onDone: () -> Unit) {
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(Instant.ofEpochMilli(w.start).atZone(ZoneId.systemDefault()).format(fmt), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
+                            EText(Instant.ofEpochMilli(w.start).atZone(ZoneId.systemDefault()).format(fmt), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
                             EText("%.1f km · %d:%02d min/km".format(Locale.GERMANY, w.km, w.pace.toInt(), ((w.pace % 1) * 60).toInt()), fontSize = 13.sp, color = Muted)
                         }
-                        Text(if (on) "👶 mit" else "ohne", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (on) Color(0xFFC2187A) else Muted)
+                        EText(if (on) "👶 mit" else "ohne", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (on) Color(0xFFC2187A) else Muted)
                     }
                 }
                 Spacer(Modifier.height(8.dp))

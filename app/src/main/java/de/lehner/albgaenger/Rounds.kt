@@ -166,13 +166,13 @@ fun ProgressSheet(store: Store, walks: List<Walk>, progress: Progress, onOpen: (
         // Kalender der Erfolge
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundKey("‹", month > first) { dir = -1; month = month.minusMonths(1) }
-            Text(month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.GERMANY) + " " + month.year,
+            EText(month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.GERMANY) + " " + month.year,
                 fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
             RoundKey("›", month < YearMonth.from(today)) { dir = 1; month = month.plusMonths(1) }
         }
         Row(Modifier.fillMaxWidth()) {
             listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEach {
-                Text(it, Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted, textAlign = TextAlign.Center)
+                EText(it, Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted, textAlign = TextAlign.Center)
             }
         }
         AnimatedContent(month, transitionSpec = {
@@ -182,7 +182,7 @@ fun ProgressSheet(store: Store, walks: List<Walk>, progress: Progress, onOpen: (
         val w = wins[selected]
         val dayWalks = progress.game.filter { Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate() == selected }
         Column(Modifier.fillMaxWidth().gloss(Color(0xFFF6F7F9), Ink, radius = 22.dp, elevation = 2.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(selected.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY)), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Muted)
+            EText(selected.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMANY)), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Muted)
             val gain = if (w == null) 0f else (w.newCells / Progress.FOG_TARGET.toFloat() + w.stamps.size / Places.pois.size.toFloat() + w.badges.size / totalBadges.toFloat()) / 4f
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Tile("%.1f km".format(Locale.GERMANY, (w?.newCells ?: 0) * 0.1), "neue Wege", BlueTint, BlueDark, Modifier.weight(1f))
@@ -192,14 +192,14 @@ fun ProgressSheet(store: Store, walks: List<Walk>, progress: Progress, onOpen: (
             w?.badges?.forEach { EText("⭐ Abzeichen $it", fontSize = 14.sp, color = Ink) }
             val steps = store.stepsOn(selected)
             if (steps > 0) EText("👣 %,d Schritte".format(Locale.GERMANY, steps), fontSize = 14.sp, color = Ink)
-            if (w == null && dayWalks.isEmpty()) Text(if (selected.isAfter(today)) "Dieser Tag kommt noch." else "An diesem Tag nichts Neues entdeckt.", fontSize = 13.sp, color = Muted)
+            if (w == null && dayWalks.isEmpty()) EText(if (selected.isAfter(today)) "Dieser Tag kommt noch." else "An diesem Tag nichts Neues entdeckt.", fontSize = 13.sp, color = Muted)
             dayWalks.sortedBy { it.start }.forEach { x ->
                 Pressable({ onOpen(x.id) }, Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardBg).padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(10.dp).clip(CircleShape).background(if (x.running) Orange else Blue))
                         Spacer(Modifier.width(10.dp))
-                        Text((if (x.running) "Lauf" else "Spaziergang") + " · " + Instant.ofEpochMilli(x.start).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")) +
+                        EText((if (x.running) "Lauf" else "Spaziergang") + " · " + Instant.ofEpochMilli(x.start).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")) +
                             " · %.1f km".format(Locale.GERMANY, x.km), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         EText("Karte ›", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Blue)
@@ -217,20 +217,20 @@ fun ProgressSheet(store: Store, walks: List<Walk>, progress: Progress, onOpen: (
 private fun PartBar(title: String, f: Float, color: Color, sub: String) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
+            EText(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
             EText("${(f * 100).toInt()} %", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.lerp(color, Ink, 0.25f))
         }
         Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(10.dp).clip(RoundedCornerShape(10.dp)).background(Track)) {
             Box(Modifier.fillMaxWidth(f.coerceIn(0.02f, 1f)).height(10.dp).clip(RoundedCornerShape(10.dp)).background(color))
         }
-        Text(sub, fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 3.dp))
+        EText(sub, fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 3.dp))
     }
 }
 
 @Composable
 private fun RoundKey(t: String, enabled: Boolean, onClick: () -> Unit) {
     Pressable({ if (enabled) onClick() }, Modifier.size(40.dp).gloss(Color(0xFFF1F3F4), Ink, radius = 20.dp, elevation = if (enabled) 2.dp else 0.dp)) {
-        Text(t, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = if (enabled) Ink else Muted.copy(alpha = 0.3f))
+        EText(t, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = if (enabled) Ink else Muted.copy(alpha = 0.3f))
     }
 }
 
@@ -260,7 +260,7 @@ private fun WinGrid(m: YearMonth, today: LocalDate, wins: Map<LocalDate, DayWin>
                                 ) {
                                     if (found) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.4f), 0.5f to Color.Transparent)))
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(day.dayOfMonth.toString(), fontSize = 13.sp, fontWeight = if (found) FontWeight.ExtraBold else FontWeight.Medium,
+                                        EText(day.dayOfMonth.toString(), fontSize = 13.sp, fontWeight = if (found) FontWeight.ExtraBold else FontWeight.Medium,
                                             color = when { found -> Color.White; day.isAfter(today) -> Muted.copy(alpha = 0.35f); day == today -> Blue; else -> Ink })
                                         val icons = (if (w?.stamps?.isNotEmpty() == true) "📍" else "") + (if (w?.badges?.isNotEmpty() == true) "⭐" else "")
                                         if (icons.isNotEmpty()) EText(icons, fontSize = 8.sp, lineHeight = 9.sp)
@@ -299,7 +299,7 @@ fun RoundUpDialog(store: Store, onDone: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(22.dp).clip(CircleShape).background(Brush.linearGradient(listOf(t.c1, t.c2))))
                 Spacer(Modifier.width(12.dp))
-                Text(t.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
+                EText(t.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
                 EText("${Tiers.bonusText(t)} Punkte" + if (i < store.round) "  ✓" else "", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (i <= store.round) Ink else Muted)
             }
         }

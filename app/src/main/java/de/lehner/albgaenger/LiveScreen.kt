@@ -89,7 +89,7 @@ fun LiveScreen(store: Store, progress: Progress) {
                 Row(Modifier.align(Alignment.BottomStart).padding(start = edge() + 6.dp, bottom = 16.dp).clip(RoundedCornerShape(99.dp)).background(dark.copy(alpha = 0.85f))
                     .padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(9.dp).clip(CircleShape).background(if (ok) Color(0xFF7BD88F) else if (fixAge) Color(0xFFFFB36B) else lila))
-                    Text(when { ok -> "  GPS bereit · ±%d m".format(Live.acc.toInt()); fixAge -> "  GPS wird genauer · ±%d m".format(Live.acc.toInt()); else -> "  GPS wird gesucht …" },
+                    EText(when { ok -> "  GPS bereit · ±%d m".format(Live.acc.toInt()); fixAge -> "  GPS wird genauer · ±%d m".format(Live.acc.toInt()); else -> "  GPS wird gesucht …" },
                         fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
@@ -97,7 +97,7 @@ fun LiveScreen(store: Store, progress: Progress) {
                 // Status + große Strecke
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(11.dp).clip(CircleShape).background(if (paused) Color(0xFFFFB36B) else Color(0xFFFF4FB0)))
-                    Text(if (paused) "  PAUSIERT – geht weiter, sobald du losläufst" else "  AUFNAHME LÄUFT", fontSize = 13.sp, letterSpacing = 1.sp,
+                    EText(if (paused) "  PAUSIERT – geht weiter, sobald du losläufst" else "  AUFNAHME LÄUFT", fontSize = 13.sp, letterSpacing = 1.sp,
                         fontWeight = FontWeight.ExtraBold, color = if (paused) Color(0xFFFFB36B) else Color(0xFFFF4FB0))
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -105,9 +105,9 @@ fun LiveScreen(store: Store, progress: Progress) {
                     EText(" km", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = lila, modifier = Modifier.padding(bottom = 12.dp))
                     Spacer(Modifier.weight(1f))
                     Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 10.dp)) {
-                        Text(if (secs >= 3600) "%d:%02d:%02d".format(secs / 3600, secs / 60 % 60, secs % 60) else "%d:%02d".format(secs / 60, secs % 60),
+                        EText(if (secs >= 3600) "%d:%02d:%02d".format(secs / 3600, secs / 60 % 60, secs % 60) else "%d:%02d".format(secs / 60, secs % 60),
                             fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                        Text(if (Live.pausedTotal > 0 || paused) "Bewegungszeit" else "Dauer", fontSize = 13.sp, color = lila)
+                        EText(if (Live.pausedTotal > 0 || paused) "Bewegungszeit" else "Dauer", fontSize = 13.sp, color = lila)
                     }
                 }
                 // Werte
@@ -124,7 +124,7 @@ fun LiveScreen(store: Store, progress: Progress) {
                     val idx = ((bpm.toDouble() / maxHr - 0.5) / 0.1).toInt().coerceIn(0, 4)
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(glass).padding(14.dp)) {
                         Row { EText("PULSZONE", fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, color = lila, modifier = Modifier.weight(1f))
-                            Text(zone, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = zc) }
+                            EText(zone, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = zc) }
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf(Color(0xFF00A396), Color(0xFF7BD88F), Neon, Color(0xFFFF8A3D), Color(0xFFFF4FB0)).forEachIndexed { i, z ->
                                 Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(z.copy(alpha = if (i == idx) 1f else 0.25f)))
@@ -145,7 +145,7 @@ fun LiveScreen(store: Store, progress: Progress) {
                         Box(Modifier.fillMaxWidth(before.coerceIn(0.02f, 1f)).height(10.dp).clip(RoundedCornerShape(10.dp)).background(Neon))
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(if (newCells > 0) "+%d %% in diesem Ort · %.2f km² neue Wege".format(((after - before) * 100).toInt(), newCells * 0.01)
+                    EText(if (newCells > 0) "+%d %% in diesem Ort · %.2f km² neue Wege".format(((after - before) * 100).toInt(), newCells * 0.01)
                         else "Bisher keine neuen Wege – probier mal eine andere Straße!", fontSize = 13.sp, color = lila)
                 }
                 // Steuerung: Ansage an/aus + Stopp
@@ -156,8 +156,8 @@ fun LiveScreen(store: Store, progress: Progress) {
                             .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(99.dp))
                             .clickable { Live.muted = !m; Haptics.tick(c); if (!m) Announcer.hushAll() }.padding(vertical = 9.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(if (m) "Ton: AUS" else "Ton: AN", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = if (m) Color.White else InkDark)
-                            Text(if (m) "tippen = einschalten" else "tippen = stumm", fontSize = 11.sp, color = if (m) lila else InkDark.copy(alpha = 0.7f))
+                            EText(if (m) "Ton: AUS" else "Ton: AN", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = if (m) Color.White else InkDark)
+                            EText(if (m) "tippen = einschalten" else "tippen = stumm", fontSize = 11.sp, color = if (m) lila else InkDark.copy(alpha = 0.7f))
                         }
                     }
                     Column(Modifier.weight(1.4f).clip(RoundedCornerShape(99.dp)).background(Color(0xFFE8336A)).clickable { confirm = true }.padding(vertical = 16.dp),
@@ -192,8 +192,8 @@ fun LiveScreen(store: Store, progress: Progress) {
 @Composable
 private fun LiveStat(name: String, value: String, unit: String, col: Color, bg: Color, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(18.dp)).background(bg).padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Text(name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = col, maxLines = 1)
-        Text(value, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
-        Text(unit, fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1)
+        EText(name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = col, maxLines = 1)
+        EText(value, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+        EText(unit, fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1)
     }
 }

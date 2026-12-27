@@ -136,7 +136,7 @@ fun TrackButton(showButton: Boolean = true) {
             Row(Modifier.padding(start = 14.dp, end = 16.dp, top = 11.dp, bottom = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(11.dp).clip(CircleShape).background(Red.copy(alpha = a)))
                 Spacer(Modifier.width(8.dp))
-                Text((if (Live.pausedAt > 0) "Pause · " else "") + "%.2f km ›".format(Locale.GERMANY, Live.meters / 1000.0), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Red)
+                EText((if (Live.pausedAt > 0) "Pause · " else "") + "%.2f km ›".format(Locale.GERMANY, Live.meters / 1000.0), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Red)
             }
         }
     }
@@ -164,10 +164,10 @@ private fun Countdown(onDone: () -> Unit) {
                 Box(Modifier.size(220.dp).androidx_scale(scale.value).clip(CircleShape)
                     .background(androidx.compose.ui.graphics.Brush.radialGradient(if (n == 0) listOf(Color(0xFF7BE495), Green) else listOf(Color(0xFF5B93FF), Blue))),
                     contentAlignment = Alignment.Center) {
-                    Text(if (n == 0) "Los!" else "$n", color = Color.White, fontSize = if (n == 0) 64.sp else 110.sp, fontWeight = FontWeight.ExtraBold)
+                    EText(if (n == 0) "Los!" else "$n", color = Color.White, fontSize = if (n == 0) 64.sp else 110.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 Spacer(Modifier.padding(top = 24.dp))
-                Text(if (n == 0) "Aufnahme läuft – viel Spaß!" else "Gleich geht's los …", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                EText(if (n == 0) "Aufnahme läuft – viel Spaß!" else "Gleich geht's los …", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -206,7 +206,7 @@ fun MapToggle(compact: Boolean = false) {
                 }
             }
             if (!compact) Spacer(Modifier.width(8.dp))
-            if (!compact) Text(if (on) "Infos zeigen" else "Nur Karte", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = if (on) Color.White else BlueDark)
+            if (!compact) EText(if (on) "Infos zeigen" else "Nur Karte", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = if (on) Color.White else BlueDark)
         }
     }
 }
@@ -282,7 +282,7 @@ fun TrackSettings() {
             }
         }
         Spacer(Modifier.padding(top = 10.dp))
-        Text(
+        EText(
             "So funktioniert's: Das Handy merkt, wenn du gehst oder läufst – meist nach ein bis zwei Minuten. Dann zeichnet die App per GPS auf. " +
                 "Bleibst du stehen, endet die Aufnahme nach 3 Minuten. Kürzer als 3 Minuten oder 300 m wird verworfen. " +
                 "Die Strecke wird an den Spaziergang aus Samsung Health gehängt. Mit „Los geht's“ auf der Karte startest du sie jederzeit von Hand.",
@@ -295,10 +295,10 @@ fun TrackSettings() {
 private fun PermLine(label: String, ok: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(22.dp).clip(CircleShape).background(if (ok) Green else Track), contentAlignment = Alignment.Center) {
-            Text(if (ok) "✓" else "!", color = if (ok) Color.White else Muted, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+            EText(if (ok) "✓" else "!", color = if (ok) Color.White else Muted, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
         }
         Spacer(Modifier.width(10.dp))
-        Text(label, fontSize = 14.sp, color = Ink, modifier = Modifier.fillMaxWidth())
+        EText(label, fontSize = 14.sp, color = Ink, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -332,7 +332,7 @@ fun VoicePicker() {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White).clickable { open = !open }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             EText("Stimme", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
-            Text(if (sel != null) "Ausgewählt ✓ · antippen zum Ändern" else "Automatisch: weibliche Stimme", fontSize = 13.sp, color = Muted)
+            EText(if (sel != null) "Ausgewählt ✓ · antippen zum Ändern" else "Automatisch: weibliche Stimme", fontSize = 13.sp, color = Muted)
         }
         FoldArrow(open)
     }
@@ -340,7 +340,7 @@ fun VoicePicker() {
         if (engines.size > 1) Row(Modifier.padding(top = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
             engines.forEach { e ->
                 val on = (engine ?: tts?.defaultEngine) == e.name
-                Text(e.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else Ink,
+                EText(e.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (on) Color.White else Ink,
                     modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) Ink else Color.White).clickable { engine = e.name; voices = emptyList() }.padding(horizontal = 12.dp, vertical = 7.dp))
             }
         }
@@ -353,7 +353,7 @@ fun VoicePicker() {
                 Column(Modifier.weight(1f)) {
                     EText("Stimme ${i + 1}" + when (Voices.female(v)) { true -> " · weiblich"; false -> " · männlich"; else -> "" } + if (on) " ✓" else "",
                         fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
-                    Text(if (v.isNetworkConnectionRequired) "braucht Internet" else "geht auch offline", fontSize = 12.sp, color = Muted)
+                    EText(if (v.isNetworkConnectionRequired) "braucht Internet" else "geht auch offline", fontSize = 12.sp, color = Muted)
                 }
                 EText("▶ Probe", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
                     modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable {
@@ -382,14 +382,14 @@ fun HrSensorCard() {
         }, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 EText("Live-Puls (WHOOP / Brustgurt)", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
-                Text(saved?.let { "Gekoppelt: ${it.second} · wird bei jeder Aufnahme verbunden" } ?: "Für den echten Puls in der Kilometer-Ansage", fontSize = 13.sp, color = Muted)
+                EText(saved?.let { "Gekoppelt: ${it.second} · wird bei jeder Aufnahme verbunden" } ?: "Für den echten Puls in der Kilometer-Ansage", fontSize = 13.sp, color = Muted)
             }
             FoldArrow(open)
         }
         if (open) {
             EText("In der WHOOP-App „Herzfrequenz übertragen“ einschalten (Geräteeinstellungen). Dann taucht das Band hier auf.", fontSize = 13.sp, color = Muted,
                 modifier = Modifier.padding(top = 8.dp))
-            if (HrSensor.found.isEmpty()) Text(if (HrSensor.scanning) "Suche …" else "Nichts gefunden", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
+            if (HrSensor.found.isEmpty()) EText(if (HrSensor.scanning) "Suche …" else "Nichts gefunden", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
             HrSensor.found.forEach { (addr, name) ->
                 val on = saved?.first == addr
                 Row(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Color(0xFFFFD9EE) else Color.White)
@@ -421,7 +421,7 @@ fun CloudVoiceCard() {
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             EText("✨ Natürliche Stimme (Google)", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (on) Neon else Ink)
-            Text(if (on) "An · Stimme $voice · ohne Netz übernimmt die Handy-Stimme" else if (key.length > 20) "Aus" else "Noch kein Schlüssel eingetragen",
+            EText(if (on) "An · Stimme $voice · ohne Netz übernimmt die Handy-Stimme" else if (key.length > 20) "Aus" else "Noch kein Schlüssel eingetragen",
                 fontSize = 13.sp, color = if (on) Color.White else Muted)
         }
         FoldArrow(open)
@@ -430,7 +430,7 @@ fun CloudVoiceCard() {
     androidx.compose.material3.OutlinedTextField(key, { key = it.trim(); CloudVoice.setKey(c, key); on = CloudVoice.on(c) },
         label = { EText("API-Schlüssel") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         visualTransformation = if (key.length > 20) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None)
-    Text(if (help) "So bekommst du den Schlüssel ▴" else "So bekommst du den Schlüssel ▾", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = BlueDark,
+    EText(if (help) "So bekommst du den Schlüssel ▴" else "So bekommst du den Schlüssel ▾", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = BlueDark,
         modifier = Modifier.padding(top = 6.dp).clickable { help = !help }.padding(4.dp))
     if (help) EText("1. console.cloud.google.com öffnen und mit deinem Google-Konto anmelden.\n" +
         "2. Oben „Projekt erstellen“, Name z. B. Albgaenger.\n" +
@@ -444,16 +444,16 @@ fun CloudVoiceCard() {
             EText("Natürliche Stimme benutzen", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
             androidx.compose.material3.Switch(on, { CloudVoice.setOn(c, it); on = CloudVoice.on(c) })
         }
-        status?.let { Text(it, fontSize = 13.sp, color = if (it.startsWith("✓")) GreenDark else Color(0xFFC21E52), modifier = Modifier.padding(top = 4.dp)) }
+        status?.let { EText(it, fontSize = 13.sp, color = if (it.startsWith("✓")) GreenDark else Color(0xFFC21E52), modifier = Modifier.padding(top = 4.dp)) }
         CloudVoice.voices.forEach { (v, desc) ->
             val sel = voice == v
             Row(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (sel) Color(0xFFFFD9EE) else Color.White)
                 .clickable { voice = v; CloudVoice.setVoice(c, v); Haptics.tick(c) }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(v + if (sel) " ✓" else "", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
-                    Text(desc, fontSize = 12.sp, color = Muted)
+                    EText(v + if (sel) " ✓" else "", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
+                    EText(desc, fontSize = 12.sp, color = Muted)
                 }
-                Text(if (busy == v) "lädt …" else "▶ Probe", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+                EText(if (busy == v) "lädt …" else "▶ Probe", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
                     modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable {
                         if (busy.isNotEmpty()) return@clickable
                         busy = v

@@ -95,13 +95,13 @@ fun Pressable(
 fun GlassField(label: String, value: String, unit: String, accent: Color, modifier: Modifier = Modifier, placeholder: String = "Antippen", onClick: () -> Unit) {
     Pressable(onClick, modifier) {
         Column(Modifier.fillMaxWidth().gloss(Color(0xFFF3F4F6), accent).padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            EText(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(value.ifEmpty { placeholder }, fontSize = if (value.isEmpty()) 18.sp else 24.sp, fontWeight = FontWeight.ExtraBold,
+                EText(value.ifEmpty { placeholder }, fontSize = if (value.isEmpty()) 18.sp else 24.sp, fontWeight = FontWeight.ExtraBold,
                     color = if (value.isEmpty()) Muted.copy(alpha = 0.6f) else Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (unit.isNotEmpty() && value.isNotEmpty()) {
                     Spacer(Modifier.width(6.dp))
-                    Text(unit, fontSize = 14.sp, color = Muted, modifier = Modifier.padding(bottom = 3.dp), maxLines = 1)
+                    EText(unit, fontSize = 14.sp, color = Muted, modifier = Modifier.padding(bottom = 3.dp), maxLines = 1)
                 }
             }
         }
@@ -114,7 +114,7 @@ fun GlassTextField(label: String, value: String, accent: Color, onChange: (Strin
     var focus by remember { mutableStateOf(false) }
     val ring = if (focus) Modifier.border(2.5.dp, accent, RoundedCornerShape(18.dp)) else Modifier
     Column(modifier.fillMaxWidth().gloss(if (focus) Color.White else Color(0xFFF3F4F6), accent).then(ring).padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (focus) lerp(accent, Ink, 0.35f) else Muted)
+        EText(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (focus) lerp(accent, Ink, 0.35f) else Muted)
         BasicTextField(
             value, onChange, singleLine = true,
             textStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink),
@@ -132,13 +132,13 @@ fun StepperField(
     onPad: () -> Unit, onChange: (Int) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted)
+        EText(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted)
         Row(Modifier.fillMaxWidth().gloss(Color(0xFFF3F4F6), accent, radius = 22.dp).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundKey("−", Color.White, accent) { onChange((value - step).coerceIn(range)) }
             Pressable(onPad, Modifier.weight(1f)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     EText("%,d".format(Locale.GERMANY, value), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
-                    Text(unit, fontSize = 12.sp, color = Muted, maxLines = 1)
+                    EText(unit, fontSize = 12.sp, color = Muted, maxLines = 1)
                 }
             }
             RoundKey("+", accent, Color.White) { onChange((value + step).coerceIn(range)) }
@@ -150,7 +150,7 @@ fun StepperField(
 @Composable
 private fun RoundKey(t: String, bg: Color, fg: Color, onClick: () -> Unit) {
     Pressable(onClick, Modifier.size(46.dp).gloss(bg, if (bg == Color.White) Ink else bg, radius = 23.dp, elevation = 3.dp)) {
-        Text(t, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = fg)
+        EText(t, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = fg)
     }
 }
 
@@ -200,7 +200,7 @@ fun PadSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit)
 @Composable
 private fun PadKey(t: String, modifier: Modifier, bg: Color = Color(0xFFF1F3F4), fg: Color = Ink, size: Int = 26, onClick: () -> Unit) {
     Pressable(onClick, modifier.height(58.dp).gloss(bg, if (bg == Color(0xFFF1F3F4)) Ink else bg, radius = 18.dp, elevation = 2.dp)) {
-        Text(t, fontSize = size.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
+        EText(t, fontSize = size.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
     }
 }
 
@@ -213,7 +213,7 @@ private fun PadButtons(accent: Color, ok: String, onCancel: () -> Unit, onOk: ()
             EText("Abbrechen", fontWeight = FontWeight.Bold, color = Ink)
         }
         Pressable(onOk, Modifier.gloss(accent, accent, radius = 999.dp).padding(horizontal = 22.dp, vertical = 12.dp)) {
-            Text(ok, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            EText(ok, fontWeight = FontWeight.ExtraBold, color = Color.White)
         }
     }
 }
@@ -246,15 +246,15 @@ fun NumberPadDialog(
         raw = r
     }
     PadSheet(onDismiss) {
-        Text(title, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Muted)
+        EText(title, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Muted)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
-            Text(shown.ifEmpty { if (mode == PadMode.DATE) "TT.MM.JJJJ" else "0" }, fontSize = if (mode == PadMode.DATE) 40.sp else 50.sp,
+            EText(shown.ifEmpty { if (mode == PadMode.DATE) "TT.MM.JJJJ" else "0" }, fontSize = if (mode == PadMode.DATE) 40.sp else 50.sp,
                 fontWeight = FontWeight.ExtraBold, color = if (shown.isEmpty()) Muted.copy(alpha = 0.4f) else lerp(accent, Ink, 0.25f), maxLines = 1)
-            if (unit.isNotEmpty()) { Spacer(Modifier.width(6.dp)); Text(unit, fontSize = 20.sp, color = Muted, modifier = Modifier.padding(bottom = 8.dp)) }
+            if (unit.isNotEmpty()) { Spacer(Modifier.width(6.dp)); EText(unit, fontSize = 20.sp, color = Muted, modifier = Modifier.padding(bottom = 8.dp)) }
         }
         val h = hint(raw)
         val msg = error.ifEmpty { h ?: "" }
-        if (msg.isNotEmpty()) Text(msg, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (error.isNotEmpty()) Red else lerp(accent, Ink, 0.3f),
+        if (msg.isNotEmpty()) EText(msg, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (error.isNotEmpty()) Red else lerp(accent, Ink, 0.3f),
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"),
             listOf(if (mode == PadMode.DECIMAL) "," else "", "0", "⌫"))
@@ -305,7 +305,7 @@ fun TimePadDialog(title: String, hour: Int, minute: Int, accent: Color, onDismis
         val s = "%02d".format(h); l[0] = s[0]; l[1] = s[1]; set(l)
     }
     PadSheet(onDismiss) {
-        Text(title, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Muted)
+        EText(title, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Muted)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             (0..3).forEach { i ->
                 if (i == 2) EText(":", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(horizontal = 4.dp))
@@ -313,7 +313,7 @@ fun TimePadDialog(title: String, hour: Int, minute: Int, accent: Color, onDismis
                 Pressable({ pos = i }, Modifier.padding(horizontal = 3.dp).width(54.dp).height(68.dp)
                     .gloss(if (cur) Color.White else Color(0xFFF1F3F4), accent, radius = 16.dp, elevation = if (cur) 5.dp else 1.dp)
                     .then(if (cur) Modifier.border(2.5.dp, accent, RoundedCornerShape(16.dp)) else Modifier)) {
-                    Text(d.value[i].toString(), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Ink)
+                    EText(d.value[i].toString(), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Ink)
                 }
             }
         }

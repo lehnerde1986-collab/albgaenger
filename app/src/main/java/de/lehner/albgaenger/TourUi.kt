@@ -59,8 +59,8 @@ fun TimeChart(series: List<Pair<Long, Double>>, color: Color, start: Long, end: 
                 }
             })
         Row(Modifier.fillMaxWidth()) {
-            Text(hm(start), fontSize = 11.sp, color = Muted, modifier = Modifier.weight(1f))
-            Text(hm(end), fontSize = 11.sp, color = Muted)
+            EText(hm(start), fontSize = 11.sp, color = Muted, modifier = Modifier.weight(1f))
+            EText(hm(end), fontSize = 11.sp, color = Muted)
         }
     }
 }
@@ -80,8 +80,8 @@ private fun PageFrame(title: String, sub: String, onBack: () -> Unit, content: @
                 Pressable(onBack, Modifier.size(44.dp).gloss(Color.White, Ink, radius = 22.dp)) { EText("‹", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink) }
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text(title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-                    Text(sub, fontSize = 13.sp, color = Muted)
+                    EText(title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                    EText(sub, fontSize = 13.sp, color = Muted)
                 }
             }
             Column(Modifier.graphicsAlpha(a), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
@@ -141,19 +141,19 @@ fun SplitsPage(w: Walk, s: TourStats, prev: Pair<Walk, TourStats?>? = null, onBa
                 }
                 val frac = if (sp.km < 0.99) (0.25f + 0.75f * sp.km.toFloat()) * 0.5f else (0.4f + 0.6f * ((sp.pace - mn + 20) / (mx - mn + 20)).toFloat()).coerceIn(0.2f, 1f)
                 Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (sp.km < 0.99) "%.2f".format(Locale.GERMANY, sp.km) else "${sp.n}", fontSize = 13.sp, color = Muted,
+                    EText(if (sp.km < 0.99) "%.2f".format(Locale.GERMANY, sp.km) else "${sp.n}", fontSize = 13.sp, color = Muted,
                         modifier = Modifier.width(30.dp), textAlign = TextAlign.End, maxLines = 1)
                     Spacer(Modifier.width(8.dp))
                     Box(Modifier.weight(1f).height(18.dp)) {
                         Box(Modifier.fillMaxWidth(frac * g).fillMaxHeight().clip(RoundedCornerShape(9.dp)).background(col), contentAlignment = Alignment.CenterEnd) {
-                            if ((isF || isS) && g > 0.9f) Text(if (isF) "schnellster" else "langsamster", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
+                            if ((isF || isS) && g > 0.9f) EText(if (isF) "schnellster" else "langsamster", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
                                 color = Color.White, maxLines = 1, modifier = Modifier.padding(end = 6.dp))
                         }
                     }
-                    Text(TourStats.mmss(sp.secs), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.width(46.dp), textAlign = TextAlign.End)
-                    if (hasHr) Text(if (sp.hr > 0) "${sp.hr}" else "–", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Red, modifier = Modifier.width(36.dp), textAlign = TextAlign.End)
-                    if (hasCad) Text(if (sp.cad > 0) "${sp.cad}" else "–", fontSize = 13.sp, color = GreenDark, modifier = Modifier.width(44.dp), textAlign = TextAlign.End)
-                    if (hasEl) Text((if (sp.elev > 0) "+" else if (sp.elev < 0) "−" else "") + "${kotlin.math.abs(sp.elev)} m", fontSize = 12.sp, color = YellowDark,
+                    EText(TourStats.mmss(sp.secs), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.width(46.dp), textAlign = TextAlign.End)
+                    if (hasHr) EText(if (sp.hr > 0) "${sp.hr}" else "–", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Red, modifier = Modifier.width(36.dp), textAlign = TextAlign.End)
+                    if (hasCad) EText(if (sp.cad > 0) "${sp.cad}" else "–", fontSize = 13.sp, color = GreenDark, modifier = Modifier.width(44.dp), textAlign = TextAlign.End)
+                    if (hasEl) EText((if (sp.elev > 0) "+" else if (sp.elev < 0) "−" else "") + "${kotlin.math.abs(sp.elev)} m", fontSize = 12.sp, color = YellowDark,
                         modifier = Modifier.width(42.dp), textAlign = TextAlign.End, maxLines = 1)
                 }
             }
@@ -231,7 +231,7 @@ fun HeartPage(store: Store, w: Walk, s: TourStats, onBack: () -> Unit) {
                     val g = grow(300 + i * 120, 700)
                     val pct = secs[i] * 100 / total
                     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(n, fontSize = 14.sp, color = Ink, modifier = Modifier.width(120.dp))
+                        EText(n, fontSize = 14.sp, color = Ink, modifier = Modifier.width(120.dp))
                         Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(Track)) {
                             Box(Modifier.fillMaxWidth((pct / 100f * g).coerceAtLeast(0.01f)).fillMaxHeight().clip(RoundedCornerShape(7.dp)).background(c))
                         }

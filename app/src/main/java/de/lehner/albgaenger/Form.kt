@@ -101,10 +101,10 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EText("Deine Form heute: ", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-            if (f.enoughData) Text(ZoneNames[z], fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ZoneInk[z])
+            if (f.enoughData) EText(ZoneNames[z], fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ZoneInk[z])
             else EText("noch zu wenig Daten", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Muted)
         }
-        Text(if (!f.enoughData) "Nach etwa drei Wochen mit Touren kann die App deine Form einschätzen. Bis dahin: einfach weiter so!" else when (z) {
+        EText(if (!f.enoughData) "Nach etwa drei Wochen mit Touren kann die App deine Form einschätzen. Bis dahin: einfach weiter so!" else when (z) {
             0 -> "Da geht noch mehr! Eine längere Runde bringt deine Fitness nach oben."
             1 -> "Du hältst deine Fitness. Mit ein, zwei Extra-Runden wirst du noch fitter."
             2 -> "Stark – du trainierst richtig gut und wirst fitter. Weiter so!"
@@ -113,7 +113,7 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(30, 90, 365).forEach { r ->
-                Text(if (r == 365) "Jahr" else "$r Tage", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (range == r) Color.White else Ink,
+                EText(if (r == 365) "Jahr" else "$r Tage", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (range == r) Color.White else Ink,
                     modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (range == r) Ink else Track)
                         .then(Modifier.clickableNoRipple { range = r }).padding(horizontal = 12.dp, vertical = 7.dp))
             }
@@ -157,7 +157,7 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
             listOf("Luft nach oben", "halten", "fitter", "sehr viel").forEachIndexed { i, t ->
                 Row(Modifier.weight(1f).clip(RoundedCornerShape(999.dp)).background(ZoneCols[i]).padding(horizontal = 6.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    Text(t, fontSize = 10.sp, color = ZoneInk[i], fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    EText(t, fontSize = 10.sp, color = ZoneInk[i], fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -185,7 +185,7 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
                 drawLine(Color(0xFF00C2A8), Offset(0f, ay), Offset(size.width, ay), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
             }
             Row(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
-                weeks.forEachIndexed { i, w -> Text(if (i == 6) "diese" else "KW ${w.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}", fontSize = 10.sp, color = Muted,
+                weeks.forEachIndexed { i, w -> EText(if (i == 6) "diese" else "KW ${w.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}", fontSize = 10.sp, color = Muted,
                     modifier = Modifier.weight(1f), textAlign = TextAlign.Center) }
             }
         }

@@ -110,15 +110,15 @@ fun MTile(icon: String, col: Color, name: String, value: String, unit: String = 
             Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(InkDark), contentAlignment = Alignment.Center) { LineIcon(icon, col, 17.dp) }
             EText("  $name", fontSize = 13.sp, color = Muted, maxLines = 1, modifier = Modifier.weight(1f))
             badge?.let {
-                Text(it.text, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = it.fg, maxLines = 1,
+                EText(it.text, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = it.fg, maxLines = 1,
                     modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(it.bg).padding(horizontal = 7.dp, vertical = 2.dp))
             }
         }
         Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 6.dp)) {
-            Text(value, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
+            EText(value, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
             if (unit.isNotEmpty()) EText(" $unit", fontSize = 13.sp, color = Muted, maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
         }
-        sentence?.let { Text(it, fontSize = 13.sp, color = Muted, maxLines = 2, lineHeight = 16.sp) }
+        sentence?.let { EText(it, fontSize = 13.sp, color = Muted, maxLines = 2, lineHeight = 16.sp) }
         viz?.let { Spacer(Modifier.height(6.dp)); it() }
     }
 }
@@ -213,7 +213,7 @@ fun TopBar(store: Store, page: Int, onPage: (Int) -> Unit, onMap: () -> Unit, on
         .padding(start = edge() + 8.dp, end = edge() + 8.dp, top = 6.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(today.format(java.time.format.DateTimeFormatter.ofPattern("EEEE · dd.MM.", java.util.Locale.GERMANY)).uppercase(java.util.Locale.GERMANY),
+                EText(today.format(java.time.format.DateTimeFormatter.ofPattern("EEEE · dd.MM.", java.util.Locale.GERMANY)).uppercase(java.util.Locale.GERMANY),
                     fontSize = 11.sp, letterSpacing = 1.5.sp, color = Lila)
                 Row { EText("$hello ", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White); EText("$first!", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Neon) }
             }
@@ -223,7 +223,7 @@ fun TopBar(store: Store, page: Int, onPage: (Int) -> Unit, onMap: () -> Unit, on
                 .clip(RoundedCornerShape(99.dp)).background(if (rec) Alert else Neon).clickable(onClick = onStart).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 if (rec) Box(Modifier.size(8.dp).clip(CircleShape).background(Color.White)) else LineIcon("play", InkDark, 14.dp, stroke = 2.6f)
-                Text(if (rec) " Läuft" else " Start", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (rec) Color.White else InkDark, maxLines = 1)
+                EText(if (rec) " Läuft" else " Start", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (rec) Color.White else InkDark, maxLines = 1)
             }
             Spacer(Modifier.width(8.dp))
             Spacer(Modifier.width(10.dp))
@@ -232,7 +232,7 @@ fun TopBar(store: Store, page: Int, onPage: (Int) -> Unit, onMap: () -> Unit, on
         Row(Modifier.padding(top = 8.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PAGES.forEachIndexed { i, (name, _) ->
                 val on = i == page
-                Text(name, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (on) InkDark else Color.White, maxLines = 1,
+                EText(name, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (on) InkDark else Color.White, maxLines = 1,
                     modifier = Modifier.then(if (on) Modifier.shadow(10.dp, RoundedCornerShape(99.dp), ambientColor = Neon, spotColor = Neon) else Modifier)
                         .clip(RoundedCornerShape(99.dp)).background(if (on) Neon else Color.White.copy(alpha = 0.12f)).clickable { onPage(i) }
                         .padding(horizontal = 13.dp, vertical = 6.dp))

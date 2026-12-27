@@ -149,7 +149,7 @@ fun BioAgeSection(store: Store, walks: List<Walk>) {
     val i = inputs
     if (i == null) { Card { EText("Wird berechnet …", fontSize = 14.sp, color = Muted) }; return }
     if (hist.isEmpty()) {
-        Card { Text(if (store.profileAge !in 10..99) "Trag unter Ich im Profil dein Geburtsjahr bzw. Alter ein." else "Für das Bio-Alter braucht die App erst ein paar Tage mit Schritten, Puls oder Schlaf.", fontSize = 14.sp, color = Ink) }
+        Card { EText(if (store.profileAge !in 10..99) "Trag unter Ich im Profil dein Geburtsjahr bzw. Alter ein." else "Für das Bio-Alter braucht die App erst ein paar Tage mit Schritten, Puls oder Schlaf.", fontSize = 14.sp, color = Ink) }
         return
     }
     val now = hist.last().second
@@ -163,7 +163,7 @@ fun BioAgeSection(store: Store, walks: List<Walk>) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf((now - week) to "diese Woche", (now - start) to "seit Start").forEach { (d, t) ->
-                Text((if (d <= 0) "▼ " else "▲ ") + "%.1f %s".format(Locale.GERMANY, abs(d), t), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
+                EText((if (d <= 0) "▼ " else "▲ ") + "%.1f %s".format(Locale.GERMANY, abs(d), t), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
                     color = Color.White, modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (d <= 0) Blue else Red).padding(horizontal = 10.dp, vertical = 6.dp))
             }
         }
@@ -173,7 +173,7 @@ fun BioAgeSection(store: Store, walks: List<Walk>) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EText("Verlauf", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
             listOf(7 to "Woche", 30 to "Monat", 365 to "Jahr").forEach { (r, n) ->
-                Text(n, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (range == r) Color.White else Ink,
+                EText(n, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (range == r) Color.White else Ink,
                     modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(999.dp)).background(if (range == r) Ink else Track).clickable { range = r }.padding(horizontal = 11.dp, vertical = 7.dp))
             }
         }
@@ -200,7 +200,7 @@ fun BioAgeSection(store: Store, walks: List<Walk>) {
             LaunchedEffect(Unit) { kotlinx.coroutines.delay(150L + k * 100); g.animateTo(1f, tween(700)) }
             Column(Modifier.padding(top = 10.dp)) {
                 Row {
-                    Text(b.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
+                    EText(b.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
                     EText("%+.1f J".format(Locale.GERMANY, b.years), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (b.years <= 0) BlueDark else Red)
                 }
                 Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(14.dp).clip(RoundedCornerShape(7.dp)).background(Track)) {
@@ -211,7 +211,7 @@ fun BioAgeSection(store: Store, walks: List<Walk>) {
                     }
                     Box(Modifier.align(Alignment.Center).width(2.dp).fillMaxHeight().background(Ink))
                 }
-                Text(b.note, fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 2.dp))
+                EText(b.note, fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 2.dp))
             }
         }
         if (f.none { it.name.startsWith("Ausdauer") }) EText("Ausdauer (VO2max) fehlt noch – sie kommt dazu, sobald die Uhr sie an Health Connect schickt.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 10.dp))
