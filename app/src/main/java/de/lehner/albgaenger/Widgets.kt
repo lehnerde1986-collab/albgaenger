@@ -59,6 +59,8 @@ class StepsWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         try { TrainingReminder.check(applicationContext, store) } catch (_: Exception) { }
         try { Sleep.refresh(applicationContext, store) } catch (_: Exception) { }
         try { Form.refresh(applicationContext, store) } catch (_: Exception) { }
+        try { Hrv.load(applicationContext, store) } catch (_: Exception) { }
+        try { CheckIn.maybe(applicationContext, store) } catch (_: Exception) { }
         return Result.success()
     }
 

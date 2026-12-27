@@ -245,3 +245,33 @@ fun LivePulse(store: Store) {
         }
     } }
 }
+
+
+/** Check-in-Karte auf Heute: letzte Auswertung des Tages mit Ampel. */
+@Composable
+fun CheckInCard() {
+    val c = LocalContext.current
+    val r = remember(CheckIn.tick) { CheckIn.last(c) } ?: return
+    val col = when (r.amp) { 'r' -> FPink; 'y' -> Neon; else -> Color(0xFF7BD88F) }
+    val amps = remember(CheckIn.tick) { CheckIn.ampsToday(c) }
+    NightCard(col) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("CHECK-IN · ${r.kind.uppercase()} · " + java.time.Instant.ofEpochMilli(r.time).atZone(ZoneId.systemDefault()).toLocalTime().let { "%d:%02d".format(it.hour, it.minute) },
+                fontSize = 11.sp, letterSpacing = 1.sp, color = FLila, modifier = Modifier.weight(1f))
+            (0 until 2).forEach { i ->
+                val a = amps.getOrNull(i)
+                Box(Modifier.padding(start = 4.dp).size(10.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(when (a) { 'r' -> FPink; 'y' -> Neon; 'g' -> Color(0xFF7BD88F); else -> Color.White.copy(alpha = 0.25f) }))
+            }
+        }
+        Text(r.title.replace(Regex(" [🟢🟡🔴]$"), ""), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 23.sp, modifier = Modifier.padding(top = 6.dp))
+        r.lines.forEach { Text(it, fontSize = 13.sp, color = FLila, lineHeight = 18.sp, modifier = Modifier.padding(top = 3.dp)) }
+        r.rows.forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                Text("${row.icon} ${row.name}", fontSize = 14.sp, color = Color.White, modifier = Modifier.weight(1f))
+                Text(row.value, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = when (row.amp) { 'r' -> FPink; 'y' -> Neon; else -> Color(0xFF7BD88F) })
+            }
+        }
+        Text("💡 " + r.tip, fontSize = 13.sp, color = FLila, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
+    }
+}
