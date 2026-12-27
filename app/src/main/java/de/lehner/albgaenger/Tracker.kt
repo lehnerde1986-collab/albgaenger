@@ -199,7 +199,13 @@ class TrackService : Service(), android.hardware.SensorEventListener {
                 if (prev != null && d < 5.0) return@forEach        // Zittern im Stand ignorieren
                 if (prev != null) {
                     meters += d; lastMoveAt = System.currentTimeMillis(); stillAt = 0L
-                    announcer?.update(meters, (System.currentTimeMillis() - since - pausedTotal) / 1000)
+                    val secs = (System.currentTimeMillis() - since - pausedTotal) / 1000
+                    announcer?.update(meters, secs)
+                    // Ausflugsziel in der Nähe? Dann Stempel ansagen
+                    Places.pois.firstOrNull { haversine(it.lat to it.lon, p) <= it.radiusM && announcer?.saidStamp(it.name) == false }?.let { poi ->
+                        val visits = try { Progress(Store(this@TrackService), Store(this@TrackService).walks(), withPoints = false).visits[poi.name] ?: 0 } catch (_: Exception) { 0 }
+                        announcer?.stamp(poi, meters, secs, visits)
+                    }
                 }
                 last = p
                 file?.appendText("%.6f,%.6f,%d,%s;".format(java.util.Locale.US, p.first, p.second, l.time, if (l.hasAltitude()) "%.1f".format(java.util.Locale.US, l.altitude) else ""))

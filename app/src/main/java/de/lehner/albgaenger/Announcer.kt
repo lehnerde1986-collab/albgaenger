@@ -49,6 +49,25 @@ class Announcer(private val c: Context) {
         tts = if (engine != null) TextToSpeech(c, listener, engine) else TextToSpeech(c, listener)
     }
 
+    private val stampsSaid = HashSet<String>()
+    fun saidStamp(n: String) = n in stampsSaid
+
+    /** Ausflugsziel erreicht: Stempel feiern, Strecke bis hierher nennen, loben. */
+    fun stamp(poi: Poi, meters: Double, movingSecs: Long, before: Int) {
+        if (!stampsSaid.add(poi.name)) return
+        CoroutineScope(Dispatchers.Default).launch {
+            val km = meters / 1000
+            val parts = mutableListOf(
+                if (before == 0) "Glückwunsch! Du hast ${poi.name} erreicht." else "${poi.name} erreicht!",
+                if (before == 0) "Neuer Stempel für dein Gipfelbuch – die Münze gehört dir!" else "Schon zum ${before + 1}. Mal hier – dafür gibt's einen Stern mehr auf deinem Stempel.",
+                "Bis hierher ${dist(km)} in ${dur(movingSecs)}.",
+            )
+            HrSensor.live()?.let { parts += "Puls $it." }
+            parts += listOf("Stark gemacht, weiter so!", "Klasse, das hast du dir verdient!", "Super Leistung – genieß den Moment!", "Wahnsinn, du bist richtig gut unterwegs!")[(poi.name.length + before) % 4]
+            speak(parts)
+        }
+    }
+
     /** Nach einem Neustart der Aufzeichnung (z. B. Update): bisherige Kilometer nicht nochmal ansagen. */
     fun resumeAt(meters: Double, movingSecs: Long) { done = (meters / 1000).toInt(); lastKmSecs = movingSecs }
 
