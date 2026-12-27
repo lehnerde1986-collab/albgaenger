@@ -174,7 +174,9 @@ object HrLog {
     fun nightRest(c: Context, d: java.time.LocalDate): Long? {
         val n = night(c, d).map { it.second }
         if (n.size < 30) return null
-        return n.windowed(5).minOf { it.average() }.toLong().takeIf { it in 35..110 }
+        // robust: 10-%-Wert der Nacht-Minuten (einzelne Aussetzer/Fehlmessungen zählen nicht)
+        val s = n.filter { it >= 38 }.sorted().takeIf { it.size >= 30 } ?: return null
+        return s.subList(0, maxOf(5, s.size / 10)).average().toLong().takeIf { it in 38..110 }
     }
     /** HRV der Nacht aus den eigenen Schlag-Abständen (Mittel der Minutenwerte). */
     fun nightHrv(c: Context, d: java.time.LocalDate): Double? =

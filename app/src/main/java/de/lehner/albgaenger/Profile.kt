@@ -220,30 +220,7 @@ fun ProfileDialog(store: Store, onDone: () -> Unit, onDismiss: () -> Unit) {
     }
 }
 
-/** Wiegetag: direkt das eigene Zahlenfeld, darüber gleich die Veränderung zur letzten Messung. */
-@Composable
-fun WeightDialog(store: Store, onDone: () -> Unit, onDismiss: () -> Unit) {
-    var err by remember { mutableStateOf("") }
-    val last = store.weights.lastOrNull()?.kg
-    NumberPadDialog(
-        "Wiegetag – wie viel wiegst du heute?", "", "kg", Green, mode = PadMode.DECIMAL, maxLen = 5, error = err,
-        hint = { r ->
-            val v = num(r)
-            if (v == null || last == null || v < 30) null else {
-                val d = v - last
-                when {
-                    d < -0.05 -> "%.1f kg zur letzten Messung – stark!".format(Locale.GERMANY, d)
-                    d > 0.05 -> "+%.1f kg zur letzten Messung".format(Locale.GERMANY, d)
-                    else -> "Gleich wie bei der letzten Messung"
-                }
-            }
-        },
-        onDismiss = onDismiss,
-    ) { v ->
-        val n = num(v)
-        if (n == null || n < 30 || n > 300) err = "Bitte ein Gewicht in kg eingeben, z. B. 120,1" else { store.addWeight(n); onDone() }
-    }
-}
+
 
 // ---------------------------------------------------------------- Gewicht & Kalorien
 

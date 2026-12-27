@@ -64,25 +64,7 @@ fun ScoreRing(score: Int, size: androidx.compose.ui.unit.Dp, stroke: androidx.co
     }
 }
 
-/** Kachel „Schlaf letzte Nacht“ auf Heute – mit kleinem Ring; Mond hüpft rein, wenn das Ziel erreicht ist. */
-@Composable
-fun SleepTile(modifier: Modifier, onOpen: () -> Unit) {
-    val c = LocalContext.current
-    var tick by remember { mutableIntStateOf(0) }
-    val night = remember(tick) { Sleep.nights(c).lastOrNull()?.takeIf { it.date >= LocalDate.now().minusDays(1) } }
-    val all = remember(tick) { Sleep.nights(c) }
-    LaunchedEffect(Unit) { if (Sleep.refresh(c, Store(c))) tick++ }
-    val moon = remember { Animatable(0f) }
-    LaunchedEffect(night) { if (night != null && Sleep.inGoal(night)) { kotlinx.coroutines.delay(400); moon.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.35f, stiffness = 120f)) } }
-    Box(modifier.clip(RoundedCornerShape(22.dp)).clickable { onOpen() }) {
-        Tile(night?.let { hhmm(it.asleep) } ?: "–", night?.let { "Schlaf · " + Sleep.scoreText(Sleep.score(it, all)) + " ›" } ?: "Schlaf letzte Nacht", SleepTint, SleepInk, Modifier.fillMaxWidth())
-        if (night != null) Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) {
-            ScoreRing(Sleep.score(night, all), 34.dp, 4.dp)
-            if (Sleep.inGoal(night)) Text("🌙", fontSize = 18.sp, modifier = Modifier.offset(x = (-26).dp, y = (-2).dp)
-                .graphicsLayer { translationY = (1 - moon.value) * 60f; alpha = moon.value.coerceIn(0f, 1f); rotationZ = (1 - moon.value) * -90f })
-        }
-    }
-}
+
 
 /** Seite zu einer Nacht: Wert, Phasen, Aufwachen, Puls, Sauerstoff. */
 @Composable

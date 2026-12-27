@@ -237,24 +237,7 @@ private fun NowAndTrend(m: Metric, p: Period, today: LocalDate) {
     MetricBars(m, remember(m, p, today) { buckets(m, p, n, today) }, if (p == Period.DAY || m.avg) m.goal else null)
 }
 
-/** Kompakte Karte für die Chips oben (Variante A). */
-@Composable
-fun MetricQuickCard(key: String, store: Store, walks: List<Walk>) {
-    val c = LocalContext.current
-    val m = remember(walks, StepsLive.tick) { Metrics.build(c, store, walks) }[key] ?: return
-    var p by remember { mutableStateOf(Period.WEEK) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg)
-        .padding(14.dp).animateContentSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(m.title, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
-            Text("Alle Details ›", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = BlueDark,
-                modifier = Modifier.clip(RoundedCornerShape(99.dp)).clickable { MetricNav.open = key }.padding(6.dp))
-        }
-        Spacer(Modifier.height(6.dp))
-        Seg(p) { p = it }
-        NowAndTrend(m, p, LocalDate.now())
-    }
-}
+
 
 /** Volle Detailseite: Jetzt, Verlauf, Vergleich, Rekorde, wie wird gerechnet. */
 @Composable

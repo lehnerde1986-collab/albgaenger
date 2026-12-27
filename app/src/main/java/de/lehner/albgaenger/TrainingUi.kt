@@ -581,7 +581,9 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
     LaunchedEffect(Unit) {
         val h = Health(c, store)
         try { Form.refresh(c, store) } catch (_: Exception) { }
-        rest = try { h.restingHeartRate(35).ifEmpty { h.dailyMinHeartRate(35) } } catch (_: Exception) { emptyMap() }
+        val hc = try { h.restingHeartRate(35).ifEmpty { h.dailyMinHeartRate(35) } } catch (_: Exception) { emptyMap() }
+        // eigene Nachtwerte vom Band gewinnen (genauer als ein einzelner Tiefstwert)
+        rest = hc + kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { (0..34).mapNotNull { d -> today.minusDays(d.toLong()).let { day -> HrLog.nightRest(c, day)?.let { day to it } } }.toMap() }
         while (true) { hrNow = try { h.hrToday().lastOrNull()?.second } catch (_: Exception) { null }; kotlinx.coroutines.delay(60_000) }
     }
     // Live-Puls vom Band, solange die App im Vordergrund ist
@@ -694,6 +696,10 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
+            // Details direkt unter der angetippten Kachel aufklappen
+            val keys = row.map { it.key }
+            androidx.compose.animation.AnimatedVisibility(expand == "form" && "form" in keys) { TagesformCard(store) }
+            androidx.compose.animation.AnimatedVisibility(expand == "pulse" && "pulse" in keys) { PulseCard(store) }
         }
         // Feiern: HRV mehrere Nächte über normal
         val hs = remember(Hrv.data) { Hrv.streakAbove() }
@@ -702,8 +708,7 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFDDF5E2))
                 .border(1.dp, Good, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp))
     androidx.compose.animation.AnimatedVisibility(expand == "streak") { StreakQuickCard(store, walks) }
-    androidx.compose.animation.AnimatedVisibility(expand == "form") { TagesformCard(store) }
-    androidx.compose.animation.AnimatedVisibility(expand == "pulse") { PulseCard(store) }
+
     }
 }
 
@@ -753,11 +758,4 @@ fun BentoSmall(cell: Cell, modifier: Modifier, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun HeroChip(text: String, color: Color, on: Boolean = false, onClick: () -> Unit) {
-    val c = LocalContext.current
-    Box(Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) color.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.14f))
-        .clickable { Haptics.tick(c); onClick() }.padding(horizontal = 11.dp, vertical = 8.dp)) {
-        Text(text, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = color)
-    }
-}
+

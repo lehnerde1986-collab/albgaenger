@@ -135,50 +135,7 @@ object BioAge {
 
 private val BInk = Color(0xFF1E2A33)
 
-/** Karte auf „Heute“: Bio-Alter, Veränderung in 14 Tagen und kleine Kurve. */
-@Composable
-fun BioAgeCard(store: Store, walks: List<Walk>, onOpen: () -> Unit) {
-    val c = LocalContext.current
-    var hist by remember { mutableStateOf(BioAge.cached(c)) }
-    LaunchedEffect(walks) {
-        val i = BioAge.load(c, store, walks)
-        val h = withContext(Dispatchers.Default) { BioAge.history(i, 30) }
-        if (h.isNotEmpty()) { hist = h; BioAge.save(c, h) }
-    }
-    val last = hist.takeLast(14)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(CardBg).clickable { onOpen() }.padding(horizontal = 18.dp, vertical = 14.dp)) {
-        if (last.isEmpty()) {
-            Text("Bio-Alter", fontSize = 13.sp, color = Muted)
-            Text(if (store.profileAge !in 10..99) "Trag im Profil dein Alter ein, dann rechnet die App dein Bio-Alter aus."
-                else "Wird berechnet, sobald ein paar Tage Schritte, Puls und Schlaf da sind.", fontSize = 14.sp, color = Ink)
-            return@Column
-        }
-        val now = last.last().second; val then = last.first().second; val diff = now - then
-        val g = remember { Animatable(0f) }
-        LaunchedEffect(Unit) { g.animateTo(1f, tween(1200)) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                Text("Bio-Alter ›", fontSize = 13.sp, color = Muted)
-                Text("%.1f".format(Locale.GERMANY, now), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Blue)
-                Text((if (diff <= 0) "▼ " else "▲ ") + "%.1f".format(Locale.GERMANY, abs(diff)) + " in ${last.size} Tagen", fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold, color = if (diff <= 0) BlueDark else Red)
-                Text("echt ${store.profileAge}", fontSize = 12.sp, color = Muted)
-            }
-            Spacer(Modifier.width(12.dp))
-            Canvas(Modifier.weight(1f).height(64.dp)) {
-                if (last.size < 2) return@Canvas
-                val lo = last.minOf { it.second } - 0.2; val hi = last.maxOf { it.second } + 0.2
-                fun y(v: Double) = (size.height * (1 - (v - lo) / (hi - lo))).toFloat()
-                val p = smoothPath(last.mapIndexed { k, (_, v) -> Offset(size.width * k / (last.size - 1), y(v)) })
-                clipRect(right = size.width * g.value) { drawPath(p, androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(ChartStart, ChartEnd)), style = Stroke(3.5f.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
-                if (g.value > 0.98f) {
-                    val e = Offset(size.width, y(now))
-                    drawCircle(BInk, 7.dp.toPx(), e); drawCircle(Neon, 5.dp.toPx(), e)
-                }
-            }
-        }
-    }
-}
+
 
 /** Ausführliche Seite in der Statistik. */
 @Composable

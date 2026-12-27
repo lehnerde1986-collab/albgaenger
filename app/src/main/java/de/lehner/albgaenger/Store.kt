@@ -80,6 +80,14 @@ object Points {
 }
 
 class Store(val context: Context) {
+    companion object {
+        /** Gelesene Listen nur neu einlesen, wenn sich der gespeicherte Text geändert hat (spart viel Rechenzeit). */
+        private val cache = HashMap<String, Pair<String, Any>>()
+        @Suppress("UNCHECKED_CAST")
+        private fun <T : Any> parsed(key: String, raw: String, parse: (String) -> T): T = synchronized(cache) {
+            cache[key]?.takeIf { it.first == raw }?.second as T? ?: parse(raw).also { cache[key] = raw to it }
+        }
+    }
     private val prefs = context.getSharedPreferences("albgaenger", Context.MODE_PRIVATE)
     private val routeDir = File(context.filesDir, "routes").apply { mkdirs() }
 
@@ -118,9 +126,8 @@ class Store(val context: Context) {
 
     /** Schritte pro Tag (JJJJ-MM-TT), Uhr und Handy minutengenau abgeglichen. */
     var dailySteps: Map<String, Long>
-        get() {
-            val o = JSONObject(prefs.getString("dailySteps", "{}") ?: "{}")
-            return o.keys().asSequence().associateWith { o.getLong(it) }
+        get() = parsed("dailySteps", prefs.getString("dailySteps", "{}") ?: "{}") { raw ->
+            val o = JSONObject(raw); o.keys().asSequence().associateWith { o.getLong(it) }
         }
         set(v) {
             val o = JSONObject()
@@ -162,9 +169,9 @@ class Store(val context: Context) {
     val photoFile = File(context.filesDir, "profil.jpg")
 
     var weights: List<Weight>
-        get() {
-            val a = JSONArray(prefs.getString("weights", "[]"))
-            return (0 until a.length()).map { val o = a.getJSONObject(it); Weight(o.getLong("t"), o.getDouble("kg")) }.sortedBy { it.time }
+        get() = parsed("weights", prefs.getString("weights", "[]") ?: "[]") { raw ->
+            val a = JSONArray(raw)
+            (0 until a.length()).map { val o = a.getJSONObject(it); Weight(o.getLong("t"), o.getDouble("kg")) }.sortedBy { it.time }
         }
         set(v) {
             val a = JSONArray()
@@ -270,7 +277,8 @@ class Store(val context: Context) {
     fun skip(id: String) = prefs.edit().putStringSet("skipped", (prefs.getStringSet("skipped", emptySet()) ?: emptySet()) + id).apply()
     fun isSkipped(id: String) = prefs.getStringSet("skipped", emptySet())?.contains(id) == true
 
-    fun walks(): List<Walk> {
+    fun walks(): List<Walk> = parsed("walks", (prefs.getString("walks", "[]") ?: "[]") + "|" + (prefs.getString("strollerRanges", "") ?: "")) { walksParse() }
+    private fun walksParse(): List<Walk> {
         val arr = JSONArray(prefs.getString("walks", "[]"))
         val ranges = strollerRanges()
         return (0 until arr.length()).map { Walk.fromJson(arr.getJSONObject(it)) }.map { w ->

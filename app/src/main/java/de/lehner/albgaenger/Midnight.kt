@@ -159,13 +159,7 @@ fun ProgressLine(frac: Float, col: Color = Neon) {
     }
 }
 
-/** Breite Kachel für eine Zeile Inhalt (Check-in, Live-Puls …). */
-@Composable
-fun MWide(modifier: Modifier = Modifier, border: Color = Color(0xFFE3E8EC), onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(22.dp)
-    Column(modifier.fillMaxWidth().shadow(3.dp, shape).clip(shape).background(Color.White).border(1.dp, border, shape)
-        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(14.dp), content = content)
-}
+
 
 // ---------------------------------------------------------------- Belastung (7 Tage gegen deine 6-Wochen-Basis)
 
@@ -247,21 +241,6 @@ fun TopBar(store: Store, page: Int, onPage: (Int) -> Unit, onMap: () -> Unit, on
     }
 }
 
-/** Großer Neon-Startknopf unten in der Mitte. */
-@Composable
-fun StartFab(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(modifier.size(70.dp).shadow(22.dp, CircleShape, ambientColor = Neon, spotColor = Neon).clip(CircleShape).background(Neon).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center) { LineIcon("play", InkDark, 28.dp, stroke = 2.6f) }
-}
 
-/** Hintergrund der ganzen App. */
-@Composable
-fun MidnightBackdrop() {
-    Canvas(Modifier.fillMaxSize()) {
-        drawRect(MidBg)
-        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(MidBg2, Color.Transparent), Offset(size.width * 0.15f, size.height * 0.05f), size.width * 0.9f),
-            size.width * 0.9f, Offset(size.width * 0.15f, size.height * 0.05f))
-        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFF14324A), Color.Transparent), Offset(size.width, size.height * 0.6f), size.width * 0.8f),
-            size.width * 0.8f, Offset(size.width, size.height * 0.6f))
-    }
-}
+
+

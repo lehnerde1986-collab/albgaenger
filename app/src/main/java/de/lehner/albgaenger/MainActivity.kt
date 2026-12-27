@@ -94,9 +94,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.contracts.ExerciseRouteRequestContract
 import kotlinx.coroutines.launch
-import org.osmdroid.util.BoundingBox
-import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.MapView
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -382,9 +379,14 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                 }
             } else {
                 androidx.activity.compose.BackHandler { tab = PAGES[lastPage].second }
-                Box(Modifier.fillMaxSize().padding(top = 48.dp)) { tabContent(tab) }
-                Text("‹ zurück", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = InkDark,
-                    modifier = Modifier.padding(start = 12.dp, top = 8.dp).clip(RoundedCornerShape(99.dp)).background(Neon).clickable { tab = PAGES[lastPage].second }.padding(horizontal = 14.dp, vertical = 6.dp))
+                // Eigene Zeile für den Zurück-Knopf: der Inhalt scrollt nicht mehr darunter durch
+                Column(Modifier.fillMaxSize()) {
+                    Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 6.dp, bottom = 6.dp)) {
+                        Text("‹ zurück", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = InkDark,
+                            modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { tab = PAGES[lastPage].second }.padding(horizontal = 14.dp, vertical = 6.dp))
+                    }
+                    Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) { tabContent(tab) }
+                }
             }
             val u = update
             if (u != null && tab != 3 && dlProgress < 0) {
@@ -746,7 +748,7 @@ fun TourRow(store: Store, w: Walk, wins: List<TourWin>, open: Boolean, onToggle:
             }
         }
         if (open) {
-            val route = remember(w.id, w.hasRoute) { store.route(w.id).map { GeoPoint(it.first, it.second) } }
+            val route = remember(w.id, w.hasRoute) { store.route(w.id) }
             if (route.size > 1) {
                 Spacer(Modifier.height(10.dp))
                 Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(18.dp))) {
@@ -1008,48 +1010,7 @@ fun Card(bg: Color = CardBg, content: @Composable () -> Unit) {
         .border(1.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(32.dp)).padding(horizontal = 20.dp, vertical = 18.dp)) { content() }
 }
 
-/** Schwebende Navigationsleiste: der aktive Reiter als farbige Pille, die anderen als bunte Symbole. */
-@Composable
-fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
-    // Jeder Reiter hat seine eigene Farbe (L1 · Farb-Pille)
-    val items = listOf(
-        Triple("Heute", Color(0xFF00A396), 5), Triple("Wiegen", Color(0xFFFF4FB0), 7),
-        Triple("Training", Color(0xFF8E44FF), 6), Triple("Statistik", Color(0xFFFF8A3D), 4),
-        Triple("Ich", Color(0xFF2E9BFF), 3),
-    )
-    // Karte und Abzeichen erreicht man über „Heute“, Aktivitäten über die Statistik
-    val sel = when (tab) { 0, 2 -> 5; 1 -> 4; else -> tab }
-    val navCtx = LocalContext.current
-    Row(
-        modifier.navigationBarsPadding().padding(start = edge(), end = edge(), bottom = 16.dp).fillMaxWidth().height(72.dp)
-            .shadow(18.dp, RoundedCornerShape(999.dp), ambientColor = Color(0xFF141A3C), spotColor = Color(0xFF141A3C)).clip(RoundedCornerShape(999.dp))
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xB0262C5C), Color(0xA6421E78))))
-            .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Neon.copy(alpha = 0.35f))), RoundedCornerShape(999.dp))
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        items.forEach { (label, col, i) ->
-            val on = sel == i
-            val w by androidx.compose.animation.core.animateFloatAsState(if (on) 1.7f else 1f, label = "nav")
-            Box(Modifier.weight(w).fillMaxHeight().clip(RoundedCornerShape(999.dp)).clickable { Haptics.tick(navCtx); onTab(i) },
-                contentAlignment = Alignment.Center) {
-                Row(
-                    Modifier.then(if (on) Modifier.shadow(14.dp, RoundedCornerShape(999.dp), ambientColor = Neon, spotColor = Neon) else Modifier)
-                        .clip(RoundedCornerShape(999.dp)).background(if (on) Neon else Color.Transparent)
-                        .padding(horizontal = if (on) 14.dp else 8.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val tint = if (on) Ink else androidx.compose.ui.graphics.lerp(col, Color.White, 0.25f)
-                    NavIcon(i, if (on) 22.dp else 26.dp, tint)
-                    if (on) {
-                        Spacer(Modifier.width(6.dp))
-                        Text(label, color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 1)
-                    }
-                }
-            }
-        }
-    }
-}
+
 
 @Composable
 private fun NavIcon(i: Int, size: androidx.compose.ui.unit.Dp, tint: Color) {
@@ -1073,13 +1034,7 @@ fun TrendIcon(size: androidx.compose.ui.unit.Dp, color: Color) {
     }
 }
 
-@Composable
-fun Chip(content: @Composable () -> Unit) {
-    Row(
-        Modifier.clip(RoundedCornerShape(999.dp)).background(CardBg).padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) { content() }
-}
+
 
 /**
  * Kachel im Glanz-Look: weicher Farbverlauf, heller Lichtstreifen oben, feiner weißer Rand und leichter Schatten.
@@ -1113,17 +1068,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit) {
     GlowButton(text, onClick = onClick)
 }
 
-/** Level-Fortschritt auf der Karte, in Blau, mit Profilbild. */
-@Composable
-fun GoogleBar(progress: Float, store: Store, tick: Int) {
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(28.dp)) {
-        val f = progress.coerceIn(0f, 1f)
-        Box(Modifier.align(Alignment.CenterStart).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(Track)) {
-            Box(Modifier.fillMaxWidth(f.coerceAtLeast(0.02f)).height(8.dp).clip(RoundedCornerShape(99.dp)).background(Blue))
-        }
-        Box(Modifier.offset(x = (maxWidth - 28.dp) * f)) { Avatar(store, 28.dp, tick = tick) }
-    }
-}
+
 
 private val dayFmt = DateTimeFormatter.ofPattern("EEE, d. MMM · HH:mm", Locale.GERMANY)
 
@@ -1587,19 +1532,7 @@ fun ChestArt(modifier: Modifier, open: Boolean, ready: Boolean) {
 }
 
 
-/** Zwei kleine Fußabdrücke als Zeichen für die Serie (Tage am Stück). */
-@Composable
-fun Footprints(modifier: Modifier) {
-    Canvas(modifier) {
-        val w = size.width; val h = size.height
-        fun foot(cx: Float, cy: Float, c: Color) {
-            drawOval(c, Offset(cx - w * 0.13f, cy - h * 0.2f), androidx.compose.ui.geometry.Size(w * 0.26f, h * 0.36f))
-            drawCircle(c, w * 0.07f, Offset(cx, cy + h * 0.26f))
-        }
-        foot(w * 0.3f, h * 0.55f, Red)
-        foot(w * 0.7f, h * 0.35f, Color(0xFF8E44FF))
-    }
-}
+
 
 /** Die vergangenen Wochen mit ihren Quests und ob die Truhe geöffnet wurde. */
 @Composable
@@ -1700,41 +1633,7 @@ fun GoalsCard(store: Store) {
 }
 
 
-/**
- * Aufklappbarer Bereich: Kopfzeile mit Farbpunkt, Titel, kurzer Info und dem Aufklapp-Pfeil im grauen Kästchen.
- * Klappt weich auf und zu, der Pfeil dreht sich mit.
- */
-@Composable
-fun Section(title: String, color: Color, info: String, startOpen: Boolean = false, content: @Composable () -> Unit) {
-    var open by androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(startOpen) }
-    val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, tween(300), label = "pfeil")
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color.White.copy(alpha = if (open) 0.55f else 0.85f))) {
-        Row(
-            Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(12.dp).clip(CircleShape).background(color))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-                Text(info, fontSize = 13.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(Track), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(12.dp).rotate(turn)) {
-                    val p = Path().apply { moveTo(0f, size.height * 0.3f); lineTo(size.width / 2, size.height * 0.75f); lineTo(size.width, size.height * 0.3f) }
-                    drawPath(p, Ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
-                }
-            }
-        }
-        AnimatedVisibility(
-            open,
-            enter = androidx.compose.animation.expandVertically(tween(350)) + fadeIn(tween(350)),
-            exit = androidx.compose.animation.shrinkVertically(tween(300)) + androidx.compose.animation.fadeOut(tween(200)),
-        ) {
-            Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
-        }
-    }
-}
+
 
 /** Startpunkt als lesbare Adresse (Straße, Ort). */
 @Suppress("DEPRECATION")
@@ -1752,7 +1651,7 @@ fun addressOf(context: android.content.Context, p: Pair<Double, Double>): String
 @Composable
 fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, startKm: Boolean = false, onStroller: (String, Int) -> Unit, onRoute: (String) -> Unit) {
     androidx.activity.compose.BackHandler { onClose() }
-    val route = remember(w.id, w.hasRoute) { store.route(w.id).map { GeoPoint(it.first, it.second) } }
+    val route = remember(w.id, w.hasRoute) { store.route(w.id) }
     val zone = ZoneId.systemDefault()
     val st = Instant.ofEpochMilli(w.start).atZone(zone)
     val en = Instant.ofEpochMilli(w.end).atZone(zone)
@@ -1865,26 +1764,7 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, startKm: Boolean 
 /** Karte ohne Kästen? Beim Start der App immer aus. */
 object MapUi { var mapOnly by androidx.compose.runtime.mutableStateOf(false) }
 
-/** Fitness-Symbol: Ring in den vier Google-Farben mit Herzschlag-Linie. */
-@Composable
-fun PulseRing(size: androidx.compose.ui.unit.Dp) {
-    androidx.compose.foundation.Canvas(Modifier.size(size)) {
-        val u = this.size.width / 24f
-        val sw = 2.6f * u
-        val r = 10f * u
-        val tl = androidx.compose.ui.geometry.Offset(12f * u - r, 12f * u - r)
-        val sz = androidx.compose.ui.geometry.Size(2 * r, 2 * r)
-        listOf(0xFF00A396, 0xFFE8336A, 0xFFD4EC00, 0xFF00C2A8).forEachIndexed { i, c ->
-            drawArc(Color(c), -90f + 8f + i * 90f, 74f, false, tl, sz,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-        }
-        val pts = listOf(5f to 12.5f, 8.5f to 12.5f, 10f to 9f, 12f to 15.5f, 14f to 10.5f, 15.3f to 12.5f, 19f to 12.5f)
-        val p = androidx.compose.ui.graphics.Path()
-        pts.forEachIndexed { i, (x, y) -> if (i == 0) p.moveTo(x * u, y * u) else p.lineTo(x * u, y * u) }
-        drawPath(p, Ink, style = androidx.compose.ui.graphics.drawscope.Stroke(1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round,
-            join = androidx.compose.ui.graphics.StrokeJoin.Round))
-    }
-}
+
 
 /** Hantel-Symbol für den Reiter Training. */
 @Composable
@@ -1910,21 +1790,7 @@ fun Chevron() {
     }
 }
 
-/** Eine Zeile in einer Liste wie bei den Handy-Einstellungen. */
-@Composable
-fun MenuRow(icon: String, bg: Color, title: String, info: String, last: Boolean = false, onClick: () -> Unit) {
-    val mc = LocalContext.current
-    Column {
-        Row(Modifier.fillMaxWidth().clickable { Haptics.tick(mc); onClick() }.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(bg), contentAlignment = Alignment.Center) { Text(icon, fontSize = 18.sp) }
-            Spacer(Modifier.width(12.dp))
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (info.isNotEmpty()) Text(info, fontSize = 13.sp, color = Muted, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp))
-            Chevron()
-        }
-        if (!last) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFF1F3F4)))
-    }
-}
+
 
 /** Unterseite mit Zurück-Pfeil, gleitet von rechts herein. */
 @Composable

@@ -224,27 +224,7 @@ fun PulseCard(store: Store) {
     }
 }
 
-/** Live-Puls während der Aufnahme (Bluetooth), mit Zonen-Balken. */
-@Composable
-fun LivePulse(store: Store) {
-    val bpm = HrSensor.live() ?: return
-    val maxHr = 220 - (store.profileAge.takeIf { it in 10..99 } ?: 40)
-    val (zone, col) = hrZone(bpm, maxHr)
-    val idx = ((bpm.toDouble() / maxHr - 0.5) / 0.1).toInt().coerceIn(0, 4)
-    Card { Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("LIVE VOM BAND", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
-        Text("❤️ $bpm", fontSize = 60.sp, fontWeight = FontWeight.ExtraBold, color = FPink)
-        Text(zone, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(FTeal, Color(0xFF7BD88F), Neon, FOrange, FPink).forEachIndexed { i, z ->
-                Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(z.copy(alpha = if (i == idx) 1f else 0.3f)))
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 3.dp)) {
-            listOf("locker", "Ausdauer", "Fett", "Tempo", "Spitze").forEach { Text(it, fontSize = 11.sp, color = Muted, modifier = Modifier.weight(1f)) }
-        }
-    } }
-}
+
 
 
 /** Check-in-Karte auf Heute: letzte Auswertung des Tages mit Ampel. */

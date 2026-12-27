@@ -116,7 +116,8 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
         // Liefert Samsung einen echten Ruhepuls, wird der genommen – sonst der tiefste Wert des Tages
         val rest = h.restingHeartRate(365)
         realRest = rest.size >= 3
-        hrDaily = if (realRest) rest else h.dailyMinHeartRate(365).filterValues { it in 35..120 }
+        val own = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { (0..40).mapNotNull { d -> f.today.minusDays(d.toLong()).let { day -> HrLog.nightRest(c, day)?.let { day to it } } }.toMap() }
+        hrDaily = (if (realRest) rest else h.dailyMinHeartRate(365).filterValues { it in 38..120 }) + own
         vo2 = h.vo2max(365)
         zones = h.heartZones(walks.filter { day(it.start) >= f.today.minusDays(30) }, maxHr)
         sleep = h.sleepNights(8)
@@ -131,9 +132,9 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
                 StatsHome(f, hrDaily, vo2, sleep, progress, open = { Haptics.tick(c); seg = it }, onActivities = onActivities, onBadges = onBadges, onMap = onMap)
             } else {
                 androidx.activity.compose.BackHandler { seg = -1 }
-                val titles = listOf("Heute & Woche", "Verlauf & Trends", "Form", "Bio-Alter", "Herz", "Schlaf", "Rekorde", "Körper", "HRV")
+                val titles = listOf("Heute & Woche", "Verlauf & Trends", "Form", "Bio-Alter", "Herz", "Schlaf", "Rekorde", "Körper", "HRV", "Erholung")
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { seg = -1 }) {
-                    Text("‹ Statistik", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF8A3D))
+                    Text("‹ Körper", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF8A3D))
                 }
                 Text(titles.getOrElse(seg) { "" }, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                 when (seg) {
@@ -145,6 +146,7 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
                     5 -> SleepStats(onNight, connect)
                     6 -> RecordsCard(f)
                     8 -> HrvPage(f.store)
+                    9 -> { TagesformCard(store); PulseCard(store) }
                     else -> BodyCard(f, sleep, connect)
                 }
             }
@@ -214,7 +216,7 @@ private fun StatsHome(f: FitCalc, hr: Map<LocalDate, Long>, vo2: List<Pair<Long,
     form?.let { fm ->
         val good = fm.score >= 55 && !fm.ill
         tiles += { MTile("bolt", formColor(fm), "Erholung", "${fm.score} %", "", Badge(if (fm.ill) "ACHTUNG" else if (good) "GUT" else "KNAPP", if (fm.ill) Alert else if (good) Good else Warn, if (fm.ill) Color.White else InkDark),
-            if (full > 0) "voll erholt in $full h" else "voll erholt", Modifier.weight(1f), viz = { ProgressLine(fm.score / 100f, formColor(fm)) }) { Haptics.tick(c); open(2) } }
+            if (full > 0) "voll erholt in $full h" else "voll erholt", Modifier.weight(1f), viz = { ProgressLine(fm.score / 100f, formColor(fm)) }) { Haptics.tick(c); open(9) } }
     }
     tiles += { MTile("flame", if (load.known) load.color else Muted, "Belastung", if (load.known) "${load.pct} %" else "–", "",
         if (load.known) Badge(load.label, load.color, if (load.zone == 4) Color.White else InkDark) else null,
@@ -260,49 +262,7 @@ private fun StatsHome(f: FitCalc, hr: Map<LocalDate, Long>, vo2: List<Pair<Long,
 @Composable
 private fun StatGroup(t: String) = Text(t, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
 
-/** Große Glas-Kachel: Thema, Wert, ein Satz Kurzfassung, kleiner Verlauf. */
-@Composable
-private fun StatTile(icon: String, col: Color, title: String, value: String, unit: String, sentence: String,
-                     bars: List<Float>? = null, line: List<Float>? = null, wide: Boolean = false, warn: Boolean = false,
-                     modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
-    val shape = RoundedCornerShape(24.dp)
-    val glow = if (wide) Neon else col
-    Box(modifier.shadow(if (wide) 14.dp else 8.dp, shape, ambientColor = glow.copy(alpha = if (wide) 0.7f else 0.18f), spotColor = glow.copy(alpha = if (wide) 0.7f else 0.18f)).clip(shape)
-        .background(Color.White.copy(alpha = 0.62f)).border(if (wide) 1.5.dp else 1.dp, if (wide) Neon else Color.White.copy(alpha = 0.9f), shape).clickable(onClick = onClick)) {
-        Canvas(Modifier.matchParentSize()) { drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.22f), Color.Transparent), Offset(size.width - 30f, 30f), size.minDimension * 0.75f), size.minDimension * 0.75f, Offset(size.width - 30f, 30f)) }
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("$icon $title", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = col, modifier = Modifier.weight(1f), maxLines = 1)
-                Text("›", fontSize = 18.sp, color = Muted)
-            }
-            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
-                Text(value, fontSize = if (wide) 30.sp else 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
-                if (unit.isNotEmpty()) Text(" $unit", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted, modifier = Modifier.padding(bottom = 4.dp), maxLines = 1)
-            }
-            Text(sentence, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (warn) Color(0xFFC21E52) else Muted, lineHeight = 16.sp, minLines = if (wide) 1 else 2)
-            val vals = bars ?: line
-            if (vals != null && vals.size >= 2 && vals.any { it > 0 }) {
-                Spacer(Modifier.height(8.dp))
-                Canvas(Modifier.fillMaxWidth().height(if (wide) 34.dp else 26.dp)) {
-                    if (bars != null) {
-                        val mx = bars.maxOrNull()!!.coerceAtLeast(1f); val bw = size.width / bars.size
-                        bars.forEachIndexed { i, v ->
-                            val hh = (v / mx * size.height).coerceAtLeast(3f)
-                            drawRoundRect(col.copy(alpha = if (i == bars.lastIndex) 1f else 0.45f), Offset(i * bw + bw * 0.12f, size.height - hh), Size(bw * 0.76f, hh), androidx.compose.ui.geometry.CornerRadius(6f))
-                        }
-                    } else if (line != null) {
-                        val mx = line.max(); val mn = line.min(); val r = (mx - mn).coerceAtLeast(0.01f)
-                        val pts = line.mapIndexed { i, v -> Offset(i * size.width / (line.size - 1), size.height - 4f - (v - mn) / r * (size.height - 8f)) }
-                        val p = Path().apply { pts.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
-                        drawPath(Path().apply { addPath(p); lineTo(size.width, size.height); lineTo(0f, size.height); close() }, col.copy(alpha = 0.15f))
-                        drawPath(p, col, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                        drawCircle(col, 3.5.dp.toPx(), pts.last())
-                    }
-                }
-            }
-        }
-    }
-}
+
 
 // ---------------------------------------------------------------- 1 · Ringe
 @Composable
@@ -335,13 +295,7 @@ private fun RingsCard(f: FitCalc) {
     }
 }
 
-@Composable
-private fun RingLine(label: String, value: String, color: Color) {
-    Column {
-        Text(label, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = color)
-        Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
-    }
-}
+
 
 /** Konzentrische Ringe, außen zuerst. Über 100 % läuft der Ring weiter und bekommt einen dunkleren Anfang. */
 @Composable

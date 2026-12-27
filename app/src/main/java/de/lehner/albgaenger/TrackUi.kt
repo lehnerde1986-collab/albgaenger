@@ -175,32 +175,7 @@ private fun Countdown(onDone: () -> Unit) {
 
 private fun Modifier.androidx_scale(f: Float) = this.scale(f)
 
-/** Live-Karte unten während der Aufnahme: Zeit, Strecke, Tempo und Stopp. */
-@Composable
-fun LiveCard() {
-    val c = LocalContext.current
-    val secs = ((Live.now - Live.since) / 1000).coerceAtLeast(0)
-    val km = Live.meters / 1000.0
-    val pace = if (km > 0.05) (secs / km).toInt() else 0
-    Card {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(Red))
-            Spacer(Modifier.width(8.dp))
-            Text("Aufnahme läuft", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Red, modifier = Modifier.weight(1f))
-            Pressable({ Tracker.stop(c); Live.since = 0L }, Modifier.gloss(Red, Red, radius = 999.dp)) {
-                Text("Stopp", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
-            }
-        }
-        Spacer(Modifier.padding(top = 10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("%d:%02d".format(secs / 60, secs % 60), "Zeit", YellowTint, YellowDark, Modifier.weight(1f))
-            Tile("%.2f km".format(Locale.GERMANY, km), "Strecke", BlueTint, BlueDark, Modifier.weight(1f))
-            Tile(if (pace > 0) "%d:%02d".format(pace / 60, pace % 60) else "–", "min/km", OrangeTint, OrangeDark, Modifier.weight(1f))
-        }
-        Spacer(Modifier.padding(top = 6.dp))
-        Text("Läuft im Hintergrund weiter, auch wenn die App zu ist.", fontSize = 12.sp, color = Muted)
-    }
-}
+
 
 /** Oben rechts: Karte an/aus mit kleinem Kartensymbol. */
 @Composable
