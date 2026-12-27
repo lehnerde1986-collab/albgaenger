@@ -63,7 +63,14 @@ class HrService : Service() {
     private fun notifyNow() { try { getSystemService(NotificationManager::class.java).notify(ID, note()) } catch (_: Exception) { } }
 
     companion object {
-        private const val CH = "puls"; private const val ID = 4711
+        const val CH = "puls"; private const val ID = 4711
+        /** Öffnet die Einstellung für die Rekorder-Mitteilung – dort lässt sie sich ausblenden, die Aufzeichnung läuft weiter. */
+        fun openNoteSettings(c: Context) {
+            val i = if (Build.VERSION.SDK_INT >= 26) Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.packageName).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, CH)
+            else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + c.packageName))
+            try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+        }
         /** Rekorder starten, wenn das WHOOP gewählt und gekoppelt ist – sonst beenden. */
         fun ensure(c: Context) {
             val want = Wear.mode(c) == "whoop" && HrSensor.saved(c) != null && HrSensor.permsOk(c)

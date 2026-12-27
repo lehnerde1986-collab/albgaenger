@@ -1987,6 +1987,13 @@ fun WearPicker(sync: () -> Unit) {
         }
     }
     if (m == "whoop") Card {
+        Text("Symbol in der Leiste ausblenden", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        Text("Der Puls-Rekorder braucht von Android aus eine Mitteilung. Du kannst sie ausblenden – die Aufzeichnung läuft trotzdem weiter.\nTippe unten auf den Knopf und schalte dort „Puls-Rekorder“ aus.",
+            fontSize = 14.sp, color = Muted, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
+        Text("🔕 Mitteilung ausblenden", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+            modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(99.dp)).background(Neon).clickable { HrService.openNoteSettings(c) }.padding(horizontal = 16.dp, vertical = 10.dp))
+    }
+    if (m == "whoop") Card {
         Text("So klappt's mit dem WHOOP", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         Text("1. In der WHOOP-App unter Integrationen „Health Connect“ einschalten.\n2. Für den Live-Puls: unter „Strecke aufzeichnen“ das Band koppeln.",
             fontSize = 14.sp, color = Muted, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
