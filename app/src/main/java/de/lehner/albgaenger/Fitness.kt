@@ -216,8 +216,10 @@ private fun StatsHome(f: FitCalc, hr: Map<LocalDate, Long>, vo2: List<Pair<Long,
         tiles += { MTile("bolt", formColor(fm), "Erholung", "${fm.score} %", "", Badge(if (fm.ill) "ACHTUNG" else if (good) "GUT" else "KNAPP", if (fm.ill) Alert else if (good) Good else Warn, if (fm.ill) Color.White else InkDark),
             if (full > 0) "voll erholt in $full h" else "voll erholt", Modifier.weight(1f), viz = { ProgressLine(fm.score / 100f, formColor(fm)) }) { Haptics.tick(c); open(2) } }
     }
-    tiles += { MTile("flame", load.color, "Belastung", "${load.pct} %", "", Badge(load.label, load.color, if (load.zone == 4) Color.White else InkDark),
-        "7 Tage gegen deine Basis", Modifier.weight(1f), viz = { MiniBars(load.days, load.color) }) { Haptics.tick(c); open(2) } }
+    tiles += { MTile("flame", if (load.known) load.color else Lila, "Belastung", if (load.known) "${load.pct} %" else "–", "",
+        if (load.known) Badge(load.label, load.color, if (load.zone == 4) Color.White else InkDark) else null,
+        if (load.known) "7 Tage gegen deine Basis" else "kommt nach den ersten Touren", Modifier.weight(1f),
+        viz = if (load.days.any { it > 0f }) ({ MiniBars(load.days, load.color) }) else null) { Haptics.tick(c); open(2) } }
     cells.forEach { cell ->
         tiles += { MTile(icons[cell.key] ?: "bolt", cell.col, cell.name, cell.value, cell.unit.takeIf { it.length > 1 || it.firstOrNull()?.isLetter() == true } ?: "", null, cell.sentence, Modifier.weight(1f),
             viz = when (cell.key) { "steps" -> ({ MiniBars(stepSeries, Neon) }); "hr" -> if (hrSeries.size >= 2) ({ Spark(hrSeries.map { it.toFloat() }, Alert) }) else null; else -> null }) {
@@ -311,8 +313,8 @@ private fun RingsCard(f: FitCalc) {
         Box(Modifier.clickable { MetricNav.open = "steps" }) { MountainProgress(f.store, s, goal.toLong()) }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("$a / $ACTIVE_GOAL", "aktive Minuten", Color(0xFFE9DDFF), Color(0xFF5B21B6), Modifier.weight(1f)) { MetricNav.open = "active" }
-            Tile("$k / $KCAL_GOAL", "kcal", Color(0xFFF3FFB8), Color(0xFF5E6B00), Modifier.weight(1f)) { MetricNav.open = "kcal" }
+            Tile("$a / $ACTIVE_GOAL", "aktive Minuten", Color(0x338E44FF), Violet, Modifier.weight(1f)) { MetricNav.open = "active" }
+            Tile("$k / $KCAL_GOAL", "kcal", Color(0x33E6FF2E), Neon, Modifier.weight(1f)) { MetricNav.open = "kcal" }
         }
         Spacer(Modifier.height(14.dp))
         Text("Diese Woche", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)

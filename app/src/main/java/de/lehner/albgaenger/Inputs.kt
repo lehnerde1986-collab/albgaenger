@@ -70,7 +70,7 @@ fun Modifier.gloss(bg: Color, accent: Color, radius: Dp = 18.dp, elevation: Dp =
         .shadow(elevation, shape, ambientColor = accent.copy(alpha = 0.22f), spotColor = accent.copy(alpha = 0.22f))
         .clip(shape)
         .background(Brush.verticalGradient(listOf(top, bg, bottom)))
-        .border(1.dp, Color.White.copy(alpha = 0.8f), shape)
+        .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
 }
 
 /** Drückt beim Antippen leicht ein und federt zurück, wie man es von iPhone-Tasten kennt. */

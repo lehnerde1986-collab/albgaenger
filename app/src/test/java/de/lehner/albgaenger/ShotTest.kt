@@ -17,7 +17,7 @@ class ShotTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private fun shot(name: String) {
-        rule.mainClock.advanceTimeBy(1500)
+        repeat(90) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
         val v = rule.activity.window.decorView
         val bmp = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
         v.draw(android.graphics.Canvas(bmp))
@@ -50,7 +50,6 @@ class ShotTest {
         }
         rule.mainClock.advanceTimeBy(500)
         StartNav.tab = tab
-        rule.mainClock.advanceTimeBy(1500)
         shot(name)
     }
 
@@ -59,4 +58,5 @@ class ShotTest {
     @Test fun training() = page(6, "training")
     @Test fun gewicht() = page(7, "gewicht")
     @Test fun ich() = page(3, "ich")
+    @Test fun karte() = page(0, "karte")
 }

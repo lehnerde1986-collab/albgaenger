@@ -364,8 +364,8 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
             val u = update
             if (u != null && tab != 3 && dlProgress < 0) {
                 Row(
-                    Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 4.dp)
-                        .clip(RoundedCornerShape(999.dp)).background(InkDark)
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp)
+                        .clip(RoundedCornerShape(999.dp)).background(Color(0xFF252A55)).border(1.dp, Neon.copy(alpha = 0.6f), RoundedCornerShape(999.dp))
                         .clickable { startInstall(u) }
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -979,7 +979,7 @@ fun MeTab(
 @Composable
 fun Card(bg: Color = CardBg, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(bg)
-        .border(1.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(32.dp)).padding(horizontal = 20.dp, vertical = 18.dp)) { content() }
+        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(32.dp)).padding(horizontal = 20.dp, vertical = 18.dp)) { content() }
 }
 
 /** Schwebende Navigationsleiste: der aktive Reiter als farbige Pille, die anderen als bunte Symbole. */
@@ -1069,7 +1069,7 @@ fun Tile(value: String, label: String, bg: Color, fg: Color, modifier: Modifier,
         modifier.shadow(6.dp, shape, ambientColor = fg.copy(alpha = 0.25f), spotColor = fg.copy(alpha = 0.25f))
             .clip(shape)
             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, bg, bottom)))
-            .border(1.dp, Color.White.copy(alpha = 0.7f), shape)
+            .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
             .let { if (onClick != null) it.clickable { Haptics.tick(ctx); onClick() } else it },
     ) {
         // Lichtstreifen oben für den Glanz

@@ -189,7 +189,7 @@ fun TrainingTab(store: Store) {
             // Details zum angetippten Feld
             Training.exercises.firstOrNull { sel == "ex_${it.id}" }?.let { e -> ExerciseCard(e) { tick++ } }
             if (sel == "week" || sel == "hist") Unit
-            if (!Training.tested(c)) Card(Color(0xFFFFF6DC)) {
+            if (!Training.tested(c)) Card(Color(0x2EFFD766)) {
                 Text("🎯  Einstufungstest", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                 Text("Einmal pro Übung so viele saubere Wiederholungen wie möglich (beim Plank so lange wie möglich). Danach weiß die App, auf welcher Stufe du startest. Dauert etwa 6 Minuten.",
                     fontSize = 14.sp, color = Ink, modifier = Modifier.padding(vertical = 8.dp))
@@ -419,14 +419,14 @@ private fun Summary(test: Boolean, ids: List<String>, levels: Map<String, Int>, 
     if (test) {
         ids.forEach { id ->
             val e = Training.ex(id); val l = Training.level(c, id)
-            Card(Color(0xFFF6F7F9)) {
+            Card(Color.White.copy(alpha = 0.08f)) {
                 Text("${e.icon}  ${e.name}", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                 Text("Du startest mit Stufe ${l + 1}: ${e.levels[l].name} · ${Training.SETS} × ${e.levels[l].target}${if (e.timed) " s" else ""}", fontSize = 14.sp, color = Ink)
             }
             Spacer(Modifier.height(8.dp))
         }
     } else {
-        if (ups.isNotEmpty()) Card(Color(0xFFFFF2C8)) {
+        if (ups.isNotEmpty()) Card(Color(0x2EFFDA66)) {
             Text("Neue Stufe!", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             ups.forEach { Text("⬆️  $it", fontSize = 15.sp, color = Ink, modifier = Modifier.padding(top = 3.dp)) }
         }

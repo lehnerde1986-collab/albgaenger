@@ -170,7 +170,8 @@ fun MWide(modifier: Modifier = Modifier, border: Color = Color.White.copy(alpha 
 
 object Load {
     data class State(val week: Int, val base: Int, val pct: Int, val zone: Int, val days: List<Float>) {
-        val label get() = listOf("ERHOLUNG", "ERHALTEN", "OPTIMAL", "HOCH", "ZU VIEL")[zone]
+        val known get() = base > 0
+        val label get() = if (!known) "NEU" else listOf("ERHOLUNG", "ERHALTEN", "OPTIMAL", "HOCH", "ZU VIEL")[zone]
         val color get() = listOf(Sky, Good, Neon, Warn, Alert)[zone]
     }
     fun state(store: Store): State {
