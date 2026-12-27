@@ -1,5 +1,6 @@
 package de.lehner.albgaenger
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -64,6 +65,7 @@ import java.util.Locale
 /** Glanz-Fläche wie bei den Kacheln: Verlauf, Lichtstreifen oben, feiner weißer Rand, weicher Schatten. */
 fun Modifier.gloss(bg: Color, accent: Color, radius: Dp = 18.dp, elevation: Dp = 4.dp): Modifier {
     val shape = RoundedCornerShape(radius)
+    if (bg == Color.White || bg.luminance() > 0.85f) return this.clip(shape).background(Color.White.copy(alpha = 0.08f)).border(1.dp, Color.White.copy(alpha = 0.14f), shape)
     val top = lerp(bg, Color.White, 0.55f)
     val bottom = lerp(bg, accent, 0.06f)
     return this

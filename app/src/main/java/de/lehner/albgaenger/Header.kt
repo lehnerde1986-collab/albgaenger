@@ -60,7 +60,7 @@ fun TabHeader(title: String, icon: String, col: Color, kicker: String = todayKic
 fun HeaderButton(icon: String, on: Boolean = false, onClick: () -> Unit) {
     Box(Modifier.padding(start = 8.dp).size(40.dp).clip(CircleShape).background(if (on) Neon else Color.White.copy(alpha = 0.14f))
         .border(1.5.dp, Neon.copy(alpha = 0.7f), CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Text(icon, fontSize = 19.sp, color = if (on) Ink else Color.White)
+        Text(icon, fontSize = 19.sp, color = if (on) InkDark else Color.White)
     }
 }
 
@@ -120,7 +120,7 @@ fun MiniLinks(items: List<Pair<String, String>>, sel: String, onTap: (String) ->
             Box(Modifier.weight(1f).clip(RoundedCornerShape(99.dp)).background(if (on) Neon else Color.White.copy(alpha = 0.1f))
                 .border(1.dp, if (on) Neon else Color.White.copy(alpha = 0.18f), RoundedCornerShape(99.dp)).clickable { onTap(k) }
                 .padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                Text(label, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (on) Ink else Color.White, maxLines = 1)
+                Text(label, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (on) InkDark else Color.White, maxLines = 1)
             }
         }
     }

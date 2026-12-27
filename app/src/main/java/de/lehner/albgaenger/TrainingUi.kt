@@ -162,7 +162,7 @@ fun TrainingTab(store: Store) {
                         val d = mon.plusDays(i.toLong()); val done = d in trained; val today = d == LocalDate.now()
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size(32.dp).clip(CircleShape).background(if (done) Color(0xFF8E44FF) else if (today) Neon else Color.White.copy(alpha = 0.12f)),
-                                contentAlignment = Alignment.Center) { Text(if (done) "✓" else if (today) "●" else "", fontSize = 12.sp, color = if (today && !done) Ink else Color.White, fontWeight = FontWeight.Bold) }
+                                contentAlignment = Alignment.Center) { Text(if (done) "✓" else if (today) "●" else "", fontSize = 12.sp, color = if (today && !done) InkDark else Color.White, fontWeight = FontWeight.Bold) }
                             Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.GERMANY).take(2), fontSize = 10.sp, color = Color(0xFFB9B3E6), modifier = Modifier.padding(top = 2.dp))
                         }
                     }

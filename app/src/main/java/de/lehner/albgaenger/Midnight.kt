@@ -212,8 +212,7 @@ fun TopBar(store: Store, page: Int, onPage: (Int) -> Unit, onMap: () -> Unit, on
     val hour = java.time.LocalTime.now().hour
     val hello = when (hour) { in 5..10 -> "Morgen,"; in 11..17 -> "Hallo,"; else -> "Abend," }
     val first = store.profileName.trim().substringBefore(' ').ifEmpty { "Albgänger" }
-    Column(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(MidBg, MidBg.copy(alpha = 0.92f), Color.Transparent)))
-        .padding(horizontal = edge(), vertical = 6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = edge(), end = edge(), top = 6.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(today.format(java.time.format.DateTimeFormatter.ofPattern("EEEE · dd.MM.", java.util.Locale.GERMANY)).uppercase(java.util.Locale.GERMANY),

@@ -80,7 +80,7 @@ fun LiveScreen(store: Store, progress: Progress) {
                     if (Tracker.announce(c)) {
                         val m = Live.muted
                         Pressable({ Live.muted = !m; Haptics.tick(c); if (!m) Announcer.hushAll() },
-                            Modifier.gloss(if (m) Ink else Color.White, Ink, radius = 999.dp)) {
+                            Modifier.gloss(if (m) InkDark else Color.White, Neon, radius = 999.dp)) {
                             Text(if (m) "🔇 Stumm" else "🔊 Ansage", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = if (m) Neon else Ink,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
                         }

@@ -14,6 +14,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -347,11 +348,15 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
         Box(Modifier.padding(top = pad.calculateTopPadding()).fillMaxSize()) {
             MidnightBackdrop()
             if (pageOf >= 0) {
-                androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = PAGES[pager.currentPage].second != 0,
-                    beyondViewportPageCount = 0, key = { PAGES[it].second }) { p ->
-                    Box(Modifier.fillMaxSize().padding(top = 112.dp)) { tabContent(PAGES[p].second) }
+                // Kopf fest oben, Inhalt beginnt mit Abstand darunter (nichts ragt in die Reiter)
+                Column(Modifier.fillMaxSize()) {
+                    TopBar(store, pager.currentPage, onPage = { tab = PAGES[it].second }, onMap = { tab = 0 }, onMe = { tab = 3 })
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+                    androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f).clipToBounds(), userScrollEnabled = PAGES[pager.currentPage].second != 0,
+                        beyondViewportPageCount = 0, key = { PAGES[it].second }) { p ->
+                        Box(Modifier.fillMaxSize().padding(top = 6.dp).clipToBounds()) { tabContent(PAGES[p].second) }
+                    }
                 }
-                TopBar(store, pager.currentPage, onPage = { tab = PAGES[it].second }, onMap = { tab = 0 }, onMe = { tab = 3 })
                 if (Live.since == 0L) StartFab(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp)) {
                     WalkStart.requested = true; tab = 0
                 }
@@ -1013,7 +1018,7 @@ fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
                         .padding(horizontal = if (on) 14.dp else 8.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val tint = if (on) Ink else androidx.compose.ui.graphics.lerp(col, Color.White, 0.25f)
+                    val tint = if (on) InkDark else androidx.compose.ui.graphics.lerp(col, Color.White, 0.25f)
                     NavIcon(i, if (on) 22.dp else 26.dp, tint)
                     if (on) {
                         Spacer(Modifier.width(6.dp))
@@ -1244,7 +1249,7 @@ fun BadgeCell(name: String, sub: String, earned: Boolean, color: Color, icon: St
             drawBadgeIcon(icon, if (earned) color else Color(0xFF9AA0A6))
         }
         Spacer(Modifier.height(6.dp))
-        Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (earned) Ink else Color(0xFF3C4043),
+        Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (earned) Ink else Muted,
             textAlign = TextAlign.Center, maxLines = 2, lineHeight = 15.sp)
         Text(sub, fontSize = 11.sp, color = Muted, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 13.sp)
     }

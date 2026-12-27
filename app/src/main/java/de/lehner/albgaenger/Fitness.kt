@@ -412,8 +412,8 @@ private fun HistoryCard(f: FitCalc) {
     var mode by remember { mutableIntStateOf(0) }   // 0 Woche, 1 Monat, 2 Jahr
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf("Woche", "Monat", "Jahr").forEachIndexed { i, t ->
-            Pressable({ mode = i }, Modifier.gloss(if (mode == i) Ink else Color.White, Ink, radius = 999.dp, elevation = if (mode == i) 3.dp else 1.dp)) {
-                Text(t, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (mode == i) Color.White else Ink, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            Pressable({ mode = i }, Modifier.gloss(if (mode == i) Neon else Color.White, Neon, radius = 999.dp, elevation = if (mode == i) 3.dp else 1.dp)) {
+                Text(t, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (mode == i) InkDark else Ink, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
         }
     }
@@ -685,7 +685,7 @@ fun HrvPage(store: Store) {
     Column(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(listOf(night, night2))).border(1.5.dp, Neon.copy(alpha = 0.45f), shape).padding(16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(7 to "7 T", 30 to "30 T", 90 to "90 T", 365 to "Jahr").forEach { (d, l) ->
-                Text(l, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = if (range == d) Ink else Color.White,
+                Text(l, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = if (range == d) InkDark else Color.White,
                     modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (range == d) Neon else Color.White.copy(alpha = 0.1f)).clickable { range = d }.padding(horizontal = 12.dp, vertical = 6.dp))
             }
         }
