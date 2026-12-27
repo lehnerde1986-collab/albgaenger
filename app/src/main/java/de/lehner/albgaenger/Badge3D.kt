@@ -31,11 +31,16 @@ object Badge3D {
     private val cache = HashMap<String, ImageBitmap>()
     /** Symbol passend zur Art des Abzeichens. */
     fun kind(icon: String) = when (icon) { "route", "pin" -> "pin"; "sun" -> "sun"; "home" -> "home"; "scale" -> "scale"; else -> "pin" }
+    /** Farbe der alten Abzeichen → Edelstein-Stufe (Petrol = Mint, Gelb = Gold, Pink = Bronze, Lila = Diamant, Blau = Silber). */
+    fun tierOf(color: Long): Int = when ((color and 0xFFFFFF).toInt()) {
+        0xD4EC00 -> 2; 0xE8336A, 0xFF5A5F -> 0; 0x8E44FF, 0x6D4AFF -> 4; 0x2F80ED, 0x16244A -> 1; else -> 3
+    }
+    private fun load(c: android.content.Context, k: String): ImageBitmap? = cache[k] ?: runCatching {
+        c.assets.open("badges/badge_$k.webp").use { BitmapFactory.decodeStream(it) }.asImageBitmap()
+    }.getOrNull()?.also { cache[k] = it }
     fun strip(c: android.content.Context, kind: String, tier: Int): ImageBitmap? {
-        val k = "${kind}_${if (tier in 0..4) tier else 5}"
-        return cache[k] ?: runCatching {
-            c.assets.open("badges/badge_$k.webp").use { BitmapFactory.decodeStream(it) }.asImageBitmap()
-        }.getOrNull()?.also { cache[k] = it }
+        val t = if (tier in 0..4) tier else 5
+        return load(c, "${kind}_$t") ?: load(c, "${kind}_3") ?: load(c, "pin_$t")
     }
 
     /** Zeichnet das Abzeichen; [turns] = Drehung in Umdrehungen (0 = von vorn). */

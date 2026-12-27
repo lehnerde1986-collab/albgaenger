@@ -232,9 +232,6 @@ fun TopBar(store: Store, page: Int, onPage: (Int) -> Unit, onMap: () -> Unit, on
                 Text(if (rec) " Läuft" else " Start", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (rec) Color.White else InkDark, maxLines = 1)
             }
             Spacer(Modifier.width(8.dp))
-            Box(Modifier.size(36.dp).clip(CircleShape).border(1.5.dp, Neon.copy(alpha = 0.6f), CircleShape).clickable(onClick = onMap), contentAlignment = Alignment.Center) {
-                LineIcon("map", Color.White, 20.dp)
-            }
             Spacer(Modifier.width(10.dp))
             Box(Modifier.size(40.dp).clip(CircleShape).background(Neon).padding(2.dp).clickable(onClick = onMe), contentAlignment = Alignment.Center) { Avatar(store, 36.dp, ring = Neon) }
         }

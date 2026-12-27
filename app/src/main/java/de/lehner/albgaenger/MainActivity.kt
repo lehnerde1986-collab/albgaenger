@@ -15,6 +15,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.clickable
@@ -338,7 +339,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
     var lastPage by remember { mutableIntStateOf(0) }
     if (pageOf >= 0) lastPage = pageOf
     var lastNonMap by remember { mutableIntStateOf(0) }
-    if (pageOf > 0) lastNonMap = pageOf
+    if (pageOf >= 0 && PAGES[pageOf].second != 0) lastNonMap = pageOf
     val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = maxOf(pageOf, 0)) { PAGES.size }
     LaunchedEffect(tab) { if (pageOf >= 0 && pager.currentPage != pageOf) pager.animateScrollToPage(pageOf) }
     // Nur nach dem Einrasten übernehmen – sonst springt ein Knopfdruck (z. B. Karte) unterwegs auf Zwischenseiten
@@ -371,15 +372,11 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                 }
                 if (onMapPage) {
                     androidx.activity.compose.BackHandler { tab = PAGES[lastNonMap].second }
-                    Row(Modifier.fillMaxWidth().padding(horizontal = edge() + 6.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("‹ Übersicht", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
-                            modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color(0xE60E1230)).border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(99.dp))
-                                .clickable { tab = PAGES[lastNonMap].second }.padding(horizontal = 16.dp, vertical = 9.dp))
-                        Spacer(Modifier.weight(1f))
-                        val rec = Live.since != 0L
-                        Text(if (rec) "● Läuft" else "▶ Start", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = if (rec) Color.White else InkDark,
-                            modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (rec) Alert else Neon).clickable { startAction() }.padding(horizontal = 16.dp, vertical = 9.dp))
-                    }
+                    // Nur ein Zurück-Knopf: leicht durchsichtiges Neon, gut sichtbar
+                    Text("‹ Zurück", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Neon,
+                        modifier = Modifier.padding(start = edge() + 6.dp, top = 10.dp).clip(RoundedCornerShape(99.dp)).background(Neon.copy(alpha = 0.28f))
+                            .border(1.5.dp, Neon.copy(alpha = 0.85f), RoundedCornerShape(99.dp))
+                            .clickable { tab = PAGES[lastNonMap].second }.padding(horizontal = 18.dp, vertical = 10.dp))
                 }
             } else {
                 androidx.activity.compose.BackHandler { tab = PAGES[lastPage].second }
@@ -545,7 +542,8 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
             Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = edge(), end = edge(), top = 6.dp).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TrackButton()
+            Spacer(Modifier.width(118.dp)) // Platz für den Zurück-Knopf
+            if (Live.since != 0L) TrackButton()
             Spacer(Modifier.weight(1f))
             ProgressPill(progress) { showStreak = true }
             Spacer(Modifier.width(8.dp))
@@ -1258,17 +1256,9 @@ fun poiColor(kind: String) = when (kind) {
 @Composable
 fun BadgeCell(name: String, sub: String, earned: Boolean, color: Color, icon: String, modifier: Modifier, dashed: Boolean = false) {
     Column(modifier.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Canvas(Modifier.size(68.dp).rotate(if (earned && dashed) -6f else 0f)) {
-            val r = size.minDimension / 2
-            if (earned) {
-                drawCircle(color.copy(alpha = 0.18f), r)
-                drawCircle(color, r - 2.dp.toPx(), style = Stroke(3.dp.toPx()))
-            } else {
-                drawCircle(Color(0xFF9AA0A6), r - 2.dp.toPx(), style = Stroke(2.dp.toPx(),
-                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))))
-            }
-            drawBadgeIcon(icon, if (earned) color else Color(0xFF9AA0A6))
-        }
+        // 3D-Kristall: Farbe ergibt die Edelstein-Stufe, offen = grau
+        Badge3D.Spinnable(icon, if (earned) Badge3D.tierOf(BadgeTier.argb(color)) else -1, 74.dp,
+            modifier = Modifier.alpha(if (earned) 1f else 0.55f))
         Spacer(Modifier.height(6.dp))
         Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (earned) Ink else Color(0xFF3C4043),
             textAlign = TextAlign.Center, maxLines = 2, lineHeight = 15.sp)

@@ -118,7 +118,7 @@ object Celebrate {
         if (seenB == null || seenS == null) {
             // Beim ersten Start nach dem Update einmal zum Ansehen: neuester Stempel und ein Abzeichen
             progress.stamps.maxByOrNull { it.value }?.key?.let { out += stampWin(it, false) }
-            badges.takeLast(1).forEach { b -> out += Win(false, b.name, b.hint, b.color, b.icon) }
+            badges.takeLast(1).forEach { b -> out += Win(false, b.name, b.hint, b.color, b.icon, tier = Badge3D.tierOf(b.color)) }
             return out
         }
         Places.pois.forEach { p ->
@@ -127,7 +127,7 @@ object Celebrate {
             if (newStamp) out += stampWin(p.name, false)
             else if (more && p.name in progress.stamps) out += stampWin(p.name, true)
         }
-        badges.filter { it.name !in seenB }.forEach { b -> out += Win(false, b.name, b.hint, b.color, b.icon) }
+        badges.filter { it.name !in seenB }.forEach { b -> out += Win(false, b.name, b.hint, b.color, b.icon, tier = Badge3D.tierOf(b.color)) }
         return out
     }
 
@@ -266,7 +266,7 @@ fun CelebrationOverlay(win: Win, progress: Progress, walks: List<Walk> = emptyLi
                         val turns = ease((t - 0.5f) * 0.8f) * 2f + sin(t * 1.6f) * 0.03f
                         Box(Modifier.size(220.dp).onGloballyPositioned { c -> origin = c.positionInWindow() + Offset(c.size.width / 2f, c.size.height / 2f) }
                             .graphicsLayer { scaleX = ms; scaleY = ms; translationY = sin(t * 2f) * 6f }, contentAlignment = Alignment.Center) {
-                            Badge3D.Draw(Badge3D.kind(win.icon), win.tier, 220.dp, turns)
+                            Badge3D.Draw(win.icon.ifEmpty { "pin" }, win.tier, 220.dp, turns)
                         }
                     } else Box(
                         Modifier.size(200.dp).onGloballyPositioned { c -> origin = c.positionInWindow() + Offset(c.size.width / 2f, c.size.height / 2f) }
