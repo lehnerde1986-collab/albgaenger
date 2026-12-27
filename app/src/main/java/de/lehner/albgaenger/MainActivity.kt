@@ -200,6 +200,8 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
         if (n.isNotEmpty()) { wins = wins + n; n.forEach { w -> News.add(context, if (w.stamp) "🏰" else "🏅", w.name, w.sub, if (w.color != 0L) w.color else 0xFF8E44FF) } }
     }
     LaunchedEffect(StartNav.tab) { if (StartNav.tab >= 0) { tab = StartNav.tab; StartNav.tab = -1 } }
+    // Wer Körper verlässt, kommt beim nächsten Mal wieder auf die Übersicht (nicht auf einer alten Detailseite)
+    LaunchedEffect(tab) { if (tab != 4) StatsNav.seg = -1 }
     // 100 % geschafft: nächste Runde (Bronze, Silber …) starten
     androidx.compose.runtime.LaunchedEffect(progress) {
         // Runden mit Nebel gibt es nicht mehr – Stufen hängen jetzt an jedem Abzeichen einzeln.
