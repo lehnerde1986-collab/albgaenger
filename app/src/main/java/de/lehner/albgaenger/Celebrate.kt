@@ -52,7 +52,7 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /** Etwas, das gefeiert werden soll: ein neues Abzeichen oder ein neuer Stempel. */
-data class Win(val stamp: Boolean, val name: String, val sub: String, val color: Long, val icon: String, val stars: Int = 0, val repeat: Boolean = false, val level: Int = 0)
+data class Win(val stamp: Boolean, val name: String, val sub: String, val color: Long, val icon: String, val stars: Int = 0, val repeat: Boolean = false, val level: Int = 0, val tier: Int = -1)
 
 object Celebrate {
     val TRAINING_BADGES = setOf("Erstes Training", "Echter Liegestütz", "1 Minute Plank", "10 Trainings") + Sleep.BADGES
@@ -100,7 +100,7 @@ object Celebrate {
                     cat == 'O' -> "${e.sub} · ${e.state.count} % der Straßen"
                     else -> "${e.sub} · ${e.state.count}× geschafft"
                 }
-                out += Win(false, name, sub, col, e.icon, stars = e.state.stars)
+                out += Win(false, name, sub, col, e.icon, stars = e.state.stars, tier = e.state.tier.coerceIn(0, 4))
             }
         }
         // Neues Level (beim ersten Mal nach dem Update das aktuelle Level einmal nachträglich zeigen)
@@ -261,7 +261,14 @@ fun CelebrationOverlay(win: Win, progress: Progress, walks: List<Walk> = emptyLi
                     Spacer(Modifier.height(30.dp))
                     val ms = back((t - 0.55f) * 1.8f)
                     val spin = (1f - ease((t - 0.55f) * 1.4f)) * 540f
-                    Box(
+                    if (win.tier >= 0) {
+                        // Kristall in echtem 3D: fliegt ein, dreht sich zweimal, federt nach und schwebt dann sanft
+                        val turns = ease((t - 0.5f) * 0.8f) * 2f + sin(t * 1.6f) * 0.03f
+                        Box(Modifier.size(220.dp).onGloballyPositioned { c -> origin = c.positionInWindow() + Offset(c.size.width / 2f, c.size.height / 2f) }
+                            .graphicsLayer { scaleX = ms; scaleY = ms; translationY = sin(t * 2f) * 6f }, contentAlignment = Alignment.Center) {
+                            Badge3D.Draw(Badge3D.kind(win.icon), win.tier, 220.dp, turns)
+                        }
+                    } else Box(
                         Modifier.size(200.dp).onGloballyPositioned { c -> origin = c.positionInWindow() + Offset(c.size.width / 2f, c.size.height / 2f) }
                             .graphicsLayer { scaleX = ms; scaleY = ms; rotationY = spin; cameraDistance = 30f * density },
                         contentAlignment = Alignment.Center,

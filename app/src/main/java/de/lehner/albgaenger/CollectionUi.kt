@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -53,32 +54,18 @@ import kotlin.math.sin
 
 // ---------------------------------------------------------------- Rundes Neon-Wappen (W2 + N2)
 
-/** Rundes Wappen: Metallring nach Stufe, Neon-Kern, Sterne oben mittig und symmetrisch. tier < 0 = noch offen. */
+/** Kristall-Abzeichen in 3D (Stufe = Farbe), Beschriftung als kleine Plakette unten, Sterne oben. tier < 0 = noch offen. */
 @Composable
-fun NeonCrest(label: String, tier: Int, stars: Int, size: Dp, icon: String = "", modifier: Modifier = Modifier) {
+fun NeonCrest(label: String, tier: Int, stars: Int, size: Dp, icon: String = "", modifier: Modifier = Modifier, kind: String = "pin") {
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Badge3D.Spinnable(kind, tier, size * 0.92f, modifier = Modifier.graphicsLayer { alpha = if (tier < 0) 0.55f else 1f })
         Canvas(Modifier.size(size)) {
-            val cx = this.size.width / 2; val cy = this.size.height / 2 + this.size.height * 0.06f
-            val r = this.size.minDimension * 0.36f
-            if (tier < 0) {
-                drawCircle(Color(0xFFE3E9EC), r, Offset(cx, cy))
-                drawCircle(Color(0xFFA9B6BC), r, Offset(cx, cy), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))))
-            } else {
-                val (hi, mid, lo) = BadgeTier.metal[tier]
-                drawCircle(Brush.linearGradient(listOf(hi, mid, lo), Offset(cx - r, cy - r), Offset(cx + r, cy + r)), r, Offset(cx, cy))
-                drawCircle(lo, r, Offset(cx, cy), style = Stroke(1.5.dp.toPx()))
-                val n = BadgeTier.neon[tier]
-                drawCircle(Brush.linearGradient(n, Offset(cx - r, cy - r), Offset(cx + r, cy + r)), r * 0.78f, Offset(cx, cy))
-                drawCircle(Color.White.copy(alpha = 0.7f), r * 0.78f, Offset(cx, cy), style = Stroke(1.dp.toPx()))
-                drawArc(Color.White.copy(alpha = 0.25f), 200f, 110f, false, Offset(cx - r * 0.62f, cy - r * 0.62f),
-                    androidx.compose.ui.geometry.Size(r * 1.24f, r * 1.24f), style = Stroke(r * 0.12f))
-            }
-            // Sterne: erster genau oben, weitere abwechselnd links/rechts, gleichmäßig
+            val cx = this.size.width / 2; val r = this.size.minDimension * 0.42f
             val shown = stars.coerceAtMost(11)
             for (k in 0 until shown) {
-                val ang = Math.toRadians(-90.0 + (k - (shown - 1) / 2.0) * 24.0)
-                val sx = cx + (r * 1.28f) * cos(ang).toFloat(); val sy = cy + (r * 1.28f) * sin(ang).toFloat()
-                val sr = r * 0.17f
+                val ang = Math.toRadians(-90.0 + (k - (shown - 1) / 2.0) * 22.0)
+                val sx = cx + r * cos(ang).toFloat(); val sy = this.size.height / 2 + r * sin(ang).toFloat()
+                val sr = this.size.minDimension * 0.06f
                 val p = Path()
                 for (j in 0 until 10) {
                     val rr = if (j % 2 == 0) sr else sr * 0.45f
@@ -87,14 +74,12 @@ fun NeonCrest(label: String, tier: Int, stars: Int, size: Dp, icon: String = "",
                     if (j == 0) p.moveTo(x, y) else p.lineTo(x, y)
                 }
                 p.close()
-                drawPath(p, Neon); drawPath(p, Ink, style = Stroke(1f))
+                drawPath(p, Neon); drawPath(p, InkDark, style = Stroke(1f))
             }
         }
-        Column(Modifier.padding(top = size * 0.12f), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (icon.isNotEmpty()) Text(icon, fontSize = (size.value * 0.15f).sp, lineHeight = (size.value * 0.17f).sp)
-            Text(label, fontSize = (size.value * (if (label.length > 5) 0.12f else 0.15f)).sp, fontWeight = FontWeight.ExtraBold,
-                color = if (tier < 0) Muted else BadgeTier.text[tier], maxLines = 1, lineHeight = (size.value * 0.17f).sp)
-        }
+        if (label.isNotEmpty()) Text(label, fontSize = (size.value * 0.13f).sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1,
+            lineHeight = (size.value * 0.15f).sp,
+            modifier = Modifier.align(Alignment.BottomCenter).clip(RoundedCornerShape(99.dp)).background(InkDark.copy(alpha = 0.88f)).padding(horizontal = 5.dp, vertical = 1.dp))
     }
 }
 
@@ -139,7 +124,7 @@ fun CollectionSections(store: Store, walks: List<Walk>) {
     val dist = remember(walks, t) { Distances.visible(walks) }
     SectionTitle("Strecken", "${dist.count { it.second.earned }} von ${Distances.kms.size}")
     dist.sortedWith(compareByDescending<Pair<Int, TierState>> { it.second.earned }.thenByDescending { it.second.fraction }).forEach { (km, s) ->
-        CollectionRow({ NeonCrest("$km km", s.tier, s.stars, 64.dp) },
+        CollectionRow({ NeonCrest("$km km", s.tier, s.stars, 64.dp, kind = "pin") },
             "$km km · ${s.tierName}" + if (s.stars > 0) " · ${s.stars} ★" else "",
             "${s.count}× geschafft · ${s.nextText()}", s.fraction)
     }
@@ -157,7 +142,7 @@ fun CollectionSections(store: Store, walks: List<Walk>) {
         val done = g.orte.count { res[it.id]?.crossed == true }
         val full = done == g.orte.size
         var open by remember(g.name) { mutableStateOf(false) }
-        CollectionRow({ NeonCrest(g.name.take(10), if (full) 4 else -1, 0, 64.dp, "🏔️") },
+        CollectionRow({ NeonCrest(g.name.take(10), if (full) 4 else -1, 0, 64.dp, kind = "home") },
             g.name + if (full) " · Gemeinde-Stempel" else "",
             "$done von ${g.orte.size} Ortsteilen durchquert" + if (!open) " · antippen" else "",
             done.toFloat() / g.orte.size) { open = !open }
@@ -165,7 +150,7 @@ fun CollectionSections(store: Store, walks: List<Walk>) {
             g.orte.sortedByDescending { res[it.id]?.pct ?: 0 }.forEach { o ->
                 val s = res[o.id]
                 val tier = s?.tier
-                CollectionRow({ NeonCrest("${s?.pct ?: 0} %", if (s?.crossed == true) maxOf(0, tier?.tier ?: 0) else -1, 0, 54.dp) },
+                CollectionRow({ NeonCrest("${s?.pct ?: 0} %", if (s?.crossed == true) maxOf(0, tier?.tier ?: 0) else -1, 0, 54.dp, kind = "home") },
                     o.name + (if (s?.crossed == true) " ✓" else ""),
                     when {
                         s == null || !s.near -> "Noch nie in der Nähe"
@@ -183,7 +168,7 @@ fun CollectionSections(store: Store, walks: List<Walk>) {
     val wx = remember(walks, t) { Weather.states(c, walks) }
     SectionTitle("Wetter", "${wx.count { it.second.earned }} von ${wx.size}")
     wx.sortedWith(compareByDescending<Pair<Weather.Kind, TierState>> { it.second.earned }.thenByDescending { it.second.fraction }).forEach { (k, s) ->
-        CollectionRow({ NeonCrest("", s.tier, s.stars, 64.dp, k.icon) },
+        CollectionRow({ NeonCrest("", s.tier, s.stars, 64.dp, kind = "sun") },
             "${k.name} · ${s.tierName}" + if (s.stars > 0) " · ${s.stars} ★" else "",
             "${k.hint} · ${s.count}× · ${s.nextText()}", s.fraction)
     }

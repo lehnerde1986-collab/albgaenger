@@ -9,6 +9,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.time.LocalDate
+import androidx.compose.foundation.background
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 
 @RunWith(RobolectricTestRunner::class)
@@ -59,6 +61,18 @@ class ShotTest {
     @Test fun gewicht() = page(7, "gewicht")
     @Test fun ich() = page(3, "ich")
     @Test fun karte() = page(0, "karte")
+    @Test fun abzeichen() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.background(Color(0xFFE7ECEF))) {
+                listOf("pin", "sun", "home", "scale").forEach { k ->
+                    androidx.compose.foundation.layout.Row { (-1..4).forEach { t -> NeonCrest(if (k == "pin") "10 km" else "", t, if (t >= 2) 2 else 0, 66.dp, kind = k) } }
+                }
+                androidx.compose.foundation.layout.Row { listOf(0.08f, 0.2f, 0.33f).forEach { Badge3D.Draw("sun", 2, 130.dp, it) } }
+            }
+        }
+        shot("abzeichen")
+    }
     @Test fun aufnahme() {
         val now = System.currentTimeMillis()
         Live.since = now - 1_520_000; Live.now = now; Live.meters = 2340f; Live.steps = 3120; Live.acc = 6f

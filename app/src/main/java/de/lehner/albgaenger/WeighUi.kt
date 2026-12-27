@@ -531,7 +531,7 @@ private fun BadgesRow(store: Store) {
                         if (e.key in setOf("Kserie", "Kbreak", "Kkurs", "Kpunkt")) PopLine("${e.state.count}× · ${e.state.nextText()}")
                     }
                     NeonCrest(e.name.take(6).let { if (e.key.startsWith("Km")) it else when (e.key) { "K100" -> "100"; "Kserie" -> "${e.state.count}×"; "Kbreak" -> "⚡"; "Kkurs" -> "✓"; "Kpunkt" -> "🎯"; "Kziel" -> "🏁"; else -> it } },
-                        e.state.tier, e.state.stars, 74.dp)
+                        e.state.tier, e.state.stars, 74.dp, kind = "scale")
                     Text(e.name, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Ink, textAlign = TextAlign.Center, maxLines = 1)
                     Text(e.sub, fontSize = 10.sp, color = Muted, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 12.sp)
                 }
