@@ -105,6 +105,12 @@ object Tracker {
         try { ContextCompat.startForegroundService(c, i) } catch (_: Exception) { }
     }
 
+    /** Läuft laut Speicher eine Aufnahme, aber der Dienst nicht (z. B. nach Update)? Dann fortsetzen. */
+    fun resumeIfRunning(c: Context) {
+        if (runningSince(c) == 0L || !hasFineLocation(c)) return
+        try { ContextCompat.startForegroundService(c, Intent(c, TrackService::class.java).setAction(TrackService.RESUME)) } catch (_: Exception) { }
+    }
+
     fun stop(c: Context) {
         try { c.startService(Intent(c, TrackService::class.java).setAction(TrackService.STOP)) } catch (_: Exception) { }
     }
@@ -147,7 +153,7 @@ class MoveReceiver : BroadcastReceiver() {
 
 /** Nach Neustart oder Update die Bewegungserkennung wieder anmelden. */
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, intent: Intent) { Tracker.register(c); HrService.ensure(c) }
+    override fun onReceive(c: Context, intent: Intent) { Tracker.register(c); HrService.ensure(c); Tracker.resumeIfRunning(c) }
 }
 
 class TrackService : Service(), android.hardware.SensorEventListener {
@@ -160,6 +166,7 @@ class TrackService : Service(), android.hardware.SensorEventListener {
     private var manual = false
     private var stillAt = 0L
     private var stepBase = -1f
+    private var stepOffset = 0
     // Automatische Pause: ~3 s keine Schritte und kein GPS-Tempo -> Pause; erste Schritte oder Bewegung -> weiter
     private var lastStepAt = 0L
     private var lastGpsMoveAt = 0L
@@ -256,7 +263,7 @@ class TrackService : Service(), android.hardware.SensorEventListener {
         }
         val v = e.values.firstOrNull() ?: return
         if (stepBase < 0) stepBase = v
-        Tracker.prefs(this).edit().putInt("steps", (v - stepBase).toInt()).apply()
+        Tracker.prefs(this).edit().putInt("steps", stepOffset + (v - stepBase).toInt()).apply()
     }
     override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
 
@@ -266,6 +273,11 @@ class TrackService : Service(), android.hardware.SensorEventListener {
         when (intent?.action) {
             STOP -> { finish(); return START_NOT_STICKY }
             STILL -> { if (!manual) stillAt = System.currentTimeMillis(); return START_STICKY }
+            RESUME, null -> {
+                // App wurde neu gestartet (z. B. durch ein Update) – laufende Aufnahme nahtlos fortsetzen
+                if (since == 0L && Tracker.runningSince(this) != 0L) begin(cont = true)
+                else if (since == 0L && intent == null) { stopSelf(); return START_NOT_STICKY }
+            }
             START_MANUAL, START_AUTO -> {
                 if (since != 0L) { if (intent.action == START_MANUAL) manual = true; stillAt = 0L; return START_STICKY }
                 manual = intent.action == START_MANUAL
@@ -276,15 +288,21 @@ class TrackService : Service(), android.hardware.SensorEventListener {
     }
 
     @SuppressLint("MissingPermission")
-    private fun begin() {
-        since = System.currentTimeMillis()
-        lastMoveAt = since
-        meters = 0.0
-        Live.muted = false
+    private fun begin(cont: Boolean = false) {
+        val tp = Tracker.prefs(this)
+        since = if (cont) tp.getLong("since", System.currentTimeMillis()) else System.currentTimeMillis()
+        lastMoveAt = System.currentTimeMillis()
+        meters = if (cont) tp.getFloat("meters", 0f).toDouble() else 0.0
+        if (cont) manual = tp.getBoolean("manual", true) else Live.muted = false
         announcer?.stop(); announcer = Announcer(this).also { it.start() }
         HrSensor.connect(this)
         file = File(Tracker.dir(this), "$since.part")
-        Tracker.prefs(this).edit().putLong("since", since).putFloat("meters", 0f).putBoolean("manual", manual).apply()
+        if (cont) {
+            // letzter gespeicherter Punkt: die Lücke wird als gerade Strecke mitgezählt
+            last = runCatching { file?.readText()?.trimEnd(';')?.substringAfterLast(';')?.split(",")?.let { it[0].toDouble() to it[1].toDouble() } }.getOrNull()
+            announcer?.resumeAt(meters, (System.currentTimeMillis() - since - tp.getLong("pausedTotal", 0L)) / 1000)
+        }
+        tp.edit().putLong("since", since).putFloat("meters", meters.toFloat()).putBoolean("manual", manual).apply()
         val n = note()
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) else startForeground(NOTE_ID, n)
@@ -303,12 +321,18 @@ class TrackService : Service(), android.hardware.SensorEventListener {
             }
         } catch (_: Exception) { }
         handler.postDelayed(watchdog, 30_000L)
-        pausedAt = 0L; pausedTotal = 0L; pausePos = null
-        Tracker.prefs(this).edit().putLong("pausedAt", 0L).putLong("pausedTotal", 0L).apply()
-        lastStepAt = 0L; lastGpsMoveAt = since
+        if (cont) {
+            pausedTotal = tp.getLong("pausedTotal", 0L) + (tp.getLong("pausedAt", 0L).takeIf { it > 0 }?.let { System.currentTimeMillis() - it } ?: 0L)
+            pausedAt = 0L; pausePos = null; stepOffset = tp.getInt("steps", 0)
+            tp.edit().putLong("pausedAt", 0L).putLong("pausedTotal", pausedTotal).apply()
+        } else {
+            pausedAt = 0L; pausedTotal = 0L; pausePos = null; stepOffset = 0
+            tp.edit().putLong("pausedAt", 0L).putLong("pausedTotal", 0L).apply()
+            tp.edit().putInt("steps", 0).apply()
+        }
+        lastStepAt = 0L; lastGpsMoveAt = System.currentTimeMillis()
         handler.postDelayed(pauseCheck, 1_000L)
         stepBase = -1f
-        Tracker.prefs(this).edit().putInt("steps", 0).apply()
         try {
             val sm = getSystemService(android.hardware.SensorManager::class.java)
             sm.getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER)?.let { sm.registerListener(this, it, android.hardware.SensorManager.SENSOR_DELAY_NORMAL) }
@@ -375,6 +399,7 @@ class TrackService : Service(), android.hardware.SensorEventListener {
     companion object {
         const val START_AUTO = "start_auto"
         const val START_MANUAL = "start_manual"
+        const val RESUME = "resume"
         const val STOP = "stop"
         const val STILL = "still"
         private const val CHANNEL = "aufzeichnung"

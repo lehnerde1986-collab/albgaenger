@@ -49,6 +49,9 @@ class Announcer(private val c: Context) {
         tts = if (engine != null) TextToSpeech(c, listener, engine) else TextToSpeech(c, listener)
     }
 
+    /** Nach einem Neustart der Aufzeichnung (z. B. Update): bisherige Kilometer nicht nochmal ansagen. */
+    fun resumeAt(meters: Double, movingSecs: Long) { done = (meters / 1000).toInt(); lastKmSecs = movingSecs }
+
     fun hush() { try { tts?.stop() } catch (_: Exception) { }; Speaker.stop(); waiting?.complete(Unit) }
     fun stop() { try { tts?.shutdown() } catch (_: Exception) { }; tts = null; ready = false }
 

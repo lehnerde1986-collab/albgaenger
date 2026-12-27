@@ -140,7 +140,7 @@ class MainActivity : ComponentActivity() {
         getSharedPreferences("albgaenger", MODE_PRIVATE).let { p ->
             if (!p.getBoolean("logoAlbNeon", false)) { store.iconVariant = 0; try { AppIcon.set(this, 0) } catch (_: Exception) { }; p.edit().putBoolean("logoAlbNeon", true).putBoolean("logoGipfelweg", true).apply() }
         }
-        Tracker.register(this)
+        Tracker.register(this); Tracker.resumeIfRunning(this)
         MapUi.mapOnly = false
         store.gameStart // Spielstart beim ersten Öffnen festhalten
         val health = Health(this, store)
