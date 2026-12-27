@@ -32,8 +32,13 @@ data class Walk(
     /** Tempo in Minuten pro km */
     val pace: Double get() = if (km > 0.1) (end - start) / 60000.0 / km else 0.0
     val strollerSuspected get() = watchSteps > 0 && phoneSteps > watchSteps * 1.3
-    /** Die Schritte, die zählen: bei Kinderwagen die vom Handy, sonst das Maximum. */
-    val steps: Long
+    /** Die Schritte, die zählen. Wurde zu wenig gezählt (Handy im Kinderwagen, Uhr am Schieber),
+     *  kommt ein Schätzwert aus der GPS-Strecke. */
+    val steps: Long get() = if (stepsEstimated) estimatedSteps else countedSteps
+    /** Schritte aus der Strecke: Gehen mit deinen Schritten pro km, Joggen mit längeren Schritten. */
+    val estimatedSteps: Long get() = (km * if (running) maxOf(850.0, perKm * 0.75) else perKm.toDouble()).toLong()
+    val stepsEstimated: Boolean get() = hasRoute && km >= 0.5 && countedSteps < estimatedSteps * 0.6
+    private val countedSteps: Long
         get() = when {
             stroller == 2 && watchSteps > 0 -> watchSteps
             stroller == 1 -> maxOf(phoneSteps, mergedSteps)
@@ -48,6 +53,8 @@ data class Walk(
     }
 
     companion object {
+        /** Schritte pro km aus den Einstellungen (wird beim Öffnen des Speichers gesetzt). */
+        @Volatile var perKm: Int = 1275
         fun fromJson(o: JSONObject) = Walk(
             o.getString("id"), o.getLong("start"), o.getLong("end"), o.optBoolean("running"),
             o.optDouble("distanceM", 0.0), o.optLong("watchSteps"), o.optLong("phoneSteps"),
@@ -237,8 +244,8 @@ class Store(val context: Context) {
     }
 
     var stepsPerKm: Int
-        get() = prefs.getInt("stepsPerKm", 1275)
-        set(v) = prefs.edit().putInt("stepsPerKm", v).apply()
+        get() = prefs.getInt("stepsPerKm", 1275).also { Walk.perKm = it }
+        set(v) { prefs.edit().putInt("stepsPerKm", v).apply(); Walk.perKm = v }
     /** Schritte heute (Uhr und Handy minutengenau abgeglichen) */
     var todaySteps: Long
         get() = if (prefs.getString("todayDate", "") == LocalDate.now().toString()) prefs.getLong("todaySteps", 0) else 0
@@ -279,6 +286,7 @@ class Store(val context: Context) {
 
     fun walks(): List<Walk> = parsed("walks", (prefs.getString("walks", "[]") ?: "[]") + "|" + (prefs.getString("strollerRanges", "") ?: "")) { walksParse() }
     private fun walksParse(): List<Walk> {
+        Walk.perKm = prefs.getInt("stepsPerKm", 1275)
         val arr = JSONArray(prefs.getString("walks", "[]"))
         val ranges = strollerRanges()
         return (0 until arr.length()).map { Walk.fromJson(arr.getJSONObject(it)) }.map { w ->

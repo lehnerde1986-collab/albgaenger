@@ -578,7 +578,7 @@ fun LastWalkCard(store: Store, w: Walk, onStroller: (String, Int) -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Tile("%.1f km".format(Locale.GERMANY, w.km), "Strecke", BlueTint, BlueDark, Modifier.weight(1f))
             if (w.running) Tile(paceText(w), "min/km Tempo", OrangeTint, OrangeDark, Modifier.weight(1f))
-            else Tile("%,d".format(Locale.GERMANY, w.steps), "Schritte", YellowTint, YellowDark, Modifier.weight(1f))
+            else Tile("%,d".format(Locale.GERMANY, w.steps), if (w.stepsEstimated) "Schritte · aus Strecke geschätzt" else "Schritte", YellowTint, YellowDark, Modifier.weight(1f))
             if (store.counts(w)) Tile("+${Points.forWalk(w)}", "Punkte", GreenTint, GreenDark, Modifier.weight(1f))
             else Tile("–", "nur Statistik", Track, Muted, Modifier.weight(1f))
         }
@@ -768,7 +768,7 @@ fun TourRow(store: Store, w: Walk, wins: List<TourWin>, open: Boolean, onToggle:
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Tile(paceText(w), "min/km", OrangeTint, OrangeDark, Modifier.weight(1f))
-                Tile("%,d".format(Locale.GERMANY, w.steps), "Schritte", GreenTint, GreenDark, Modifier.weight(1f))
+                Tile("%,d".format(Locale.GERMANY, w.steps), if (w.stepsEstimated) "Schritte · aus Strecke geschätzt" else "Schritte", GreenTint, GreenDark, Modifier.weight(1f))
                 Tile(if (w.avgHr > 0) "${w.avgHr}" else "–", "Puls Ø", RedTint, Red, Modifier.weight(1f))
             }
             if (wins.isNotEmpty()) {
@@ -1726,7 +1726,7 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, startKm: Boolean 
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Tile("%,d".format(Locale.GERMANY, w.steps), "Schritte", GreenTint, GreenDark, Modifier.weight(1f))
+                    Tile("%,d".format(Locale.GERMANY, w.steps), if (w.stepsEstimated) "Schritte · aus Strecke geschätzt" else "Schritte", GreenTint, GreenDark, Modifier.weight(1f))
                     Tile(if (w.avgHr > 0) "${w.avgHr}" else "–", "Puls Ø ›", RedTint, Red, Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).clickable { if (stats != null) page = "hr" })
                     val kcal = Calories.forWalk(store, w)
                     Tile(if (kcal > 0) "$kcal" else "–", "kcal ca.", Track, Ink, Modifier.weight(1f))
