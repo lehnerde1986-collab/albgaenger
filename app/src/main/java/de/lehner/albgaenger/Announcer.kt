@@ -72,6 +72,30 @@ class Announcer(private val c: Context) {
         }
     }
 
+    /** Nach der Tour: kurze Zusammenfassung (Strecke, Zeit, Stempel, Punkte, Level), danach Stimme freigeben. */
+    fun summaryThenStop(meters: Double, movingSecs: Long, running: Boolean) {
+        val stamps = stampsSaid.toList()
+        CoroutineScope(Dispatchers.Default).launch {
+            try {
+                if (meters >= 300) {
+                    val km = meters / 1000
+                    val pts = Points.forWalk(Walk("x", 0, 0, running, meters, 0, 0, 0, false, false)) + stamps.size * Places.STAMP_POINTS
+                    val before = try { Progress(Store(c), Store(c).walks(), withPoints = true).points } catch (_: Exception) { -1 }
+                    val parts = mutableListOf("Tour beendet. Stark gemacht!", "${dist(km)} in ${dur(movingSecs)}.")
+                    if (km > 0.3) { val p = movingSecs / km; parts += "Im Schnitt ${(p / 60).toInt()} Minuten ${(p % 60).toInt()} pro Kilometer." }
+                    if (stamps.isNotEmpty()) parts += if (stamps.size == 1) "Neuer Stempel: ${stamps[0]}." else "${stamps.size} Stempel geholt: ${stamps.joinToString(" und ")}."
+                    parts += "Das bringt dir rund $pts Punkte."
+                    if (before >= 0) {
+                        val after = before + pts
+                        parts += if (Points.level(after) > Points.level(before)) "Und das heißt: Level ${Points.level(after)}! Glückwunsch!"
+                            else "Noch ${500 - after % 500} Punkte bis Level ${Points.level(after) + 1}."
+                    }
+                    speak(parts)
+                }
+            } finally { stop() }
+        }
+    }
+
     /** Nach einem Neustart der Aufzeichnung (z. B. Update): bisherige Kilometer nicht nochmal ansagen. */
     fun resumeAt(meters: Double, movingSecs: Long) { done = (meters / 1000).toInt(); lastKmSecs = movingSecs }
 
