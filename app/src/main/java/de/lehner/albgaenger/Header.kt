@@ -49,7 +49,7 @@ fun TabHeader(title: String, icon: String, col: Color, kicker: String = todayKic
             Text(title, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 29.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(kicker, fontSize = 12.sp, letterSpacing = 0.5.sp, color = Color(0xFFB9B3E6), maxLines = 1)
         }
-        if (info != null) Text(info, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = InkDark, maxLines = 1,
+        if (info != null) Text(info, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1,
             modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(99.dp)).background(Neon).padding(horizontal = 11.dp, vertical = 6.dp))
         trailing?.invoke(this)
     }
@@ -60,7 +60,7 @@ fun TabHeader(title: String, icon: String, col: Color, kicker: String = todayKic
 fun HeaderButton(icon: String, on: Boolean = false, onClick: () -> Unit) {
     Box(Modifier.padding(start = 8.dp).size(40.dp).clip(CircleShape).background(if (on) Neon else Color.White.copy(alpha = 0.14f))
         .border(1.5.dp, Neon.copy(alpha = 0.7f), CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Text(icon, fontSize = 19.sp, color = if (on) InkDark else Color.White)
+        Text(icon, fontSize = 19.sp, color = if (on) Ink else Color.White)
     }
 }
 
@@ -120,7 +120,7 @@ fun MiniLinks(items: List<Pair<String, String>>, sel: String, onTap: (String) ->
             Box(Modifier.weight(1f).clip(RoundedCornerShape(99.dp)).background(if (on) Neon else Color.White.copy(alpha = 0.1f))
                 .border(1.dp, if (on) Neon else Color.White.copy(alpha = 0.18f), RoundedCornerShape(99.dp)).clickable { onTap(k) }
                 .padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                Text(label, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (on) InkDark else Color.White, maxLines = 1)
+                Text(label, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (on) Ink else Color.White, maxLines = 1)
             }
         }
     }

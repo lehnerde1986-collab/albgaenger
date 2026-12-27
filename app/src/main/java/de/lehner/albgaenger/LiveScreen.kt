@@ -1,6 +1,8 @@
 package de.lehner.albgaenger
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,126 +65,136 @@ fun LiveScreen(store: Store, progress: Progress) {
     val after = village?.let { v -> Places.villageProgress(progress.discovered + liveCells).firstOrNull { it.first.name == v.name }?.second } ?: 0f
     val newCells = (liveCells - progress.discovered).size
 
-    Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.08f))) {
-        Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
-                .padding(horizontal = edge(), vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // Kopf: Minimieren, Aufnahme-Punkt, Uhrzeit
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Pressable({ Live.open = false }, Modifier.gloss(Color.White, Ink, radius = 999.dp)) {
-                        Text("‹  Minimieren", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Ink, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
-                    }
+    val dark = Color(0xFF0E1230)
+    val glass = Color(0xFF1A2050)
+    val lila = Color(0xFFB9B3E6)
+    // Eigener, fester Bildschirm (nichts scheint durch)
+    Box(Modifier.fillMaxSize().background(dark)
+        .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            // Neon-Karte von oben
+            Box(Modifier.fillMaxWidth().height(380.dp)) {
+                NeonLiveMap(store, Live.pts, Live.fix, Modifier.fillMaxSize())
+                Box(Modifier.fillMaxWidth().height(110.dp).align(Alignment.BottomCenter)
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, dark))))
+                Row(Modifier.statusBarsPadding().padding(horizontal = edge() + 6.dp, vertical = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("‹ Minimieren", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Color.White,
+                        modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(dark.copy(alpha = 0.85f))
+                            .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(99.dp)).clickable { Live.open = false }.padding(horizontal = 16.dp, vertical = 10.dp))
                     Spacer(Modifier.weight(1f))
-                    if (Tracker.announce(c)) {
-                        val m = Live.muted
-                        Pressable({ Live.muted = !m; Haptics.tick(c); if (!m) Announcer.hushAll() },
-                            Modifier.gloss(if (m) InkDark else Color.White, Neon, radius = 999.dp)) {
-                            Text(if (m) "🔇 Stumm" else "🔊 Ansage", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = if (m) Neon else Ink,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
-                        }
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Row(Modifier.gloss(Color.White, Ink, radius = 999.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("🕒 ", fontSize = 14.sp)
-                        Text("$clock Uhr", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Ink)
-                    }
+                    Text("$clock Uhr", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Color.White,
+                        modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(dark.copy(alpha = 0.85f))
+                            .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(99.dp)).padding(horizontal = 16.dp, vertical = 10.dp))
                 }
-                // Live-Karte
-                Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(30.dp)).background(CardBg)) {
-                    AndroidView(
-                        factory = { ctx -> createMap(ctx).also { it.controller.setZoom(17.0) } },
-                        update = { m ->
-                            m.overlays.clear()
-                            var pts = Live.pts.map { GeoPoint(it.first, it.second) }
-                            val here = Live.fix?.let { GeoPoint(it.first, it.second) }
-                            if (pts.size < 2 && here != null) pts = listOf(here, here)   // Avatar schon vor dem ersten Meter zeigen
-                            if (pts.size > 1) m.overlays.add(RouteOverlay(pts, android.graphics.Color.rgb(26, 115, 232), AvatarCache.get(store)))
-                            (here ?: pts.lastOrNull())?.let { m.controller.setCenter(it) }
-                            m.invalidate()
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    // GPS-Status oben auf der Karte
-                    val ok = Live.acc in 0f..30f
-                    val fixAge = Live.acc >= 0f
-                    Row(Modifier.align(Alignment.TopStart).padding(10.dp).clip(RoundedCornerShape(999.dp)).background(CardBg)
-                        .padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(9.dp).clip(CircleShape).background(if (ok) Green else if (fixAge) Color(0xFF8E44FF) else Muted))
-                        Text(
-                            when {
-                                ok -> "  GPS bereit · ±%d m".format(Live.acc.toInt())
-                                fixAge -> "  GPS wird genauer · ±%d m".format(Live.acc.toInt())
-                                else -> "  GPS wird gesucht …"
-                            }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Ink,
-                        )
-                    }
+                val ok = Live.acc in 0f..30f
+                val fixAge = Live.acc >= 0f
+                Row(Modifier.align(Alignment.BottomStart).padding(start = edge() + 6.dp, bottom = 16.dp).clip(RoundedCornerShape(99.dp)).background(dark.copy(alpha = 0.85f))
+                    .padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(9.dp).clip(CircleShape).background(if (ok) Color(0xFF7BD88F) else if (fixAge) Color(0xFFFFB36B) else lila))
+                    Text(when { ok -> "  GPS bereit · ±%d m".format(Live.acc.toInt()); fixAge -> "  GPS wird genauer · ±%d m".format(Live.acc.toInt()); else -> "  GPS wird gesucht …" },
+                        fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
-                LivePulse(store)
-                // Dauer groß
-                Card {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(10.dp).clip(CircleShape).background(if (paused) Color(0xFF8E44FF) else Red))
-                        Text(if (paused) "  Pausiert – geht weiter, sobald du losläufst" else "  Aufnahme läuft", fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                            color = if (paused) Color(0xFF8A5A00) else Red)
+            }
+            Column(Modifier.fillMaxWidth().padding(horizontal = edge() + 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Status + große Strecke
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(11.dp).clip(CircleShape).background(if (paused) Color(0xFFFFB36B) else Color(0xFFFF4FB0)))
+                    Text(if (paused) "  PAUSIERT – geht weiter, sobald du losläufst" else "  AUFNAHME LÄUFT", fontSize = 13.sp, letterSpacing = 1.sp,
+                        fontWeight = FontWeight.ExtraBold, color = if (paused) Color(0xFFFFB36B) else Color(0xFFFF4FB0))
+                }
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text("%.2f".format(Locale.GERMANY, km), fontSize = 76.sp, fontWeight = FontWeight.Black, color = Neon, lineHeight = 76.sp)
+                    Text(" km", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = lila, modifier = Modifier.padding(bottom = 12.dp))
+                    Spacer(Modifier.weight(1f))
+                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 10.dp)) {
+                        Text(if (secs >= 3600) "%d:%02d:%02d".format(secs / 3600, secs / 60 % 60, secs % 60) else "%d:%02d".format(secs / 60, secs % 60),
+                            fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        Text(if (Live.pausedTotal > 0 || paused) "Bewegungszeit" else "Dauer", fontSize = 13.sp, color = lila)
                     }
-                    Text(if (secs >= 3600) "%d:%02d:%02d".format(secs / 3600, secs / 60 % 60, secs % 60) else "%d:%02d".format(secs / 60, secs % 60),
-                        fontSize = 64.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-                    Text(if (Live.pausedTotal > 0 || paused) "Bewegungszeit (ohne Pausen)" else "Dauer", fontSize = 14.sp, color = Muted)
                 }
                 // Werte
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Tile("%.2f km".format(Locale.GERMANY, km), "Strecke", BlueTint, BlueDark, Modifier.weight(1f))
-                    Tile(if (pace > 0) "%d:%02d".format(pace / 60, pace % 60) else "–", "min/km Tempo", OrangeTint, OrangeDark, Modifier.weight(1f))
+                val hr = HrSensor.live() ?: Live.hr?.first?.toInt()
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LiveStat("Tempo", if (pace > 0) "%d:%02d".format(pace / 60, pace % 60) else "–", "min/km", Color(0xFF4FE3D1), glass, Modifier.weight(1f))
+                    LiveStat("Puls", hr?.toString() ?: "–", if (hr != null) "bpm" else "kein Band", Color(0xFFFF4FB0), glass, Modifier.weight(1f))
+                    LiveStat("Schritte", "%,d".format(Locale.GERMANY, Live.steps), "Handy", Neon, glass, Modifier.weight(1f))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Tile("%,d".format(Locale.GERMANY, Live.steps), "Schritte (Handy)", YellowTint, YellowDark, Modifier.weight(1f))
-                    val hr = Live.hr
-                    val age = hr?.let { (Live.now - it.second.toEpochMilli()) / 60000 }
-                    Tile(hr?.let { "${it.first} ♥" } ?: "–", if (hr == null) "Puls (kommt von der Uhr)" else if (age!! < 1) "Puls · gerade eben" else "Puls · vor $age Min.",
-                        Color(0xFFFFD6CF), Color(0xFFC21E52), Modifier.weight(1f))
+                // Pulszone, wenn das Band verbunden ist
+                HrSensor.live()?.let { bpm ->
+                    val maxHr = 220 - (store.profileAge.takeIf { it in 10..99 } ?: 40)
+                    val (zone, zc) = hrZone(bpm, maxHr)
+                    val idx = ((bpm.toDouble() / maxHr - 0.5) / 0.1).toInt().coerceIn(0, 4)
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(glass).padding(14.dp)) {
+                        Row { Text("PULSZONE", fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, color = lila, modifier = Modifier.weight(1f))
+                            Text(zone, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = zc) }
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(Color(0xFF00A396), Color(0xFF7BD88F), Neon, Color(0xFFFF8A3D), Color(0xFFFF4FB0)).forEachIndexed { i, z ->
+                                Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(z.copy(alpha = if (i == idx) 1f else 0.25f)))
+                            }
+                        }
+                    }
                 }
                 // Ort
-                if (village != null) Card {
+                if (village != null) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(glass).padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(12.dp).clip(CircleShape).background(Color(village.color)))
-                        Text("  ${village.name}", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
-                        Text("${(after * 100).toInt()} %", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color(village.color))
+                        Text("  ${village.name}", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
+                        Text("${(after * 100).toInt()} %", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
                     }
                     Spacer(Modifier.height(8.dp))
-                    Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(12.dp)).background(Track)) {
-                        Box(Modifier.fillMaxWidth(after.coerceIn(0.02f, 1f)).height(12.dp).clip(RoundedCornerShape(12.dp)).background(Color(village.color).copy(alpha = 0.45f)))
-                        Box(Modifier.fillMaxWidth(before.coerceIn(0.02f, 1f)).height(12.dp).clip(RoundedCornerShape(12.dp)).background(Color(village.color)))
+                    Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.12f))) {
+                        Box(Modifier.fillMaxWidth(after.coerceIn(0.02f, 1f)).height(10.dp).clip(RoundedCornerShape(10.dp)).background(Neon.copy(alpha = 0.45f)))
+                        Box(Modifier.fillMaxWidth(before.coerceIn(0.02f, 1f)).height(10.dp).clip(RoundedCornerShape(10.dp)).background(Neon))
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(
-                        if (newCells > 0) "+%d %% in diesem Ort · %.2f km² neue Wege".format(((after - before) * 100).toInt(), newCells * 0.01)
-                        else "Bisher keine neuen Wege – probier mal eine andere Straße!",
-                        fontSize = 13.sp, color = Muted,
-                    )
+                    Text(if (newCells > 0) "+%d %% in diesem Ort · %.2f km² neue Wege".format(((after - before) * 100).toInt(), newCells * 0.01)
+                        else "Bisher keine neuen Wege – probier mal eine andere Straße!", fontSize = 13.sp, color = lila)
                 }
-                // Beenden
-                Pressable({ confirm = true }, Modifier.fillMaxWidth().gloss(Red, Red, radius = 999.dp)) {
-                    Text("■  Aufnahme beenden", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, modifier = Modifier.padding(vertical = 16.dp))
+                // Steuerung: Ansage an/aus + Stopp
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (Tracker.announce(c)) {
+                        val m = Live.muted
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(99.dp)).background(if (m) Neon else glass)
+                            .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(99.dp))
+                            .clickable { Live.muted = !m; Haptics.tick(c); if (!m) Announcer.hushAll() }.padding(vertical = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(if (m) "Stumm" else "Ansage an", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = if (m) InkDark else Color.White)
+                        }
+                    }
+                    Column(Modifier.weight(1.4f).clip(RoundedCornerShape(99.dp)).background(Color(0xFFE8336A)).clickable { confirm = true }.padding(vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Stopp", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Color.White)
+                    }
                 }
-                Text("Die Aufnahme läuft auch weiter, wenn du minimierst oder die App schließt.", fontSize = 12.sp, color = Muted,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp))
+                Text("Die Aufnahme läuft auch weiter, wenn du minimierst oder die App schließt.", fontSize = 12.sp, color = lila,
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp))
+            }
+        }
+        // Rückfrage beim Beenden: eigener, fester Dialog
+        if (confirm) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable { confirm = false }, contentAlignment = Alignment.Center) {
+            Column(Modifier.padding(24.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Color(0xFF1A2050))
+                .border(1.5.dp, Neon.copy(alpha = 0.6f), RoundedCornerShape(26.dp))
+                .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}.padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Aufnahme beenden?", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text("%.2f km in %d:%02d Minuten".format(Locale.GERMANY, km, secs / 60, secs % 60), fontSize = 15.sp, color = lila)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(99.dp)).background(Neon).clickable { confirm = false }.padding(vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) { Text("Weiterlaufen", fontWeight = FontWeight.ExtraBold, color = InkDark) }
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(99.dp)).background(Color(0xFFE8336A))
+                        .clickable { confirm = false; Tracker.stop(c); Live.since = 0L; Live.open = false }.padding(vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) { Text("Beenden", fontWeight = FontWeight.ExtraBold, color = Color.White) }
+                }
             }
         }
     }
-    if (confirm) PadSheet({ confirm = false }) {
-        Text("Aufnahme beenden?", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-        Text("%.2f km in %d:%02d Minuten".format(Locale.GERMANY, km, secs / 60, secs % 60), fontSize = 15.sp, color = Muted)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pressable({ confirm = false }, Modifier.weight(1f).gloss(Color(0xFFF1F3F4), Ink, radius = 999.dp)) {
-                Text("Weiterlaufen", fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(vertical = 14.dp))
-            }
-            Pressable({ confirm = false; Tracker.stop(c); Live.since = 0L; Live.open = false }, Modifier.weight(1f).gloss(Red, Red, radius = 999.dp)) {
-                Text("Beenden", fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.padding(vertical = 14.dp))
-            }
-        }
+}
+
+@Composable
+private fun LiveStat(name: String, value: String, unit: String, col: Color, bg: Color, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(18.dp)).background(bg).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Text(name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = col, maxLines = 1)
+        Text(value, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+        Text(unit, fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1)
     }
 }

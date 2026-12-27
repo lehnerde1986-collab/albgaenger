@@ -216,18 +216,18 @@ private fun StatsHome(f: FitCalc, hr: Map<LocalDate, Long>, vo2: List<Pair<Long,
         tiles += { MTile("bolt", formColor(fm), "Erholung", "${fm.score} %", "", Badge(if (fm.ill) "ACHTUNG" else if (good) "GUT" else "KNAPP", if (fm.ill) Alert else if (good) Good else Warn, if (fm.ill) Color.White else InkDark),
             if (full > 0) "voll erholt in $full h" else "voll erholt", Modifier.weight(1f), viz = { ProgressLine(fm.score / 100f, formColor(fm)) }) { Haptics.tick(c); open(2) } }
     }
-    tiles += { MTile("flame", if (load.known) load.color else Lila, "Belastung", if (load.known) "${load.pct} %" else "–", "",
+    tiles += { MTile("flame", if (load.known) load.color else Muted, "Belastung", if (load.known) "${load.pct} %" else "–", "",
         if (load.known) Badge(load.label, load.color, if (load.zone == 4) Color.White else InkDark) else null,
         if (load.known) "7 Tage gegen deine Basis" else "kommt nach den ersten Touren", Modifier.weight(1f),
         viz = if (load.days.any { it > 0f }) ({ MiniBars(load.days, load.color) }) else null) { Haptics.tick(c); open(2) } }
     cells.forEach { cell ->
         tiles += { MTile(icons[cell.key] ?: "bolt", cell.col, cell.name, cell.value, cell.unit.takeIf { it.length > 1 || it.firstOrNull()?.isLetter() == true } ?: "", null, cell.sentence, Modifier.weight(1f),
-            viz = when (cell.key) { "steps" -> ({ MiniBars(stepSeries, Neon) }); "hr" -> if (hrSeries.size >= 2) ({ Spark(hrSeries.map { it.toFloat() }, Alert) }) else null; else -> null }) {
+            viz = when (cell.key) { "steps" -> ({ MiniBars(stepSeries, Color(0xFF00A396)) }); "hr" -> if (hrSeries.size >= 2) ({ Spark(hrSeries.map { it.toFloat() }, Alert) }) else null; else -> null }) {
             Haptics.tick(c)
             when (cell.key) { "steps" -> MetricNav.open = "steps"; "km" -> MetricNav.open = "km"; "hr" -> open(4); "sleep" -> open(5); "bio" -> open(3); "hrv" -> open(8); "badges" -> onBadges() }
         } }
     }
-    Text("DIESE WOCHE", fontSize = 11.sp, letterSpacing = 1.5.sp, color = Lila, modifier = Modifier.padding(top = 4.dp))
+    Text("DIESE WOCHE", fontSize = 12.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold, color = Muted, modifier = Modifier.padding(top = 4.dp))
     tiles.chunked(2).forEach { row -> TileRow { row.forEach { it() }; if (row.size == 1) Spacer(Modifier.weight(1f)) } }
     // Alle weiteren Bereiche als kleine Knöpfe
     StatGroup("Alle Bereiche")
@@ -246,9 +246,9 @@ private fun StatsHome(f: FitCalc, hr: Map<LocalDate, Long>, vo2: List<Pair<Long,
     more.chunked(3).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { (t, go) ->
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.06f)).border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(18.dp))
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.62f)).border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(18.dp))
                     .clickable { Haptics.tick(c); go() }.padding(horizontal = 10.dp, vertical = 9.dp)) {
-                    Text(t.second, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Lila, maxLines = 1)
+                    Text("${t.first} ${t.second}", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFF8A3D), maxLines = 1)
                     Text(t.third, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
                 }
             }
@@ -268,7 +268,7 @@ private fun StatTile(icon: String, col: Color, title: String, value: String, uni
     val shape = RoundedCornerShape(24.dp)
     val glow = if (wide) Neon else col
     Box(modifier.shadow(if (wide) 14.dp else 8.dp, shape, ambientColor = glow.copy(alpha = if (wide) 0.7f else 0.18f), spotColor = glow.copy(alpha = if (wide) 0.7f else 0.18f)).clip(shape)
-        .background(Color.White.copy(alpha = 0.06f)).border(if (wide) 1.5.dp else 1.dp, if (wide) Neon else Color.White.copy(alpha = 0.1f), shape).clickable(onClick = onClick)) {
+        .background(Color.White.copy(alpha = 0.62f)).border(if (wide) 1.5.dp else 1.dp, if (wide) Neon else Color.White.copy(alpha = 0.9f), shape).clickable(onClick = onClick)) {
         Canvas(Modifier.matchParentSize()) { drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.22f), Color.Transparent), Offset(size.width - 30f, 30f), size.minDimension * 0.75f), size.minDimension * 0.75f, Offset(size.width - 30f, 30f)) }
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -313,8 +313,8 @@ private fun RingsCard(f: FitCalc) {
         Box(Modifier.clickable { MetricNav.open = "steps" }) { MountainProgress(f.store, s, goal.toLong()) }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("$a / $ACTIVE_GOAL", "aktive Minuten", Color(0x338E44FF), Violet, Modifier.weight(1f)) { MetricNav.open = "active" }
-            Tile("$k / $KCAL_GOAL", "kcal", Color(0x33E6FF2E), Neon, Modifier.weight(1f)) { MetricNav.open = "kcal" }
+            Tile("$a / $ACTIVE_GOAL", "aktive Minuten", Color(0xFFE9DDFF), Color(0xFF5B21B6), Modifier.weight(1f)) { MetricNav.open = "active" }
+            Tile("$k / $KCAL_GOAL", "kcal", Color(0xFFF3FFB8), Color(0xFF5E6B00), Modifier.weight(1f)) { MetricNav.open = "kcal" }
         }
         Spacer(Modifier.height(14.dp))
         Text("Diese Woche", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -412,8 +412,8 @@ private fun HistoryCard(f: FitCalc) {
     var mode by remember { mutableIntStateOf(0) }   // 0 Woche, 1 Monat, 2 Jahr
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf("Woche", "Monat", "Jahr").forEachIndexed { i, t ->
-            Pressable({ mode = i }, Modifier.gloss(if (mode == i) Neon else Color.White, Neon, radius = 999.dp, elevation = if (mode == i) 3.dp else 1.dp)) {
-                Text(t, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (mode == i) InkDark else Ink, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            Pressable({ mode = i }, Modifier.gloss(if (mode == i) Ink else Color.White, Ink, radius = 999.dp, elevation = if (mode == i) 3.dp else 1.dp)) {
+                Text(t, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (mode == i) Color.White else Ink, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
         }
     }
@@ -685,7 +685,7 @@ fun HrvPage(store: Store) {
     Column(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(listOf(night, night2))).border(1.5.dp, Neon.copy(alpha = 0.45f), shape).padding(16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(7 to "7 T", 30 to "30 T", 90 to "90 T", 365 to "Jahr").forEach { (d, l) ->
-                Text(l, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = if (range == d) InkDark else Color.White,
+                Text(l, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = if (range == d) Ink else Color.White,
                     modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (range == d) Neon else Color.White.copy(alpha = 0.1f)).clickable { range = d }.padding(horizontal = 12.dp, vertical = 6.dp))
             }
         }

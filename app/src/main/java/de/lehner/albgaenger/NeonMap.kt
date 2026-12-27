@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -357,6 +358,53 @@ fun NeonRouteMap(store: Store, w: Walk, modifier: Modifier = Modifier, tilt: Flo
             val (sla, slo) = route.first(); val (ela, elo) = route.last()
             cv.drawCircle(NeonMapData.x(slo), NeonMapData.y(sla), 6f * px, paints[11]); paints[12].strokeWidth = 2f * px; cv.drawCircle(NeonMapData.x(slo), NeonMapData.y(sla), 6f * px, paints[12])
             cv.drawCircle(NeonMapData.x(elo), NeonMapData.y(ela), 6f * px, paints[13]); cv.drawCircle(NeonMapData.x(elo), NeonMapData.y(ela), 6f * px, paints[12])
+            cv.restore()
+        }
+    }
+}
+
+/** Neon-Karte für die Aufnahme: leicht schräg von oben, folgt dir, zeigt die bisherige Strecke. */
+@Composable
+fun NeonLiveMap(store: Store, pts: List<Pair<Double, Double>>, here: Pair<Double, Double>?, modifier: Modifier = Modifier, tilt: Float = 28f) {
+    val c = LocalContext.current
+    val me = here ?: pts.lastOrNull() ?: store.home
+    Box(modifier.clipToBounds().background(Color(0xFF0E1230))) {
+        if (me == null) return@Box
+        if (!NeonCam.placed && NeonMapData.tiles.isEmpty()) { val h = store.home ?: me; NeonMapData.lat0 = h.first; NeonMapData.lon0 = h.second }
+        val tile = NeonMapData.tileOf(me.first, me.second)
+        LaunchedEffect(tile) { for (i in tile.first - 1..tile.first + 1) for (j in tile.second - 1..tile.second + 1) NeonMapData.ensure(c, i, j) }
+        val path = remember(pts.size, NeonMapData.lat0) {
+            Path().also { p -> pts.forEachIndexed { i, (la, lo) -> if (i == 0) p.moveTo(NeonMapData.x(lo), NeonMapData.y(la)) else p.lineTo(NeonMapData.x(lo), NeonMapData.y(la)) } }
+        }
+        val v = NeonMapData.version
+        val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "me").animateFloat(0.6f, 1.4f,
+            androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1100), androidx.compose.animation.core.RepeatMode.Reverse), label = "p")
+        val paints = remember {
+            fun fill(cl: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = cl }
+            fun line(cl: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = cl; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+            listOf(fill(0xFF121842.toInt()), fill(0xFF17204E.toInt()), fill(0xFF1E2458.toInt()), fill(0xFF1C3C8C.toInt()),
+                line(0xFF39418A.toInt()), line(0xFF4A5296.toInt()), line(0xFF8C93D6.toInt()), fill(0xFF3B2A7A.toInt()), fill(0xFF8E6BFF.toInt()),
+                line(0xFFE6FF2E.toInt()), line(0x55E6FF2E), fill(0xFFE6FF2E.toInt()), line(0xFF0E1230.toInt()), fill(0x33E6FF2E))
+        }
+        Canvas(Modifier.fillMaxSize().graphicsLayer { rotationX = tilt; cameraDistance = 14f * density; scaleX = 1.3f; scaleY = 1.2f }) {
+            if (v < 0) return@Canvas
+            val cv = drawContext.canvas.nativeCanvas
+            val mx = NeonMapData.x(me.second); val my = NeonMapData.y(me.first)
+            // etwa 450 m Breite sichtbar
+            val span = kotlin.math.abs(NeonMapData.x(me.second + 0.006) - mx).coerceAtLeast(1f)
+            val s = size.width / span; val px = 1f / s
+            cv.save(); cv.translate(size.width / 2, size.height * 0.55f); cv.scale(s, s); cv.translate(-mx, -my)
+            val ts = (tile.first - 1..tile.first + 1).flatMap { i -> (tile.second - 1..tile.second + 1).mapNotNull { j -> NeonMapData.tiles[NeonMapData.key(i, j)] } }
+            ts.forEach { cv.drawPath(it.paths[8], paints[0]) }
+            ts.forEach { cv.drawPath(it.paths[4], paints[1]); cv.drawPath(it.paths[5], paints[2]); cv.drawPath(it.paths[6], paints[3]) }
+            paints[4].strokeWidth = 1.2f * px; paints[4].pathEffect = DashPathEffect(floatArrayOf(5 * px, 5 * px), 0f)
+            ts.forEach { cv.drawPath(it.paths[2], paints[4]) }
+            paints[5].strokeWidth = 2.4f * px; ts.forEach { cv.drawPath(it.paths[1], paints[5]) }
+            paints[6].strokeWidth = 3.2f * px; ts.forEach { cv.drawPath(it.paths[0], paints[6]) }
+            ts.forEach { t -> cv.save(); cv.translate(0f, 2.5f * px); cv.drawPath(t.paths[3], paints[7]); cv.restore(); cv.drawPath(t.paths[3], paints[8]) }
+            if (pts.size > 1) { paints[10].strokeWidth = 14f * px; cv.drawPath(path, paints[10]); paints[9].strokeWidth = 5f * px; cv.drawPath(path, paints[9]) }
+            cv.drawCircle(mx, my, 22f * px * pulse, paints[13])
+            cv.drawCircle(mx, my, 9f * px, paints[11]); paints[12].strokeWidth = 3f * px; cv.drawCircle(mx, my, 9f * px, paints[12])
             cv.restore()
         }
     }

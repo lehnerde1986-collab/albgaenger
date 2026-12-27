@@ -247,7 +247,7 @@ fun CelebrationOverlay(win: Win, progress: Progress, walks: List<Walk> = emptyLi
                 Box(
                     Modifier.fillMaxWidth().graphicsLayer { translationY = (1f - bt) * -500f }
                         .shadow(12.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp))
-                        .background(Brush.horizontalGradient(if (win.stamp) listOf(Color(0xFF00A396), Color(0xFF00C2A8)) else listOf(Color(0xFFE8336A), Color(0x33E5FF00))))
+                        .background(Brush.horizontalGradient(if (win.stamp) listOf(Color(0xFF00A396), Color(0xFF00C2A8)) else listOf(Color(0xFFE8336A), Color(0xFFD4EC00))))
                         .padding(vertical = 15.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -306,10 +306,10 @@ fun CelebrationOverlay(win: Win, progress: Progress, walks: List<Walk> = emptyLi
                 Box(
                     Modifier.padding(horizontal = 20.dp).fillMaxWidth()
                         .graphicsLayer { alpha = bb; translationY = (1 - bb) * 80f }
-                        .shadow(12.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.08f))
+                        .shadow(12.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp)).background(Color.White)
                         .clickable(enabled = bb > 0.3f) { onDone() }.padding(vertical = 18.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text("Weiter", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) }
+                ) { Text("Weiter", color = Color(0xFF0B1A33), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) }
             }
         }
 
@@ -378,7 +378,7 @@ private fun StampPass(win: Win, progress: Progress, t: Float, onOrigin: (Offset)
     val visits = progress.visits
     Column(
         Modifier.fillMaxWidth().graphicsLayer { translationY = (1 - pz) * 2500f }
-            .shadow(18.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp)).background(Color.White.copy(alpha = 0.08f)).padding(vertical = 16.dp),
+            .shadow(18.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp)).background(Color(0xFFFBF7EE)).padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("STEMPELPASS SONNENBÜHL", color = Color(0xFF5B4A2E), fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, letterSpacing = 1.5.sp)
@@ -535,7 +535,7 @@ fun LevelUpOverlay(level: Int, progress: Progress, walks: List<Walk>, onDone: ()
                 // Aufschlüsselung
                 val a2 = ease((t - 1.7f) * 2f)
                 Column(
-                    Modifier.fillMaxWidth().graphicsLayer { alpha = a2; translationY = (1 - a2) * 200f }.clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.08f)).padding(18.dp),
+                    Modifier.fillMaxWidth().graphicsLayer { alpha = a2; translationY = (1 - a2) * 200f }.clip(RoundedCornerShape(24.dp)).background(Color.White).padding(18.dp),
                 ) {
                     Text("So kamen deine Punkte zusammen", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                     Spacer(Modifier.height(10.dp))
@@ -580,10 +580,10 @@ fun LevelUpOverlay(level: Int, progress: Progress, walks: List<Walk>, onDone: ()
                 val bb = ease((t - 2.6f) * 2.5f)
                 Box(
                     Modifier.padding(horizontal = 20.dp).fillMaxWidth().graphicsLayer { alpha = bb }
-                        .shadow(12.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.08f))
+                        .shadow(12.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp)).background(Color.White)
                         .clickable(enabled = bb > 0.3f) { onDone() }.padding(vertical = 18.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text("Weiter", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) }
+                ) { Text("Weiter", color = Color(0xFF0B1A33), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) }
             }
         }
         if (origin.isSpecified) Canvas(Modifier.fillMaxSize()) {

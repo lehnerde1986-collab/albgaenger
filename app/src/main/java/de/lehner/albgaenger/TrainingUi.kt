@@ -102,7 +102,7 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
             YearReviewCard()
             TodayRings(store)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Brush.verticalGradient(listOf(CardBg, Color.White.copy(alpha = 0.08f))))
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Brush.verticalGradient(listOf(CardBg, Color(0xFFE3EEF0))))
                     .border(1.5.dp, Color(0xFFCDEFEA), RoundedCornerShape(32.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -162,7 +162,7 @@ fun TrainingTab(store: Store) {
                         val d = mon.plusDays(i.toLong()); val done = d in trained; val today = d == LocalDate.now()
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size(32.dp).clip(CircleShape).background(if (done) Color(0xFF8E44FF) else if (today) Neon else Color.White.copy(alpha = 0.12f)),
-                                contentAlignment = Alignment.Center) { Text(if (done) "✓" else if (today) "●" else "", fontSize = 12.sp, color = if (today && !done) InkDark else Color.White, fontWeight = FontWeight.Bold) }
+                                contentAlignment = Alignment.Center) { Text(if (done) "✓" else if (today) "●" else "", fontSize = 12.sp, color = if (today && !done) Ink else Color.White, fontWeight = FontWeight.Bold) }
                             Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.GERMANY).take(2), fontSize = 10.sp, color = Color(0xFFB9B3E6), modifier = Modifier.padding(top = 2.dp))
                         }
                     }
@@ -189,7 +189,7 @@ fun TrainingTab(store: Store) {
             // Details zum angetippten Feld
             Training.exercises.firstOrNull { sel == "ex_${it.id}" }?.let { e -> ExerciseCard(e) { tick++ } }
             if (sel == "week" || sel == "hist") Unit
-            if (!Training.tested(c)) Card(Color(0x2EFFD766)) {
+            if (!Training.tested(c)) Card(Color(0xFFFFF6DC)) {
                 Text("🎯  Einstufungstest", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                 Text("Einmal pro Übung so viele saubere Wiederholungen wie möglich (beim Plank so lange wie möglich). Danach weiß die App, auf welcher Stufe du startest. Dauert etwa 6 Minuten.",
                     fontSize = 14.sp, color = Ink, modifier = Modifier.padding(vertical = 8.dp))
@@ -419,14 +419,14 @@ private fun Summary(test: Boolean, ids: List<String>, levels: Map<String, Int>, 
     if (test) {
         ids.forEach { id ->
             val e = Training.ex(id); val l = Training.level(c, id)
-            Card(Color.White.copy(alpha = 0.08f)) {
+            Card(Color(0xFFF6F7F9)) {
                 Text("${e.icon}  ${e.name}", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                 Text("Du startest mit Stufe ${l + 1}: ${e.levels[l].name} · ${Training.SETS} × ${e.levels[l].target}${if (e.timed) " s" else ""}", fontSize = 14.sp, color = Ink)
             }
             Spacer(Modifier.height(8.dp))
         }
     } else {
-        if (ups.isNotEmpty()) Card(Color(0x2EFFDA66)) {
+        if (ups.isNotEmpty()) Card(Color(0xFFFFF2C8)) {
             Text("Neue Stufe!", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             ups.forEach { Text("⬆️  $it", fontSize = 15.sp, color = Ink, modifier = Modifier.padding(top = 3.dp)) }
         }
@@ -661,13 +661,13 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
         var pickTitle by remember { mutableStateOf(false) }
         val title = remember(Collection.tick) { Titles.selected(c) }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1,
-                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Purple.copy(alpha = 0.55f)).clickable { pickTitle = true }.padding(horizontal = 10.dp, vertical = 5.dp))
-            Text("Level $level ›", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = InkDark, maxLines = 1,
-                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { Haptics.tick(c); MetricNav.level = true }.padding(horizontal = 10.dp, vertical = 5.dp))
-            Row(Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = if (expand == "streak") 0.2f else 0.08f))
-                .clickable { Haptics.tick(c); toggle("streak") }.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                LineIcon("flame", Warn, 14.dp); Text(" $streak Tage", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Warn, maxLines = 1)
+            Text(title, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Purple).clickable { pickTitle = true }.padding(horizontal = 12.dp, vertical = 6.dp))
+            Text("Level $level ›", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = InkDark, maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { Haptics.tick(c); MetricNav.level = true }.padding(horizontal = 12.dp, vertical = 6.dp))
+            Row(Modifier.clip(RoundedCornerShape(99.dp)).background(InkDark)
+                .clickable { Haptics.tick(c); toggle("streak") }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                LineIcon("flame", Color(0xFFFFB36B), 15.dp); Text(" $streak Tage", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFFB36B), maxLines = 1)
             }
         }
         if (pickTitle) TitleDialog(store, walks, progress) { pickTitle = false }
@@ -698,9 +698,9 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
         // Feiern: HRV mehrere Nächte über normal
         val hs = remember(Hrv.data) { Hrv.streakAbove() }
         if (big.key == "hrv" && hs >= 3) Text("Deine HRV ist seit $hs Nächten über normal – dein Körper steckt das Training gerade richtig gut weg.",
-            fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, lineHeight = 19.sp,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Good.copy(alpha = 0.18f))
-                .border(1.dp, Good.copy(alpha = 0.6f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp))
+            fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, lineHeight = 19.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFDDF5E2))
+                .border(1.dp, Good, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp))
     androidx.compose.animation.AnimatedVisibility(expand == "streak") { StreakQuickCard(store, walks) }
     androidx.compose.animation.AnimatedVisibility(expand == "form") { TagesformCard(store) }
     androidx.compose.animation.AnimatedVisibility(expand == "pulse") { PulseCard(store) }

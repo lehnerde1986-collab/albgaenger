@@ -81,10 +81,10 @@ fun GlowButton(text: String, modifier: Modifier = Modifier.fillMaxWidth(), heigh
         // Glanz oben (Glas), beim Drücken dunkler
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.55f - 0.4f * p), 0.5f to Color.White.copy(alpha = 0f),
             1f to Color.Black.copy(alpha = 0.10f + 0.15f * p))))
-        Box(Modifier.matchParentSize().border(1.dp, Color.White.copy(alpha = 0.12f), shape))
+        Box(Modifier.matchParentSize().border(1.dp, Color.White.copy(alpha = 0.6f), shape))
         Box(
             Modifier.padding(5.dp).clip(shape)
-                .background(Brush.verticalGradient(listOf(Color.White, Color.White.copy(alpha = 0.08f))))
+                .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFEEF2F4))))
                 .border(1.dp, Color.White, shape)
                 .padding(horizontal = 18.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
@@ -102,7 +102,7 @@ fun GlassButton(text: String, modifier: Modifier = Modifier.fillMaxWidth(), heig
             .graphicsLayer { scaleX = 1f - 0.04f * p; scaleY = 1f - 0.06f * p; translationY = 2.dp.toPx() * p }
             .shadow((8 - 6 * p).dp, shape, spotColor = ChartStart.copy(alpha = 0.6f))
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color.White, Color.White.copy(alpha = 0.08f).copy(alpha = 1f))))
+            .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFE6ECEF).copy(alpha = 1f))))
             .border(2.dp, Brush.horizontalGradient(listOf(ChartStart, ChartEnd)), shape)
             .clickable(interactionSource = src, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,

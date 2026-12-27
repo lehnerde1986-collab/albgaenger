@@ -1,6 +1,5 @@
 package de.lehner.albgaenger
 
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -65,14 +64,13 @@ import java.util.Locale
 /** Glanz-Fläche wie bei den Kacheln: Verlauf, Lichtstreifen oben, feiner weißer Rand, weicher Schatten. */
 fun Modifier.gloss(bg: Color, accent: Color, radius: Dp = 18.dp, elevation: Dp = 4.dp): Modifier {
     val shape = RoundedCornerShape(radius)
-    if (bg == Color.White || bg.luminance() > 0.85f) return this.clip(shape).background(Color.White.copy(alpha = 0.08f)).border(1.dp, Color.White.copy(alpha = 0.14f), shape)
     val top = lerp(bg, Color.White, 0.55f)
     val bottom = lerp(bg, accent, 0.06f)
     return this
         .shadow(elevation, shape, ambientColor = accent.copy(alpha = 0.22f), spotColor = accent.copy(alpha = 0.22f))
         .clip(shape)
         .background(Brush.verticalGradient(listOf(top, bg, bottom)))
-        .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+        .border(1.dp, Color.White.copy(alpha = 0.8f), shape)
 }
 
 /** Drückt beim Antippen leicht ein und federt zurück, wie man es von iPhone-Tasten kennt. */
@@ -187,7 +185,7 @@ fun PadSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit)
                 Modifier.padding(16.dp).widthIn(max = 360.dp).fillMaxWidth().heightIn(max = 760.dp)
                     .shadow(24.dp, RoundedCornerShape(32.dp))
                     .clip(RoundedCornerShape(32.dp))
-                    .background(Brush.verticalGradient(listOf(Color.White, Color.White.copy(alpha = 0.08f))))
+                    .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFF7F8FA))))
                     .border(1.dp, Color.White, RoundedCornerShape(32.dp))
                     .clickable(remember { MutableInteractionSource() }, null) {}
                     .verticalScroll(rememberScrollState())

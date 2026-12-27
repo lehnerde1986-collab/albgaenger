@@ -54,7 +54,7 @@ import kotlin.math.roundToInt
 fun InfoPopup(onDismiss: () -> Unit, offset: IntOffset = IntOffset(0, 0), alignment: Alignment = Alignment.TopCenter, content: @Composable ColumnScope.() -> Unit) {
     Popup(alignment = alignment, offset = offset, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Column(
-            Modifier.widthIn(max = 290.dp).shadow(14.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.08f))
+            Modifier.widthIn(max = 290.dp).shadow(14.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(Color.White)
                 .clickable { onDismiss() }.padding(horizontal = 14.dp, vertical = 11.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) { content() }
@@ -122,10 +122,10 @@ fun InfoBoard(store: Store, walks: List<Walk>, progress: Progress) {
                 }
                 Text(focus.text, fontSize = 13.sp, color = Muted, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(focus.action, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = InkDark,
+                    Text(focus.action, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
                         modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { Haptics.tick(c); focus.onAction() }.padding(horizontal = 12.dp, vertical = 7.dp))
                     Text("Heute nicht mehr", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted,
-                        modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.08f)).clickable {
+                        modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White).clickable {
                             c.getSharedPreferences("news", 0).edit().putString("hideFocus", today.toString()).apply(); hideFocus = true
                         }.padding(horizontal = 12.dp, vertical = 7.dp))
                 }

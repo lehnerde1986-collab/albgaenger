@@ -102,7 +102,7 @@ fun NeonCrest(label: String, tier: Int, stars: Int, size: Dp, icon: String = "",
 @Composable
 fun CollectionRow(crest: @Composable () -> Unit, title: String, sub: String, fraction: Float, onClick: (() -> Unit)? = null) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.08f))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White)
             .let { if (onClick != null) it.clickable { onClick() } else it }.padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -205,7 +205,7 @@ fun TitleDialog(store: Store, walks: List<Walk>, progress: Progress, onDone: () 
                     val sel = Titles.selected(c) == tt.name
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                            .background(if (sel) InkDark else Color.White)
+                            .background(if (sel) Ink else Color.White)
                             .clickable(enabled = tt.earned) { Titles.select(c, tt.name); Haptics.tick(c); onDone() }
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -252,7 +252,7 @@ fun StrollerBackfill(store: Store, walks: List<Walk>, onDone: () -> Unit) {
                 open.forEach { w ->
                     val on = ticked[w.id] == true
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (on) Color(0x33FF66BA) else Color.White)
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (on) Color(0xFFFFD9EE) else Color.White)
                             .clickable { ticked[w.id] = !on; Haptics.tick(c) }.padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

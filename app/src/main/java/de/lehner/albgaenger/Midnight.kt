@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.sp
 
 /** Dunkler Grund der ganzen App. */
 val MidBg = Color(0xFF0E1230)
-val Night2 = Color(0xFF3B1C6E)
+val MidBg2 = Color(0xFF3B1C6E)
 /** Text auf Neon oder auf hellen Flächen. */
 val InkDark = Color(0xFF1E2A33)
 val Lila = Color(0xFFB9B3E6)
@@ -102,22 +102,23 @@ data class Badge(val text: String, val bg: Color, val fg: Color = InkDark)
 fun MTile(icon: String, col: Color, name: String, value: String, unit: String = "", badge: Badge? = null, sentence: String? = null,
           modifier: Modifier = Modifier, highlight: Boolean = false, viz: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
-    Column(modifier.clip(shape).background(Color.White.copy(alpha = 0.06f))
-        .border(if (highlight) 1.5.dp else 1.dp, if (highlight) Neon.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.1f), shape)
+    Column(modifier.then(if (highlight) Modifier.shadow(14.dp, shape, ambientColor = Neon, spotColor = Neon) else Modifier.shadow(3.dp, shape))
+        .clip(shape).background(Color.White)
+        .border(if (highlight) 2.dp else 1.dp, if (highlight) Neon else Color(0xFFE3E8EC), shape)
         .clickable(onClick = onClick).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LineIcon(icon, col, 17.dp)
-            Text(" $name", fontSize = 12.sp, color = Lila, maxLines = 1, modifier = Modifier.weight(1f))
+            Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(InkDark), contentAlignment = Alignment.Center) { LineIcon(icon, col, 17.dp) }
+            Text("  $name", fontSize = 13.sp, color = Muted, maxLines = 1, modifier = Modifier.weight(1f))
             badge?.let {
                 Text(it.text, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = it.fg, maxLines = 1,
                     modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(it.bg).padding(horizontal = 7.dp, vertical = 2.dp))
             }
         }
         Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 6.dp)) {
-            Text(value, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = col, maxLines = 1)
-            if (unit.isNotEmpty()) Text(" $unit", fontSize = 12.sp, color = Lila, maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
+            Text(value, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
+            if (unit.isNotEmpty()) Text(" $unit", fontSize = 13.sp, color = Muted, maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
         }
-        sentence?.let { Text(it, fontSize = 12.sp, color = Lila, maxLines = 2, lineHeight = 15.sp) }
+        sentence?.let { Text(it, fontSize = 13.sp, color = Muted, maxLines = 2, lineHeight = 16.sp) }
         viz?.let { Spacer(Modifier.height(6.dp)); it() }
     }
 }
@@ -153,16 +154,16 @@ fun MiniBars(vals: List<Float>, col: Color, band: Pair<Float, Float>? = null, mo
 
 @Composable
 fun ProgressLine(frac: Float, col: Color = Neon) {
-    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.12f))) {
+    Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFFE3E8EC))) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(frac.coerceIn(0f, 1f)).clip(RoundedCornerShape(99.dp)).background(col))
     }
 }
 
 /** Breite Kachel für eine Zeile Inhalt (Check-in, Live-Puls …). */
 @Composable
-fun MWide(modifier: Modifier = Modifier, border: Color = Color.White.copy(alpha = 0.1f), onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun MWide(modifier: Modifier = Modifier, border: Color = Color(0xFFE3E8EC), onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(22.dp)
-    Column(modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = 0.06f)).border(1.dp, border, shape)
+    Column(modifier.fillMaxWidth().shadow(3.dp, shape).clip(shape).background(Color.White).border(1.dp, border, shape)
         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(14.dp), content = content)
 }
 
@@ -212,7 +213,10 @@ fun TopBar(store: Store, page: Int, onPage: (Int) -> Unit, onMap: () -> Unit, on
     val hour = java.time.LocalTime.now().hour
     val hello = when (hour) { in 5..10 -> "Morgen,"; in 11..17 -> "Hallo,"; else -> "Abend," }
     val first = store.profileName.trim().substringBefore(' ').ifEmpty { "Albgänger" }
-    Column(Modifier.fillMaxWidth().padding(start = edge(), end = edge(), top = 6.dp, bottom = 12.dp)) {
+    Column(Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp))
+        .clip(RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp))
+        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF141A3C), MidBg2)))
+        .statusBarsPadding().padding(start = edge() + 8.dp, end = edge() + 8.dp, top = 8.dp, bottom = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(today.format(java.time.format.DateTimeFormatter.ofPattern("EEEE · dd.MM.", java.util.Locale.GERMANY)).uppercase(java.util.Locale.GERMANY),
@@ -230,7 +234,7 @@ fun TopBar(store: Store, page: Int, onPage: (Int) -> Unit, onMap: () -> Unit, on
                 val on = i == page
                 Text(name, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (on) InkDark else Color.White, maxLines = 1,
                     modifier = Modifier.then(if (on) Modifier.shadow(10.dp, RoundedCornerShape(99.dp), ambientColor = Neon, spotColor = Neon) else Modifier)
-                        .clip(RoundedCornerShape(99.dp)).background(if (on) Neon else Color.White.copy(alpha = 0.08f)).clickable { onPage(i) }
+                        .clip(RoundedCornerShape(99.dp)).background(if (on) Neon else Color.White.copy(alpha = 0.12f)).clickable { onPage(i) }
                         .padding(horizontal = 14.dp, vertical = 8.dp))
             }
         }
@@ -249,7 +253,7 @@ fun StartFab(modifier: Modifier = Modifier, onClick: () -> Unit) {
 fun MidnightBackdrop() {
     Canvas(Modifier.fillMaxSize()) {
         drawRect(MidBg)
-        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Night2, Color.Transparent), Offset(size.width * 0.15f, size.height * 0.05f), size.width * 0.9f),
+        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(MidBg2, Color.Transparent), Offset(size.width * 0.15f, size.height * 0.05f), size.width * 0.9f),
             size.width * 0.9f, Offset(size.width * 0.15f, size.height * 0.05f))
         drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFF14324A), Color.Transparent), Offset(size.width, size.height * 0.6f), size.width * 0.8f),
             size.width * 0.8f, Offset(size.width, size.height * 0.6f))

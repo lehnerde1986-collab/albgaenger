@@ -9,6 +9,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.time.LocalDate
+import androidx.compose.ui.graphics.Color
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -42,7 +43,7 @@ class ShotTest {
         rule.mainClock.autoAdvance = false
         val s = seed()
         rule.setContent {
-            androidx.compose.material3.MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Neon, background = MidBg, surface = MidBg)) {
+            androidx.compose.material3.MaterialTheme(colorScheme = androidx.compose.material3.lightColorScheme(primary = Blue, background = Ground, surface = Color.White)) {
                 androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.ui.text.TextStyle(fontFamily = Outfit)) {
                     App(s, Health(rule.activity, s))
                 }
@@ -59,4 +60,10 @@ class ShotTest {
     @Test fun gewicht() = page(7, "gewicht")
     @Test fun ich() = page(3, "ich")
     @Test fun karte() = page(0, "karte")
+    @Test fun aufnahme() {
+        val now = System.currentTimeMillis()
+        Live.since = now - 1_520_000; Live.now = now; Live.meters = 2340f; Live.steps = 3120; Live.acc = 6f
+        Live.pts = (0..40).map { 48.40 + it * 0.0002 to 9.30 + it * 0.0003 }; Live.fix = Live.pts.last(); Live.open = true
+        page(0, "aufnahme")
+    }
 }

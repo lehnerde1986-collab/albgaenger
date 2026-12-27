@@ -14,8 +14,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -102,25 +102,25 @@ import java.util.Locale
 
 // Farben aus dem Optikkonzept
 val Blue = Color(0xFF00A396)
-val BlueDark = Color(0xFF4FE3D1)
-val BlueTint = Color(0x3300A396)
+val BlueDark = Color(0xFF00756C)
+val BlueTint = Color(0xFFCDEFEA)
 val Red = Color(0xFFE8336A)
-val RedTint = Color(0x33E8336A)
+val RedTint = Color(0xFFFFD9E4)
 val Yellow = Color(0xFFE6FF2E)
-val YellowTint = Color(0x33E6FF2E)
-val YellowDark = Color(0xFFE6FF2E)
+val YellowTint = Color(0xFFF3FFB8)
+val YellowDark = Color(0xFF5E6B00)
 val Green = Color(0xFF00C2A8)
-val GreenTint = Color(0x3300C2A8)
-val GreenDark = Color(0xFF7BD88F)
-val Ground = Color(0xFF0E1230)
-val CardBg = Color(0x14FFFFFF) // Midnight: dunkles Glas
+val GreenTint = Color(0xFFCDF3EC)
+val GreenDark = Color(0xFF00756C)
+val Ground = Color(0xFFCED8DC)
+val CardBg = Color(0xA6FFFFFF) // Glas: halbdurchsichtiges Weiß über weichem Farbhintergrund
 val Neon = Color(0xFFE6FF2E)
 val Purple = Color(0xFF8E44FF)
-val Ink = Color(0xFFF2F4FF) // Midnight: Haupt-Schrift hell (für Schrift auf Neon: InkDark)
-val Muted = Color(0xFFB9B3E6)
+val Ink = Color(0xFF1E2A33)
+val Muted = Color(0xFF5D6E75)
 val Orange = Color(0xFF8E44FF)
-val OrangeTint = Color(0x338E44FF)
-val OrangeDark = Color(0xFFC9A7FF)
+val OrangeTint = Color(0xFFE9DDFF)
+val OrangeDark = Color(0xFF5B21B6)
 
 fun paceText(w: Walk): String {
     val p = w.pace
@@ -128,7 +128,7 @@ fun paceText(w: Walk): String {
     val m = p.toInt(); val sec = ((p - m) * 60).toInt()
     return "%d:%02d".format(m, sec)
 }
-val Track = Color(0x1FFFFFFF)
+val Track = Color(0xFFDDE5E8)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -150,9 +150,7 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 5)
         }
         setContent {
-            MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Neon, onPrimary = InkDark, secondary = Alert,
-                background = MidBg, onBackground = Ink, surface = Color(0xFF1A1F45), onSurface = Ink, surfaceVariant = Color(0xFF252A55), onSurfaceVariant = Lila,
-                outline = Color.White.copy(alpha = 0.25f))) {
+            MaterialTheme(colorScheme = lightColorScheme(primary = Blue, background = Ground, surface = Color.White)) {
                 val fam = Outfit
                 androidx.compose.runtime.CompositionLocalProvider(
                     androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = fam),
@@ -343,18 +341,17 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
     LaunchedEffect(pager.currentPage) { if (pageOf >= 0 && PAGES[pager.currentPage].second != tab) tab = PAGES[pager.currentPage].second }
 
     Scaffold(
-        containerColor = MidBg,
+        containerColor = Color(0xFFE7ECEF),
     ) { pad ->
         Box(Modifier.padding(top = pad.calculateTopPadding()).fillMaxSize()) {
-            MidnightBackdrop()
+            GlassBackdrop(tab)
             if (pageOf >= 0) {
                 // Kopf fest oben, Inhalt beginnt mit Abstand darunter (nichts ragt in die Reiter)
                 Column(Modifier.fillMaxSize()) {
                     TopBar(store, pager.currentPage, onPage = { tab = PAGES[it].second }, onMap = { tab = 0 }, onMe = { tab = 3 })
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
                     androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f).clipToBounds(), userScrollEnabled = PAGES[pager.currentPage].second != 0,
                         beyondViewportPageCount = 0, key = { PAGES[it].second }) { p ->
-                        Box(Modifier.fillMaxSize().padding(top = 6.dp).clipToBounds()) { tabContent(PAGES[p].second) }
+                        Box(Modifier.fillMaxSize().padding(top = 4.dp).clipToBounds()) { tabContent(PAGES[p].second) }
                     }
                 }
                 if (Live.since == 0L) StartFab(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp)) {
@@ -362,15 +359,15 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                 }
             } else {
                 androidx.activity.compose.BackHandler { tab = PAGES[lastPage].second }
-                Box(Modifier.fillMaxSize().padding(top = 44.dp)) { tabContent(tab) }
-                Text("‹ zurück", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Neon,
-                    modifier = Modifier.statusBarsPadding().padding(start = 14.dp, top = 8.dp).clickable { tab = PAGES[lastPage].second }.padding(6.dp))
+                Box(Modifier.fillMaxSize().padding(top = 48.dp)) { tabContent(tab) }
+                Text("‹ zurück", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = InkDark,
+                    modifier = Modifier.padding(start = 12.dp, top = 8.dp).clip(RoundedCornerShape(99.dp)).background(Neon).clickable { tab = PAGES[lastPage].second }.padding(horizontal = 14.dp, vertical = 6.dp))
             }
             val u = update
             if (u != null && tab != 3 && dlProgress < 0) {
                 Row(
                     Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp)
-                        .clip(RoundedCornerShape(999.dp)).background(Color(0xFF252A55)).border(1.dp, Neon.copy(alpha = 0.6f), RoundedCornerShape(999.dp))
+                        .clip(RoundedCornerShape(999.dp)).background(Ink)
                         .clickable { startInstall(u) }
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -820,7 +817,7 @@ fun MeTab(
                     )
                     if (bits.isNotEmpty()) Text(bits.joinToString(" · "), fontSize = 13.sp, color = Color(0xFFB9B3E6), maxLines = 1)
                     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("⭐ Level $level", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = InkDark,
+                        Text("⭐ Level $level", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
                             modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { page = "Statistik" }.padding(horizontal = 10.dp, vertical = 4.dp))
                         Text("👑 " + remember(Collection.tick) { Titles.selected(ctx) }, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1,
                             modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Purple).padding(horizontal = 10.dp, vertical = 4.dp))
@@ -984,7 +981,7 @@ fun MeTab(
 @Composable
 fun Card(bg: Color = CardBg, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(bg)
-        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(32.dp)).padding(horizontal = 20.dp, vertical = 18.dp)) { content() }
+        .border(1.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(32.dp)).padding(horizontal = 20.dp, vertical = 18.dp)) { content() }
 }
 
 /** Schwebende Navigationsleiste: der aktive Reiter als farbige Pille, die anderen als bunte Symbole. */
@@ -1018,7 +1015,7 @@ fun FloatingNav(tab: Int, modifier: Modifier, onTab: (Int) -> Unit) {
                         .padding(horizontal = if (on) 14.dp else 8.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val tint = if (on) InkDark else androidx.compose.ui.graphics.lerp(col, Color.White, 0.25f)
+                    val tint = if (on) Ink else androidx.compose.ui.graphics.lerp(col, Color.White, 0.25f)
                     NavIcon(i, if (on) 22.dp else 26.dp, tint)
                     if (on) {
                         Spacer(Modifier.width(6.dp))
@@ -1074,7 +1071,7 @@ fun Tile(value: String, label: String, bg: Color, fg: Color, modifier: Modifier,
         modifier.shadow(6.dp, shape, ambientColor = fg.copy(alpha = 0.25f), spotColor = fg.copy(alpha = 0.25f))
             .clip(shape)
             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, bg, bottom)))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+            .border(1.dp, Color.White.copy(alpha = 0.7f), shape)
             .let { if (onClick != null) it.clickable { Haptics.tick(ctx); onClick() } else it },
     ) {
         // Lichtstreifen oben für den Glanz
@@ -1249,7 +1246,7 @@ fun BadgeCell(name: String, sub: String, earned: Boolean, color: Color, icon: St
             drawBadgeIcon(icon, if (earned) color else Color(0xFF9AA0A6))
         }
         Spacer(Modifier.height(6.dp))
-        Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (earned) Ink else Muted,
+        Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (earned) Ink else Color(0xFF3C4043),
             textAlign = TextAlign.Center, maxLines = 2, lineHeight = 15.sp)
         Text(sub, fontSize = 11.sp, color = Muted, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 13.sp)
     }
@@ -1507,7 +1504,7 @@ fun QuestsCard(store: Store, walks: List<Walk>, onChest: (String) -> Unit) {
         Spacer(Modifier.height(10.dp))
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                .background(if (allDone && !opened) Color(0x33FFD866) else Color.White.copy(alpha = 0.08f))
+                .background(if (allDone && !opened) Color(0xFFFEF0C7) else Color(0xFFF4F5F7))
                 .clickable(enabled = allDone && !opened) { opened = true; onChest(key) }
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1618,7 +1615,7 @@ fun QuestHistory(store: Store, walks: List<Walk>) {
             Spacer(Modifier.height(6.dp))
             states.forEach { q ->
                 Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(if (q.done) Green else Color.White.copy(alpha = 0.08f)))
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(if (q.done) Green else Color(0xFFDADCE0)))
                     Spacer(Modifier.width(8.dp))
                     Text(q.title, fontSize = 13.sp, color = if (q.done) Ink else Muted, modifier = Modifier.weight(1f))
                     Text(q.label, fontSize = 12.sp, color = Muted)
@@ -1758,7 +1755,7 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, startKm: Boolean 
             if (route.size > 1) {
                 NeonRouteMap(store, w, Modifier.fillMaxSize(), tilt = 34f)
             } else {
-                Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().background(Color(0xFFCDD3DB)), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
                         Text("Keine Route vorhanden", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
                         Text(if (w.routeNeedsConsent) "Samsung Health möchte, dass du die Route einmal freigibst." else "Für diese Aktivität hat Samsung Health keine GPS-Route geschickt.",
@@ -1897,7 +1894,7 @@ fun MenuRow(icon: String, bg: Color, title: String, info: String, last: Boolean 
             if (info.isNotEmpty()) Text(info, fontSize = 13.sp, color = Muted, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp))
             Chevron()
         }
-        if (!last) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+        if (!last) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFF1F3F4)))
     }
 }
 
@@ -1989,13 +1986,13 @@ object StepsLive {
 fun GlassBackdrop(tab: Int) {
     val accent = when (tab) { 7 -> Color(0xFFFF4FB0); 6 -> Color(0xFF8E44FF); 4 -> Color(0xFFFF8A3D); 3 -> Color(0xFF2E9BFF); else -> Color(0xFF00A396) }
     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-        drawRect(Color(0xFFDCE5E8))
+        drawRect(Color(0xFFE7ECEF))
         fun blob(c: Color, x: Float, y: Float, r: Float) = drawCircle(
             androidx.compose.ui.graphics.Brush.radialGradient(listOf(c, Color.Transparent), androidx.compose.ui.geometry.Offset(x, y), r), r, androidx.compose.ui.geometry.Offset(x, y))
         val w = size.width; val h = size.height
-        blob(accent.copy(alpha = 0.30f), w * 0.1f, h * 0.06f, w * 0.75f)
-        blob(Color(0xFFB9A6FF).copy(alpha = 0.32f), w * 0.98f, h * 0.38f, w * 0.7f)
-        blob(Color(0xFFFFB3D9).copy(alpha = 0.28f), w * 0.15f, h * 0.85f, w * 0.7f)
+        blob(accent.copy(alpha = 0.10f), w * 0.1f, h * 0.06f, w * 0.75f)
+        blob(Color(0xFFB9A6FF).copy(alpha = 0.12f), w * 0.98f, h * 0.38f, w * 0.7f)
+        blob(Color(0xFFFFB3D9).copy(alpha = 0.10f), w * 0.15f, h * 0.85f, w * 0.7f)
     }
 }
 
@@ -2007,7 +2004,7 @@ fun WearPicker(sync: () -> Unit) {
     var m by remember { mutableStateOf(Wear.mode(c)) }
     Wear.modes.forEach { (key, name, text) ->
         val on = m == key
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(if (on) InkDark else CardBg)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(if (on) Ink else CardBg)
             .border(if (on) 2.dp else 1.dp, if (on) Neon else Color.White.copy(alpha = 0.85f), RoundedCornerShape(24.dp))
             .clickable { Haptics.tick(c); Wear.set(c, key); m = key; sync() }.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2021,7 +2018,7 @@ fun WearPicker(sync: () -> Unit) {
         Text("Symbol in der Leiste ausblenden", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         Text("Der Puls-Rekorder braucht von Android aus eine Mitteilung. Du kannst sie ausblenden – die Aufzeichnung läuft trotzdem weiter.\nTippe unten auf den Knopf und schalte dort „Puls-Rekorder“ aus.",
             fontSize = 14.sp, color = Muted, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
-        Text("🔕 Mitteilung ausblenden", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = InkDark,
+        Text("🔕 Mitteilung ausblenden", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
             modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(99.dp)).background(Neon).clickable { HrService.openNoteSettings(c) }.padding(horizontal = 16.dp, vertical = 10.dp))
     }
     if (m == "whoop") Card {
