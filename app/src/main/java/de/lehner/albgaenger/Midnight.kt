@@ -216,26 +216,26 @@ fun TopBar(store: Store, page: Int, onPage: (Int) -> Unit, onMap: () -> Unit, on
     Column(Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp))
         .clip(RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp))
         .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF141A3C), MidBg2)))
-        .statusBarsPadding().padding(start = edge() + 8.dp, end = edge() + 8.dp, top = 8.dp, bottom = 14.dp)) {
+        .padding(start = edge() + 8.dp, end = edge() + 8.dp, top = 6.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(today.format(java.time.format.DateTimeFormatter.ofPattern("EEEE · dd.MM.", java.util.Locale.GERMANY)).uppercase(java.util.Locale.GERMANY),
                     fontSize = 11.sp, letterSpacing = 1.5.sp, color = Lila)
-                Row { Text("$hello ", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color.White); Text("$first!", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Neon) }
+                Row { Text("$hello ", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White); Text("$first!", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Neon) }
             }
-            Box(Modifier.size(40.dp).clip(CircleShape).border(1.5.dp, Neon.copy(alpha = 0.6f), CircleShape).clickable(onClick = onMap), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(36.dp).clip(CircleShape).border(1.5.dp, Neon.copy(alpha = 0.6f), CircleShape).clickable(onClick = onMap), contentAlignment = Alignment.Center) {
                 LineIcon("map", Color.White, 20.dp)
             }
             Spacer(Modifier.width(10.dp))
-            Box(Modifier.size(46.dp).clip(CircleShape).background(Neon).padding(2.5.dp).clickable(onClick = onMe), contentAlignment = Alignment.Center) { Avatar(store, 41.dp, ring = Neon) }
+            Box(Modifier.size(40.dp).clip(CircleShape).background(Neon).padding(2.dp).clickable(onClick = onMe), contentAlignment = Alignment.Center) { Avatar(store, 36.dp, ring = Neon) }
         }
-        Row(Modifier.padding(top = 10.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.padding(top = 8.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PAGES.forEachIndexed { i, (name, _) ->
                 val on = i == page
                 Text(name, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (on) InkDark else Color.White, maxLines = 1,
                     modifier = Modifier.then(if (on) Modifier.shadow(10.dp, RoundedCornerShape(99.dp), ambientColor = Neon, spotColor = Neon) else Modifier)
                         .clip(RoundedCornerShape(99.dp)).background(if (on) Neon else Color.White.copy(alpha = 0.12f)).clickable { onPage(i) }
-                        .padding(horizontal = 14.dp, vertical = 8.dp))
+                        .padding(horizontal = 13.dp, vertical = 6.dp))
             }
         }
     }

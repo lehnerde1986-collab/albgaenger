@@ -15,6 +15,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -338,19 +339,24 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
     if (pageOf >= 0) lastPage = pageOf
     val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = maxOf(pageOf, 0)) { PAGES.size }
     LaunchedEffect(tab) { if (pageOf >= 0 && pager.currentPage != pageOf) pager.animateScrollToPage(pageOf) }
-    LaunchedEffect(pager.currentPage) { if (pageOf >= 0 && PAGES[pager.currentPage].second != tab) tab = PAGES[pager.currentPage].second }
+    // Nur nach dem Einrasten übernehmen – sonst springt ein Knopfdruck (z. B. Karte) unterwegs auf Zwischenseiten
+    LaunchedEffect(pager) {
+        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { p ->
+            if (PAGES.any { it.second == tab } && PAGES[p].second != tab && !pager.isScrollInProgress) tab = PAGES[p].second
+        }
+    }
 
     Scaffold(
         containerColor = Color(0xFFE7ECEF),
     ) { pad ->
-        Box(Modifier.padding(top = pad.calculateTopPadding()).fillMaxSize()) {
+        Box(Modifier.padding(top = pad.calculateTopPadding()).consumeWindowInsets(pad).fillMaxSize()) {
             GlassBackdrop(tab)
             if (pageOf >= 0) {
                 // Kopf fest oben, Inhalt beginnt mit Abstand darunter (nichts ragt in die Reiter)
                 Column(Modifier.fillMaxSize()) {
                     TopBar(store, pager.currentPage, onPage = { tab = PAGES[it].second }, onMap = { tab = 0 }, onMe = { tab = 3 })
                     androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f).clipToBounds(), userScrollEnabled = PAGES[pager.currentPage].second != 0,
-                        beyondViewportPageCount = 0, key = { PAGES[it].second }) { p ->
+                        beyondViewportPageCount = 1, key = { PAGES[it].second }) { p ->
                         Box(Modifier.fillMaxSize().padding(top = 4.dp).clipToBounds()) { tabContent(PAGES[p].second) }
                     }
                 }

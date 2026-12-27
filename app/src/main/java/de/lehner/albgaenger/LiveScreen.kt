@@ -154,11 +154,12 @@ fun LiveScreen(store: Store, progress: Progress) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (Tracker.announce(c)) {
                         val m = Live.muted
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(99.dp)).background(if (m) Neon else glass)
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(99.dp)).background(if (m) glass else Neon)
                             .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(99.dp))
-                            .clickable { Live.muted = !m; Haptics.tick(c); if (!m) Announcer.hushAll() }.padding(vertical = 16.dp),
+                            .clickable { Live.muted = !m; Haptics.tick(c); if (!m) Announcer.hushAll() }.padding(vertical = 9.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(if (m) "Stumm" else "Ansage an", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = if (m) InkDark else Color.White)
+                            Text(if (m) "Ton: AUS" else "Ton: AN", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = if (m) Color.White else InkDark)
+                            Text(if (m) "tippen = einschalten" else "tippen = stumm", fontSize = 11.sp, color = if (m) lila else InkDark.copy(alpha = 0.7f))
                         }
                     }
                     Column(Modifier.weight(1.4f).clip(RoundedCornerShape(99.dp)).background(Color(0xFFE8336A)).clickable { confirm = true }.padding(vertical = 16.dp),
