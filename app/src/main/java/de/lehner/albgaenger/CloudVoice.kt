@@ -72,7 +72,7 @@ object CloudVoice {
  * kurze Pause zwischen den einzelnen Infos – danach alles wie vorher.
  */
 object Speaker {
-    const val GAP_MS = 700L
+    const val GAP_MS = 500L
     val attrs: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     private var focus: AudioFocusRequest? = null
     private var savedVol = -1
