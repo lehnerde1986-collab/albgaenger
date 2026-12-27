@@ -105,10 +105,22 @@ object Tracker {
         try { ContextCompat.startForegroundService(c, i) } catch (_: Exception) { }
     }
 
+    /** Mitteilung: Tour unterbrochen – Antippen öffnet die App und setzt fort. */
+    fun notifyInterrupted(c: Context) {
+        val nm = c.getSystemService(android.app.NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel("tour_cut") == null)
+            nm.createNotificationChannel(android.app.NotificationChannel("tour_cut", "Tour unterbrochen", android.app.NotificationManager.IMPORTANCE_HIGH))
+        val open = android.app.PendingIntent.getActivity(c, 7, Intent(c, MainActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE)
+        val n = androidx.core.app.NotificationCompat.Builder(c, "tour_cut").setSmallIcon(R.drawable.ic_stat_albg)
+            .setContentTitle("Deine Tour wurde kurz unterbrochen").setContentText("Antippen – die Aufnahme läuft sofort weiter, nichts geht verloren.")
+            .setContentIntent(open).setAutoCancel(true).setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH).build()
+        try { nm.notify(44, n) } catch (_: Exception) { }
+    }
+
     /** Läuft laut Speicher eine Aufnahme, aber der Dienst nicht (z. B. nach Update)? Dann fortsetzen. */
     fun resumeIfRunning(c: Context) {
         if (runningSince(c) == 0L || !hasFineLocation(c)) return
-        try { ContextCompat.startForegroundService(c, Intent(c, TrackService::class.java).setAction(TrackService.RESUME)) } catch (_: Exception) { }
+        try { ContextCompat.startForegroundService(c, Intent(c, TrackService::class.java).setAction(TrackService.RESUME)) } catch (_: Exception) { notifyInterrupted(c) }
     }
 
     fun stop(c: Context) {
@@ -285,7 +297,8 @@ class TrackService : Service(), android.hardware.SensorEventListener {
             STILL -> { if (!manual) stillAt = System.currentTimeMillis(); return START_STICKY }
             RESUME, null -> {
                 // App wurde neu gestartet (z. B. durch ein Update) – laufende Aufnahme nahtlos fortsetzen
-                if (since == 0L && Tracker.runningSince(this) != 0L) begin(cont = true)
+                if (since != 0L) { try { if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE_ID, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) else startForeground(NOTE_ID, note()) } catch (_: Exception) { } }
+                else if (Tracker.runningSince(this) != 0L) begin(cont = true)
                 else if (since == 0L && intent == null) { stopSelf(); return START_NOT_STICKY }
             }
             START_MANUAL, START_AUTO -> {
@@ -319,7 +332,13 @@ class TrackService : Service(), android.hardware.SensorEventListener {
         val n = note()
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) else startForeground(NOTE_ID, n)
-        } catch (_: Exception) { stopSelf(); Tracker.prefs(this).edit().putLong("since", 0L).apply(); return }
+        } catch (_: Exception) {
+            // Darf gerade nicht starten (z. B. aus dem Hintergrund nach einem Update): Tour NICHT verwerfen,
+            // beim nächsten Öffnen der App geht es weiter. Nur ein ganz neuer Start wird zurückgesetzt.
+            since = 0L; file = null; stopSelf()
+            if (!cont) Tracker.prefs(this).edit().putLong("since", 0L).apply() else Tracker.notifyInterrupted(this)
+            return
+        }
         Tracker.prefs(this).edit().remove("fix").putFloat("acc", -1f).apply()
         // Schneller erster Fix: jede Sekunde fragen, nicht auf „besonders genau“ warten
         val req = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000L)

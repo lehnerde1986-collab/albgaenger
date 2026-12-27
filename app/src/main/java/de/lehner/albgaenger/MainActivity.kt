@@ -130,6 +130,9 @@ fun paceText(w: Walk): String {
 val Track = Color(0xFFDDE5E8)
 
 class MainActivity : ComponentActivity() {
+    // Jedes Mal, wenn die App nach vorne kommt: eine unterbrochene Tour sofort weiterlaufen lassen
+    override fun onResume() { super.onResume(); Tracker.resumeIfRunning(this) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -209,6 +212,10 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
 
     fun startInstall(r: Release) {
         if (dlProgress >= 0) return
+        if (Live.since != 0L) {
+            android.widget.Toast.makeText(context, "Erst nach der Tour aktualisieren – sonst wird die Aufnahme unterbrochen.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         scope.launch {
             dlProgress = 0
             updateMsg = Updater.install(context, r) { dlProgress = it } ?: ""

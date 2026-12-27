@@ -49,6 +49,10 @@ class Announcer(private val c: Context) {
         tts = if (engine != null) TextToSpeech(c, listener, engine) else TextToSpeech(c, listener)
     }
 
+    private fun online(): Boolean = try {
+        val cm = c.getSystemService(android.net.ConnectivityManager::class.java)
+        cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    } catch (_: Exception) { true }
     private val stampsSaid = HashSet<String>()
     fun saidStamp(n: String) = n in stampsSaid
 
@@ -138,7 +142,7 @@ class Announcer(private val c: Context) {
     private suspend fun speak(parts: List<String>) = lock.withLockSafe {
         if (Live.muted) return@withLockSafe
         // Natürliche Stimme vorab holen, damit es dann flüssig läuft
-        val files = if (CloudVoice.on(c)) CloudVoice.synthAll(c, parts) else null
+        val files = if (CloudVoice.on(c) && online()) CloudVoice.synthAll(c, parts) else null
         if (Live.muted) return@withLockSafe
         Speaker.begin(c)
         try {
