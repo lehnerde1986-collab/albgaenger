@@ -357,7 +357,9 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
             if (pageOf >= 0) {
                 // Kopf fest oben, Inhalt beginnt mit Abstand darunter (nichts ragt in die Reiter)
                 val onMapPage = PAGES[pager.currentPage].second == 0 && tab == 0
-                val startAction = { if (Live.since != 0L) { Live.open = true } else { WalkStart.requested = true; tab = 0 } }
+                val startAction = { if (Live.since != 0L) { Live.open = true } else { WalkStart.requested = true } }
+                // Start-Logik (Countdown, GPS) immer bereit – unabhängig davon, welcher Reiter offen ist
+                TrackButton(showButton = false)
                 Column(Modifier.fillMaxSize()) {
                     // Auf der Karte klappt der Kopf ein – die Karte füllt den ganzen Bildschirm
                     androidx.compose.animation.AnimatedVisibility(!onMapPage,

@@ -103,7 +103,7 @@ fun LiveTicker() {
 
 /** Oben links: „Los geht's“ mit Countdown, während der Aufnahme rote Pille mit Kilometern. */
 @Composable
-fun TrackButton() {
+fun TrackButton(showButton: Boolean = true) {
     val c = LocalContext.current
     var countdown by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -116,6 +116,7 @@ fun TrackButton() {
         if (WalkStart.requested) { WalkStart.requested = false; if (Live.since == 0L) { if (Tracker.hasFineLocation(c)) countdown = true else launcher.launch(basePerms()) } }
     }
     if (countdown) Countdown { countdown = false; Live.since = maxOf(Live.since, Tracker.runningSince(c), 1L); Live.open = true }
+    if (!showButton) return
     if (Live.since == 0L) {
         Pressable({ if (Tracker.hasFineLocation(c)) countdown = true else launcher.launch(basePerms()) },
             Modifier.gloss(Green, Green, radius = 999.dp)) {
