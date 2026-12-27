@@ -337,6 +337,8 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
     val pageOf = PAGES.indexOfFirst { it.second == tab }
     var lastPage by remember { mutableIntStateOf(0) }
     if (pageOf >= 0) lastPage = pageOf
+    var lastNonMap by remember { mutableIntStateOf(0) }
+    if (pageOf > 0) lastNonMap = pageOf
     val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = maxOf(pageOf, 0)) { PAGES.size }
     LaunchedEffect(tab) { if (pageOf >= 0 && pager.currentPage != pageOf) pager.animateScrollToPage(pageOf) }
     // Nur nach dem Einrasten übernehmen – sonst springt ein Knopfdruck (z. B. Karte) unterwegs auf Zwischenseiten
@@ -353,12 +355,30 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
             GlassBackdrop(tab)
             if (pageOf >= 0) {
                 // Kopf fest oben, Inhalt beginnt mit Abstand darunter (nichts ragt in die Reiter)
+                val onMapPage = PAGES[pager.currentPage].second == 0 && tab == 0
+                val startAction = { if (Live.since != 0L) { Live.open = true } else { WalkStart.requested = true; tab = 0 } }
                 Column(Modifier.fillMaxSize()) {
-                    TopBar(store, pager.currentPage, onPage = { tab = PAGES[it].second }, onMap = { tab = 0 }, onMe = { tab = 3 },
-                        onStart = { if (Live.since != 0L) { Live.open = true } else { WalkStart.requested = true; tab = 0 } })
+                    // Auf der Karte klappt der Kopf ein – die Karte füllt den ganzen Bildschirm
+                    androidx.compose.animation.AnimatedVisibility(!onMapPage,
+                        enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+                        exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
+                        TopBar(store, pager.currentPage, onPage = { tab = PAGES[it].second }, onMap = { tab = 0 }, onMe = { tab = 3 }, onStart = startAction)
+                    }
                     androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f).clipToBounds(), userScrollEnabled = PAGES[pager.currentPage].second != 0,
                         beyondViewportPageCount = 1, key = { PAGES[it].second }) { p ->
-                        Box(Modifier.fillMaxSize().padding(top = 4.dp).clipToBounds()) { tabContent(PAGES[p].second) }
+                        Box(Modifier.fillMaxSize().padding(top = if (onMapPage) 0.dp else 4.dp).clipToBounds()) { tabContent(PAGES[p].second) }
+                    }
+                }
+                if (onMapPage) {
+                    androidx.activity.compose.BackHandler { tab = PAGES[lastNonMap].second }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = edge() + 6.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("‹ Übersicht", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
+                            modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color(0xE60E1230)).border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(99.dp))
+                                .clickable { tab = PAGES[lastNonMap].second }.padding(horizontal = 16.dp, vertical = 9.dp))
+                        Spacer(Modifier.weight(1f))
+                        val rec = Live.since != 0L
+                        Text(if (rec) "● Läuft" else "▶ Start", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = if (rec) Color.White else InkDark,
+                            modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (rec) Alert else Neon).clickable { startAction() }.padding(horizontal = 16.dp, vertical = 9.dp))
                     }
                 }
             } else {
@@ -491,14 +511,14 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
 
         Text(
             "© OpenStreetMap-Mitwirkende", fontSize = 10.sp, color = Color(0xFF8A92C0),
-            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 12.dp, bottom = 92.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 12.dp, bottom = 4.dp),
         )
 
         androidx.compose.animation.AnimatedVisibility(!MapUi.mapOnly, Modifier.align(Alignment.BottomCenter),
             enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
             Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 104.dp, start = edge(), end = edge()),
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 22.dp, start = edge(), end = edge()),
             ) {
                 if (!connected && walks.isEmpty()) {
                     Card {
