@@ -137,7 +137,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val store = Store(this).also { it.migrateGoal() }
         getSharedPreferences("albgaenger", MODE_PRIVATE).let { p ->
-            if (!p.getBoolean("logoGipfelweg", false)) { store.iconVariant = 0; try { AppIcon.set(this, 0) } catch (_: Exception) { }; p.edit().putBoolean("logoGipfelweg", true).apply() }
+            if (!p.getBoolean("logoAlbNeon", false)) { store.iconVariant = 0; try { AppIcon.set(this, 0) } catch (_: Exception) { }; p.edit().putBoolean("logoAlbNeon", true).putBoolean("logoGipfelweg", true).apply() }
         }
         Tracker.register(this)
         MapUi.mapOnly = false
@@ -354,14 +354,12 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
             if (pageOf >= 0) {
                 // Kopf fest oben, Inhalt beginnt mit Abstand darunter (nichts ragt in die Reiter)
                 Column(Modifier.fillMaxSize()) {
-                    TopBar(store, pager.currentPage, onPage = { tab = PAGES[it].second }, onMap = { tab = 0 }, onMe = { tab = 3 })
+                    TopBar(store, pager.currentPage, onPage = { tab = PAGES[it].second }, onMap = { tab = 0 }, onMe = { tab = 3 },
+                        onStart = { if (Live.since != 0L) { Live.open = true } else { WalkStart.requested = true; tab = 0 } })
                     androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f).clipToBounds(), userScrollEnabled = PAGES[pager.currentPage].second != 0,
                         beyondViewportPageCount = 1, key = { PAGES[it].second }) { p ->
                         Box(Modifier.fillMaxSize().padding(top = 4.dp).clipToBounds()) { tabContent(PAGES[p].second) }
                     }
-                }
-                if (Live.since == 0L) StartFab(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp)) {
-                    WalkStart.requested = true; tab = 0
                 }
             } else {
                 androidx.activity.compose.BackHandler { tab = PAGES[lastPage].second }
@@ -372,7 +370,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
             val u = update
             if (u != null && tab != 3 && dlProgress < 0) {
                 Row(
-                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp)
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp)
                         .clip(RoundedCornerShape(999.dp)).background(Ink)
                         .clickable { startInstall(u) }
                         .padding(horizontal = 16.dp, vertical = 10.dp),

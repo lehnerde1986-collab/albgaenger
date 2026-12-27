@@ -208,7 +208,7 @@ object Load {
 val PAGES = listOf("Heute" to 5, "Körper" to 4, "Training" to 6, "Gewicht" to 7, "Karte" to 0)
 
 @Composable
-fun TopBar(store: Store, page: Int, onPage: (Int) -> Unit, onMap: () -> Unit, onMe: () -> Unit) {
+fun TopBar(store: Store, page: Int, onPage: (Int) -> Unit, onMap: () -> Unit, onMe: () -> Unit, onStart: () -> Unit = {}) {
     val today = java.time.LocalDate.now()
     val hour = java.time.LocalTime.now().hour
     val hello = when (hour) { in 5..10 -> "Morgen,"; in 11..17 -> "Hallo,"; else -> "Abend," }
@@ -223,6 +223,15 @@ fun TopBar(store: Store, page: Int, onPage: (Int) -> Unit, onMap: () -> Unit, on
                     fontSize = 11.sp, letterSpacing = 1.5.sp, color = Lila)
                 Row { Text("$hello ", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White); Text("$first!", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Neon) }
             }
+            // Start-Knopf (S2): Neon, beim Aufnehmen „Läuft“ zum Zurückkehren
+            val rec = Live.since != 0L
+            Row(Modifier.height(36.dp).then(if (!rec) Modifier.shadow(12.dp, RoundedCornerShape(99.dp), ambientColor = Neon, spotColor = Neon) else Modifier)
+                .clip(RoundedCornerShape(99.dp)).background(if (rec) Alert else Neon).clickable(onClick = onStart).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (rec) Box(Modifier.size(8.dp).clip(CircleShape).background(Color.White)) else LineIcon("play", InkDark, 14.dp, stroke = 2.6f)
+                Text(if (rec) " Läuft" else " Start", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (rec) Color.White else InkDark, maxLines = 1)
+            }
+            Spacer(Modifier.width(8.dp))
             Box(Modifier.size(36.dp).clip(CircleShape).border(1.5.dp, Neon.copy(alpha = 0.6f), CircleShape).clickable(onClick = onMap), contentAlignment = Alignment.Center) {
                 LineIcon("map", Color.White, 20.dp)
             }
