@@ -137,7 +137,7 @@ fun PulseCard(store: Store) {
     var rest by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(Unit) {
         val h = Health(c, store)
-        rest = try { h.restingHeartRate(3).let { it[LocalDate.now()] ?: it[LocalDate.now().minusDays(1)] } ?: h.dailyMinHeartRate(2)[LocalDate.now()] } catch (_: Exception) { null }
+        rest = HrLog.nightRest(c, LocalDate.now()) ?: try { h.restingHeartRate(3).let { it[LocalDate.now()] ?: it[LocalDate.now().minusDays(1)] } ?: h.dailyMinHeartRate(2)[LocalDate.now()] } catch (_: Exception) { null }
         hr = HrLog.merge(try { h.hrToday() } catch (_: Exception) { emptyList() }, HrLog.today(c))
         // Danach nur noch Neues nachladen – schnell und sparsam
         while (true) {
@@ -176,6 +176,7 @@ fun PulseCard(store: Store) {
             Column(Modifier.padding(start = 10.dp).weight(1f)) {
                 Text("bpm", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                 Text(zone, fontSize = 12.sp, color = FLila)
+                if (live != null && HrSensor.hrv > 0) Text("HRV ${HrSensor.hrv} ms · live", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Neon)
             }
             // Herzschlag-Linie, läuft im Takt des Pulses
             Canvas(Modifier.width(130.dp).height(46.dp)) {

@@ -13,7 +13,7 @@ object Wear {
     private fun p(c: Context) = c.getSharedPreferences("wear", 0)
     fun mode(c: Context) = p(c).getString("mode", "samsung")!!
     fun since(c: Context): LocalDate = p(c).getString("since", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()
-    fun set(c: Context, m: String) { if (m != mode(c)) p(c).edit().putString("mode", m).putString("since", LocalDate.now().toString()).apply() }
+    fun set(c: Context, m: String) { if (m != mode(c)) p(c).edit().putString("mode", m).putString("since", LocalDate.now().toString()).apply(); HrService.ensure(c) }
     fun name(c: Context) = modes.firstOrNull { it.first == mode(c) }?.second ?: ""
     /** App, deren Schlaf- und Pulsdaten bevorzugt werden (null = alle). */
     fun pkg(c: Context): String? = when (mode(c)) { "whoop" -> "com.whoop.android"; "samsung" -> Health.SAMSUNG; else -> null }

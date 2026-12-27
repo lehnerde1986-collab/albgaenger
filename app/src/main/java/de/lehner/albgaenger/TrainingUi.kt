@@ -588,7 +588,7 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
     val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     androidx.compose.runtime.DisposableEffect(life) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
-            if (ev == androidx.lifecycle.Lifecycle.Event.ON_START && HrSensor.saved(c) != null) HrSensor.connect(c)
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_START && HrSensor.saved(c) != null) { HrService.ensure(c); HrSensor.connect(c) }
             if (ev == androidx.lifecycle.Lifecycle.Event.ON_STOP && Live.since == 0L) HrSensor.disconnect()
         }
         life.addObserver(obs)

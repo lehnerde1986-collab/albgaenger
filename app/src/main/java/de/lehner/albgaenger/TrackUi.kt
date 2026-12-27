@@ -417,12 +417,12 @@ fun HrSensorCard() {
             HrSensor.found.forEach { (addr, name) ->
                 val on = saved?.first == addr
                 Row(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Color(0xFFFFD9EE) else Color.White)
-                    .clickable { HrSensor.save(c, addr, name); saved = addr to name; Haptics.tick(c) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    .clickable { HrSensor.save(c, addr, name); saved = addr to name; Haptics.tick(c); HrService.ensure(c) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("❤️ $name" + if (on) " ✓" else "", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
                 }
             }
             if (saved != null) Text("Entkoppeln", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted,
-                modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(99.dp)).background(Color.White).clickable { HrSensor.save(c, null, null); saved = null }.padding(horizontal = 12.dp, vertical = 7.dp))
+                modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(99.dp)).background(Color.White).clickable { HrSensor.save(c, null, null); saved = null; HrService.ensure(c) }.padding(horizontal = 12.dp, vertical = 7.dp))
         }
     }
 }

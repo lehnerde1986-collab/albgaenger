@@ -65,7 +65,9 @@ object Form {
         var s = 70.0
         val parts = mutableListOf<Part>()
         // Ruhepuls
-        val rhr = h.restingHeartRate(35).ifEmpty { h.dailyMinHeartRate(35) }
+        val rhr = h.restingHeartRate(35).ifEmpty { h.dailyMinHeartRate(35) }.toMutableMap()
+        // Eigene Nachtwerte vom Band haben Vorrang (das WHOOP gibt keinen Ruhepuls weiter)
+        (0..35).forEach { i -> val d = today.minusDays(i.toLong()); HrLog.nightRest(c, d)?.let { rhr[d] = it } }
         val rNow = rhr[today] ?: rhr[today.minusDays(1)]
         val rBase = median(rhr.filterKeys { it < today.minusDays(1) }.values.map { it.toDouble() })
         if (rNow != null && rBase != null) {
@@ -74,7 +76,8 @@ object Form {
             parts += Part("❤️", "Ruhepuls", if (kotlin.math.abs(d) < 1.5) "normal" else "%+d %s".format(d.roundToInt(), if (d > 0) "über normal" else "unter normal"), d >= 3)
         }
         // HRV
-        val hrv = h.hrvDaily(35)
+        val hrv = h.hrvDaily(35).toMutableMap()
+        (0..35).forEach { i -> val d = today.minusDays(i.toLong()); if (d !in hrv) HrLog.nightHrv(c, d)?.let { hrv[d] = it } }
         val vNow = hrv[today]
         val vBase = median(hrv.filterKeys { it < today }.values)
         if (vNow != null && vBase != null && vBase > 0) {

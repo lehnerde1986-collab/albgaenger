@@ -147,7 +147,7 @@ class MoveReceiver : BroadcastReceiver() {
 
 /** Nach Neustart oder Update die Bewegungserkennung wieder anmelden. */
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, intent: Intent) = Tracker.register(c)
+    override fun onReceive(c: Context, intent: Intent) { Tracker.register(c); HrService.ensure(c) }
 }
 
 class TrackService : Service(), android.hardware.SensorEventListener {
