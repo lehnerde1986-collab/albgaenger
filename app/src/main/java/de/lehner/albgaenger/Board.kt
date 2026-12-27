@@ -157,7 +157,7 @@ private fun focusCard(c: Context, store: Store, walks: List<Walk>): Focus? {
     val streak = store.streak(walks)
     // Serie in Gefahr am Abend
     if (now.hour >= 17 && steps < goal && streak >= 3) return Focus("🔥 Serie in Gefahr", "Noch ${"%,d".format(Locale.GERMANY, goal - steps)} Schritte, dann hält deine Serie von $streak Tagen. Das sind etwa ${((goal - steps) / 110)} Minuten Spaziergang.",
-        "$streak Tage", "Los geht's", 0xFFFF8A3D) { WalkStart.requested = true; StartNav.tab = 0 }
+        "$streak Tage", "Los geht's", 0xFFFF8A3D) { WalkStart.requested = true }
     // Wiegetag
     val plan = WeighCoach.plan(c, store, walks)
     if (store.weights.isNotEmpty() && !plan.weighedToday && !plan.bestDay.isAfter(today)) return Focus("⚖️ Heute lohnt sich das Wiegen", plan.message, WeighCoach.fmtKg(plan.expected) + " kg",
@@ -168,7 +168,7 @@ private fun focusCard(c: Context, store: Store, walks: List<Walk>): Focus? {
     if (before > 3000 && last7 < before * 0.85) {
         val pct = ((1 - last7 / before) * 100).roundToInt()
         return Focus("📉 Deine Schritte sinken", "Letzte 7 Tage Ø ${"%,d".format(Locale.GERMANY, last7.toInt())} statt ${"%,d".format(Locale.GERMANY, before.toInt())}. Kein Drama – eine 20-Minuten-Runde nach dem Essen holt schon viel zurück.",
-            "−$pct %", "Runde starten", 0xFFE8336A) { WalkStart.requested = true; StartNav.tab = 0 }
+            "−$pct %", "Runde starten", 0xFFE8336A) { WalkStart.requested = true }
     }
     return null
 }
