@@ -464,7 +464,7 @@ class Health(private val context: Context, private val store: Store) {
                 if (!match.hasRoute) giveRoute(match, t.pts.filter { it.third in (match.start - pad)..(match.end + pad) }.map { it.first to it.second })
             } else {
                 // Sofort als eigener Spaziergang anzeigen – kommt die Aktivität später von Samsung, wird zusammengeführt
-                val pts = t.pts.map { it.first to it.second }
+                val pts = fillJumps(t.pts.map { it.first to it.second })
                 val dist = routeLength(pts)
                 val secs = ((t.end - t.start) / 1000).coerceAtLeast(1)
                 // Schneller als 12 km/h im Schnitt: das war Auto oder Rad, kein Spaziergang
@@ -478,7 +478,63 @@ class Health(private val context: Context, private val store: Store) {
             t.file.renameTo(java.io.File(t.file.parentFile, t.file.nameWithoutExtension + ".done"))
         }
         mergeOwnWalks()
+        joinCutWalks()
         fixOwnWalks()
+    }
+
+    /** Abgebrochene Tour + die nächste Tour (bis 3 h später) zu einer Tour verbinden. */
+    private suspend fun joinCutWalks() {
+        val tp = Tracker.prefs(context)
+        val cut = tp.getStringSet("cut", emptySet()).orEmpty()
+        if (cut.isEmpty()) return
+        val left = cut.toMutableSet()
+        cut.sortedBy { it.toLongOrNull() ?: 0L }.forEach { s ->
+            val a = store.walks().firstOrNull { it.id == "albg-$s" } ?: run { if (store.walks().none { it.start.toString() == s }) left -= s; return@forEach }
+            if (System.currentTimeMillis() - a.end > 26 * 3_600_000L) { left -= s; return@forEach }
+            val b = store.walks().filter { it.id.startsWith("albg-") && it.start > a.start && it.start - a.end in 0..3 * 3_600_000L }.minByOrNull { it.start }
+                ?: return@forEach   // nächste Tour noch nicht da – später nochmal
+            joinWalks(a, b)
+            // war die zweite Tour selbst abgebrochen, beim nächsten Abgleich weiter anhängen
+            if (b.start.toString() in cut) left -= b.start.toString() else left -= s
+        }
+        tp.edit().putStringSet("cut", left).apply()
+    }
+
+    /** Zwei eigene Touren zu einer verbinden; die Lücke dazwischen folgt den Fußwegen. */
+    suspend fun joinWalks(a: Walk, b: Walk): Walk {
+        val ra = store.route(a.id); val rb = store.route(b.id)
+        val gap = if (ra.isNotEmpty() && rb.isNotEmpty()) footPath(ra.last(), rb.first()) else emptyList()
+        val pts = ra + gap + rb
+        val steps = try { sessionSteps(Instant.ofEpochMilli(a.start), Instant.ofEpochMilli(b.end)) ?: 0L } catch (_: Exception) { 0L }
+        val dist = routeLength(pts)
+        val secs = ((b.end - a.start) / 1000).coerceAtLeast(1)
+        val w = a.copy(end = b.end, distanceM = dist, mergedSteps = maxOf(steps, a.steps + b.steps), avgHr = 0, running = a.running && b.running,
+            stroller = if (a.stroller != 0) a.stroller else b.stroller, hasRoute = pts.size > 1)
+        store.saveRoute(a.id, pts); store.upsert(w); store.remove(b.id)
+        return w
+    }
+
+    /** Sprünge in einer Aufnahme (Aufzeichnung kurz ausgefallen) entlang der Fußwege auffüllen. */
+    private suspend fun fillJumps(pts: List<Pair<Double, Double>>): List<Pair<Double, Double>> {
+        if (pts.size < 2) return pts
+        val out = ArrayList<Pair<Double, Double>>(pts.size)
+        out += pts[0]
+        for (i in 1 until pts.size) {
+            if (haversine(pts[i - 1], pts[i]) > 150) out += footPath(pts[i - 1], pts[i]).drop(1).dropLast(1)
+            out += pts[i]
+        }
+        return out
+    }
+
+    /** Fußweg zwischen zwei Punkten (OpenStreetMap-Routing); ohne Netz: gerade Linie. */
+    private suspend fun footPath(p: Pair<Double, Double>, q: Pair<Double, Double>): List<Pair<Double, Double>> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (haversine(p, q) < 40) return@withContext emptyList()
+        val url = java.net.URL("https://routing.openstreetmap.de/routed-foot/route/v1/foot/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson".format(java.util.Locale.US, p.second, p.first, q.second, q.first))
+        val txt = Net.get(url) ?: return@withContext listOf(p, q)
+        runCatching {
+            val c = org.json.JSONObject(txt).getJSONArray("routes").getJSONObject(0).getJSONObject("geometry").getJSONArray("coordinates")
+            (0 until c.length()).map { c.getJSONArray(it).let { x -> x.getDouble(1) to x.getDouble(0) } }
+        }.getOrNull()?.takeIf { it.size >= 2 } ?: listOf(p, q)
     }
 
     /** Eigene Aufnahmen nachbessern: Schritte kommen bei Samsung oft erst später an; Autofahrten entfernen.

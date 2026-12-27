@@ -128,7 +128,11 @@ object Tracker {
         val running = runningSince(c)
         dir(c).listFiles { f -> f.name.endsWith(".part") }.orEmpty().forEach { f ->
             val start = f.nameWithoutExtension.toLongOrNull() ?: return@forEach
-            if (start != running && System.currentTimeMillis() - f.lastModified() > 10 * 60_000L) f.renameTo(File(f.parentFile, "$start.txt"))
+            if (start != running && System.currentTimeMillis() - f.lastModified() > 10 * 60_000L) {
+                f.renameTo(File(f.parentFile, "$start.txt"))
+                // abgebrochen (nicht per Stopp beendet) – später mit der nächsten Tour verbinden
+                prefs(c).edit().putStringSet("cut", (prefs(c).getStringSet("cut", emptySet()).orEmpty()) + start.toString()).apply()
+            }
         }
         return dir(c).listFiles { f -> f.name.endsWith(".txt") }.orEmpty().mapNotNull { f ->
         val pts = f.readText().split(";").mapNotNull {
