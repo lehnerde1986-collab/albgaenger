@@ -1,0 +1,30 @@
+name: Bildschirmfotos
+
+on:
+  push:
+    branches: [midnight]
+  workflow_dispatch:
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+      - name: Bildschirme rendern
+        run: gradle testDebugUnitTest --tests '*ShotTest*' --no-daemon || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: /tmp/shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: testbericht
+          path: app/build/reports/tests
