@@ -232,20 +232,16 @@ fun PulseCard(store: Store) {
 fun CheckInCard() {
     val c = LocalContext.current
     val r = remember(CheckIn.tick) { CheckIn.last(c) } ?: return
+    // Der Morgen-Check ist nur bis 12 Uhr interessant; danach erst wieder der Abend-Check (ab 19:30)
+    if (r.kind == "Morgen" && java.time.LocalTime.now().hour >= 12) return
     val col = when (r.amp) { 'r' -> FPink; 'y' -> Neon; else -> Color(0xFF7BD88F) }
-    val amps = remember(CheckIn.tick) { CheckIn.ampsToday(c) }
     NightCard(col) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EText("CHECK-IN · ${r.kind.uppercase()} · " + java.time.Instant.ofEpochMilli(r.time).atZone(ZoneId.systemDefault()).toLocalTime().let { "%d:%02d".format(it.hour, it.minute) },
                 fontSize = 11.sp, letterSpacing = 1.sp, color = FLila, modifier = Modifier.weight(1f))
-            (0 until 2).forEach { i ->
-                val a = amps.getOrNull(i)
-                Box(Modifier.padding(start = 4.dp).size(10.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(when (a) { 'r' -> FPink; 'y' -> Neon; 'g' -> Color(0xFF7BD88F); else -> Color.White.copy(alpha = 0.25f) }))
-            }
         }
         Text(r.title.replace(Regex(" [🟢🟡🔴]$"), ""), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 23.sp, modifier = Modifier.padding(top = 6.dp))
-        r.lines.forEach { Text(it, fontSize = 13.sp, color = FLila, lineHeight = 18.sp, modifier = Modifier.padding(top = 3.dp)) }
+        r.lines.forEach { EText(it, fontSize = 13.sp, color = FLila, lineHeight = 18.sp, modifier = Modifier.padding(top = 3.dp)) }
         r.rows.forEach { row ->
             Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                 EText("${row.icon} ${row.name}", fontSize = 14.sp, color = Color.White, modifier = Modifier.weight(1f))
