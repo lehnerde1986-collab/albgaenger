@@ -255,7 +255,7 @@ fun MetricPage(key: String, store: Store, walks: List<Walk>, onBack: () -> Unit)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
             .padding(horizontal = edge(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("‹", fontSize = 32.sp, color = Ink, modifier = Modifier.clip(RoundedCornerShape(99.dp)).clickable { onBack() }.padding(horizontal = 10.dp))
+                EText("‹", fontSize = 32.sp, color = Ink, modifier = Modifier.clip(RoundedCornerShape(99.dp)).clickable { onBack() }.padding(horizontal = 10.dp))
                 Text(m.title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             }
             Seg(p) { p = it }
@@ -357,11 +357,11 @@ fun StreakQuickCard(store: Store, walks: List<Walk>) {
     val start = today.with(DayOfWeek.MONDAY).minusWeeks(7)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("🔥 Serie: $streak Tage", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
-            if (streak > 0 && streak >= best) Text("Rekord!", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+            EText("🔥 Serie: $streak Tage", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
+            if (streak > 0 && streak >= best) EText("Rekord!", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
                 modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).padding(horizontal = 10.dp, vertical = 4.dp))
         }
-        Text("Jeder Tag mit geschafftem Schrittziel zählt. Die letzten 8 Wochen:", fontSize = 13.sp, color = Muted, modifier = Modifier.padding(vertical = 6.dp))
+        EText("Jeder Tag mit geschafftem Schrittziel zählt. Die letzten 8 Wochen:", fontSize = 13.sp, color = Muted, modifier = Modifier.padding(vertical = 6.dp))
         Row(Modifier.fillMaxWidth()) {
             listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEach { Text(it, fontSize = 10.sp, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
         }
@@ -403,16 +403,16 @@ fun LevelPage(store: Store, progress: Progress, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
             .padding(horizontal = edge(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("‹", fontSize = 32.sp, color = Ink, modifier = Modifier.clip(RoundedCornerShape(99.dp)).clickable { onBack() }.padding(horizontal = 10.dp))
-                Text("Level $level · ${Points.levelName(level)}", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                EText("‹", fontSize = 32.sp, color = Ink, modifier = Modifier.clip(RoundedCornerShape(99.dp)).clickable { onBack() }.padding(horizontal = 10.dp))
+                EText("Level $level · ${Points.levelName(level)}", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFF141A3C), Color(0xFF3B1C6E)))).padding(16.dp)) {
-                Text("$points Punkte", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
+                EText("$points Punkte", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
                 Box(Modifier.padding(vertical = 10.dp).fillMaxWidth().height(10.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.15f))) {
                     Box(Modifier.fillMaxWidth(Points.levelProgress(points).coerceIn(0.02f, 1f)).height(10.dp).clip(RoundedCornerShape(10.dp))
                         .background(Brush.horizontalGradient(listOf(ChartStart, ChartEnd, Neon))))
                 }
-                Text("Noch $need Punkte bis Level ${level + 1} · ${Points.levelName(level + 1)}" +
+                EText("Noch $need Punkte bis Level ${level + 1} · ${Points.levelName(level + 1)}" +
                     (daysToNext?.let { " · bei deinem Tempo in ca. $it Tagen" } ?: ""), fontSize = 14.sp, color = Color(0xFFD9D4FF))
             }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardBg).padding(14.dp)) {
@@ -423,7 +423,7 @@ fun LevelPage(store: Store, progress: Progress, onBack: () -> Unit) {
                     Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEach { (a, b) ->
                             Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White).padding(10.dp)) {
-                                Text(a, fontSize = 12.sp, color = Muted); Text("+$b", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                                Text(a, fontSize = 12.sp, color = Muted); EText("+$b", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                             }
                         }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -436,7 +436,7 @@ fun LevelPage(store: Store, progress: Progress, onBack: () -> Unit) {
                 RecordLine("Diesen Monat (Touren)", "+$thisM")
                 RecordLine("Letzten Monat (Touren)", "+$lastM")
                 RecordLine("Letzte 30 Tage", "+$last30")
-                Text("Pro km gibt es 10 Punkte (Joggen 15), ab 7 km pro Tour 5 Extra-Punkte je km. Alle 500 Punkte ein Level.",
+                EText("Pro km gibt es 10 Punkte (Joggen 15), ab 7 km pro Tour 5 Extra-Punkte je km. Alle 500 Punkte ein Level.",
                     fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 8.dp), lineHeight = 18.sp)
             }
             Spacer(Modifier.height(30.dp))

@@ -111,7 +111,7 @@ fun YearReview(store: Store, walks: List<Walk>, progress: Progress, onClose: () 
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             slides.indices.forEach { k -> Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = if (k <= i) 0.95f else 0.3f))) }
         }
-        Text("✕", fontSize = 22.sp, color = Color.White, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 22.dp, end = 16.dp).clickable { onClose() })
+        EText("✕", fontSize = 22.sp, color = Color.White, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 22.dp, end = 16.dp).clickable { onClose() })
     }
 }
 
@@ -123,8 +123,8 @@ fun YearReviewCard() {
         .background(Brush.linearGradient(listOf(Color(0xFF8E44FF), Color(0xFFFF4FB0), Color(0xFFFF8A3D))))
         .clickable { YearNav.open = true }.padding(horizontal = 18.dp, vertical = 16.dp)) {
         Column {
-            Text("✨ Dein Jahr $y", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-            Text("Kilometer, Orte, Abzeichen – dein Rückblick ›", fontSize = 14.sp, color = Color.White.copy(alpha = 0.9f))
+            EText("✨ Dein Jahr $y", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            EText("Kilometer, Orte, Abzeichen – dein Rückblick ›", fontSize = 14.sp, color = Color.White.copy(alpha = 0.9f))
         }
     }
 }

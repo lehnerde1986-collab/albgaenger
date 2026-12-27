@@ -108,7 +108,7 @@ fun MTile(icon: String, col: Color, name: String, value: String, unit: String = 
         .clickable(onClick = onClick).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(InkDark), contentAlignment = Alignment.Center) { LineIcon(icon, col, 17.dp) }
-            Text("  $name", fontSize = 13.sp, color = Muted, maxLines = 1, modifier = Modifier.weight(1f))
+            EText("  $name", fontSize = 13.sp, color = Muted, maxLines = 1, modifier = Modifier.weight(1f))
             badge?.let {
                 Text(it.text, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = it.fg, maxLines = 1,
                     modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(it.bg).padding(horizontal = 7.dp, vertical = 2.dp))
@@ -116,7 +116,7 @@ fun MTile(icon: String, col: Color, name: String, value: String, unit: String = 
         }
         Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 6.dp)) {
             Text(value, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
-            if (unit.isNotEmpty()) Text(" $unit", fontSize = 13.sp, color = Muted, maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
+            if (unit.isNotEmpty()) EText(" $unit", fontSize = 13.sp, color = Muted, maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
         }
         sentence?.let { Text(it, fontSize = 13.sp, color = Muted, maxLines = 2, lineHeight = 16.sp) }
         viz?.let { Spacer(Modifier.height(6.dp)); it() }
@@ -215,7 +215,7 @@ fun TopBar(store: Store, page: Int, onPage: (Int) -> Unit, onMap: () -> Unit, on
             Column(Modifier.weight(1f)) {
                 Text(today.format(java.time.format.DateTimeFormatter.ofPattern("EEEE · dd.MM.", java.util.Locale.GERMANY)).uppercase(java.util.Locale.GERMANY),
                     fontSize = 11.sp, letterSpacing = 1.5.sp, color = Lila)
-                Row { Text("$hello ", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White); Text("$first!", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Neon) }
+                Row { EText("$hello ", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White); EText("$first!", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Neon) }
             }
             // Start-Knopf (S2): Neon, beim Aufnehmen „Läuft“ zum Zurückkehren
             val rec = Live.since != 0L

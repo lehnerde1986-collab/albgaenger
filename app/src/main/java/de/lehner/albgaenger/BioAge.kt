@@ -145,9 +145,9 @@ fun BioAgeSection(store: Store, walks: List<Walk>) {
     var hist by remember { mutableStateOf<List<Pair<LocalDate, Double>>>(emptyList()) }
     var range by remember { mutableIntStateOf(30) }
     LaunchedEffect(walks) { val i = BioAge.load(c, store, walks); inputs = i; hist = withContext(Dispatchers.Default) { BioAge.history(i, 180) } }
-    Text("Bio-Alter", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
+    EText("Bio-Alter", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
     val i = inputs
-    if (i == null) { Card { Text("Wird berechnet …", fontSize = 14.sp, color = Muted) }; return }
+    if (i == null) { Card { EText("Wird berechnet …", fontSize = 14.sp, color = Muted) }; return }
     if (hist.isEmpty()) {
         Card { Text(if (store.profileAge !in 10..99) "Trag unter Ich im Profil dein Geburtsjahr bzw. Alter ein." else "Für das Bio-Alter braucht die App erst ein paar Tage mit Schritten, Puls oder Schlaf.", fontSize = 14.sp, color = Ink) }
         return
@@ -156,10 +156,10 @@ fun BioAgeSection(store: Store, walks: List<Walk>) {
     val week = hist.firstOrNull { it.first >= LocalDate.now().minusDays(7) }?.second ?: now
     val start = hist.first().second
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(BInk).padding(20.dp)) {
-        Text("Biologisches Alter", fontSize = 14.sp, color = Color(0xFF9FB3BC))
+        EText("Biologisches Alter", fontSize = 14.sp, color = Color(0xFF9FB3BC))
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("%.1f".format(Locale.GERMANY, now), fontSize = 56.sp, fontWeight = FontWeight.ExtraBold, color = Neon, lineHeight = 60.sp)
-            Text("  Jahre · echt ${store.profileAge}", fontSize = 15.sp, color = Color(0xFF9FB3BC), modifier = Modifier.padding(bottom = 10.dp))
+            EText("%.1f".format(Locale.GERMANY, now), fontSize = 56.sp, fontWeight = FontWeight.ExtraBold, color = Neon, lineHeight = 60.sp)
+            EText("  Jahre · echt ${store.profileAge}", fontSize = 15.sp, color = Color(0xFF9FB3BC), modifier = Modifier.padding(bottom = 10.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf((now - week) to "diese Woche", (now - start) to "seit Start").forEach { (d, t) ->
@@ -171,7 +171,7 @@ fun BioAgeSection(store: Store, walks: List<Walk>) {
     // Verlauf
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Verlauf", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
+            EText("Verlauf", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
             listOf(7 to "Woche", 30 to "Monat", 365 to "Jahr").forEach { (r, n) ->
                 Text(n, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (range == r) Color.White else Ink,
                     modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(999.dp)).background(if (range == r) Ink else Track).clickable { range = r }.padding(horizontal = 11.dp, vertical = 7.dp))
@@ -188,20 +188,20 @@ fun BioAgeSection(store: Store, walks: List<Walk>) {
                     drawLine(Purple, Offset(0f, y(real)), Offset(size.width, y(real)), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
                 })
         }
-        Text("Lila Linie = dein echtes Alter (${store.profileAge})", fontSize = 12.sp, color = Purple, modifier = Modifier.padding(top = 6.dp))
+        EText("Lila Linie = dein echtes Alter (${store.profileAge})", fontSize = 12.sp, color = Purple, modifier = Modifier.padding(top = 6.dp))
     }
     // Einflüsse
     val f = BioAge.factors(i, LocalDate.now())
     Card {
-        Text("Was dein Alter bestimmt", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-        Text("Petrol = macht dich jünger · Rot = macht dich älter", fontSize = 12.sp, color = Muted)
+        EText("Was dein Alter bestimmt", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        EText("Petrol = macht dich jünger · Rot = macht dich älter", fontSize = 12.sp, color = Muted)
         f.forEachIndexed { k, b ->
             val g = remember { Animatable(0f) }
             LaunchedEffect(Unit) { kotlinx.coroutines.delay(150L + k * 100); g.animateTo(1f, tween(700)) }
             Column(Modifier.padding(top = 10.dp)) {
                 Row {
                     Text(b.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
-                    Text("%+.1f J".format(Locale.GERMANY, b.years), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (b.years <= 0) BlueDark else Red)
+                    EText("%+.1f J".format(Locale.GERMANY, b.years), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (b.years <= 0) BlueDark else Red)
                 }
                 Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(14.dp).clip(RoundedCornerShape(7.dp)).background(Track)) {
                     val frac = (abs(b.years) / 3.0).coerceIn(0.03, 1.0).toFloat() * 0.5f * g.value
@@ -214,7 +214,7 @@ fun BioAgeSection(store: Store, walks: List<Walk>) {
                 Text(b.note, fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 2.dp))
             }
         }
-        if (f.none { it.name.startsWith("Ausdauer") }) Text("Ausdauer (VO2max) fehlt noch – sie kommt dazu, sobald die Uhr sie an Health Connect schickt.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 10.dp))
+        if (f.none { it.name.startsWith("Ausdauer") }) EText("Ausdauer (VO2max) fehlt noch – sie kommt dazu, sobald die Uhr sie an Health Connect schickt.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 10.dp))
     }
     // Tipps
     val tips = ArrayList<String>()
@@ -228,8 +228,8 @@ fun BioAgeSection(store: Store, walks: List<Walk>) {
     f.firstOrNull { it.name == "Krafttraining" && it.years > -0.4 }?.let { tips += "2× Krafttraining pro Woche ≈ −%.1f Jahre".format(Locale.GERMANY, 0.4 + it.years) }
     f.firstOrNull { it.name.startsWith("Schritte") && it.years > -2.0 }?.let { tips += "Mehr Schritte und Minuten: bis zu −%.1f Jahre drin".format(Locale.GERMANY, 2.5 + it.years) }
     if (tips.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(CardBg).border(2.dp, Neon, RoundedCornerShape(32.dp)).padding(20.dp)) {
-        Text("💡 So wirst du am schnellsten jünger", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-        tips.take(3).forEach { Text("• $it", fontSize = 15.sp, color = Ink, modifier = Modifier.padding(top = 6.dp)) }
+        EText("💡 So wirst du am schnellsten jünger", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        tips.take(3).forEach { EText("• $it", fontSize = 15.sp, color = Ink, modifier = Modifier.padding(top = 6.dp)) }
     }
-    Text("Grobe Schätzung nach dem Vorbild von Whoop und Garmin – kein medizinischer Wert.", fontSize = 12.sp, color = Muted)
+    EText("Grobe Schätzung nach dem Vorbild von Whoop und Garmin – kein medizinischer Wert.", fontSize = 12.sp, color = Muted)
 }

@@ -303,7 +303,7 @@ fun NeonMap(store: Store, walks: List<Walk>, progress: Progress, modifier: Modif
             cv.restore()
         }
         LaunchedEffect(NeonPending.want) { NeonPending.want.forEach { (i, j) -> NeonMapData.ensure(c, i, j) } }
-        if (NeonMapData.loading > 0) Text("Karte wird geladen …", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Neon,
+        if (NeonMapData.loading > 0) EText("Karte wird geladen …", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Neon,
             modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(99.dp)).background(Color(0xCC0E1230)).padding(horizontal = 12.dp, vertical = 6.dp))
     }
 }

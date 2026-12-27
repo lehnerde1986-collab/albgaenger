@@ -134,7 +134,7 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
                 androidx.activity.compose.BackHandler { seg = -1 }
                 val titles = listOf("Heute & Woche", "Verlauf & Trends", "Form", "Bio-Alter", "Herz", "Schlaf", "Rekorde", "Körper", "HRV", "Erholung")
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { seg = -1 }) {
-                    Text("‹ Körper", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF8A3D))
+                    EText("‹ Körper", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF8A3D))
                 }
                 Text(titles.getOrElse(seg) { "" }, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                 when (seg) {
@@ -229,7 +229,7 @@ private fun StatsHome(f: FitCalc, hr: Map<LocalDate, Long>, vo2: List<Pair<Long,
             when (cell.key) { "steps" -> MetricNav.open = "steps"; "km" -> MetricNav.open = "km"; "hr" -> open(4); "sleep" -> open(5); "bio" -> open(3); "hrv" -> open(8); "badges" -> onBadges() }
         } }
     }
-    Text("DIESE WOCHE", fontSize = 12.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold, color = Muted, modifier = Modifier.padding(top = 4.dp))
+    EText("DIESE WOCHE", fontSize = 12.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold, color = Muted, modifier = Modifier.padding(top = 4.dp))
     tiles.chunked(2).forEach { row -> TileRow { row.forEach { it() }; if (row.size == 1) Spacer(Modifier.weight(1f)) } }
     // Alle weiteren Bereiche als kleine Knöpfe
     StatGroup("Alle Bereiche")
@@ -250,7 +250,7 @@ private fun StatsHome(f: FitCalc, hr: Map<LocalDate, Long>, vo2: List<Pair<Long,
             row.forEach { (t, go) ->
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.62f)).border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(18.dp))
                     .clickable { Haptics.tick(c); go() }.padding(horizontal = 10.dp, vertical = 9.dp)) {
-                    Text("${t.first} ${t.second}", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFF8A3D), maxLines = 1)
+                    EText("${t.first} ${t.second}", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFF8A3D), maxLines = 1)
                     Text(t.third, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
                 }
             }
@@ -277,7 +277,7 @@ private fun RingsCard(f: FitCalc) {
             Tile("$k / $KCAL_GOAL", "kcal", Color(0xFFF3FFB8), Color(0xFF5E6B00), Modifier.weight(1f)) { MetricNav.open = "kcal" }
         }
         Spacer(Modifier.height(14.dp))
-        Text("Diese Woche", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
+        EText("Diese Woche", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
         Spacer(Modifier.height(8.dp))
         val monday = f.today.with(DayOfWeek.MONDAY)
         var pop by remember { mutableStateOf<java.time.LocalDate?>(null) }
@@ -321,18 +321,18 @@ private fun MinutesCard(f: FitCalc) {
     Box(Modifier.clickable { MetricNav.open = "active" }) { Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("BEWEGUNGSMINUTEN DIESE WOCHE", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
+                EText("BEWEGUNGSMINUTEN DIESE WOCHE", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text("$week", fontSize = 42.sp, fontWeight = FontWeight.ExtraBold, color = GBlue)
-                    Text("  von $WEEK_MINUTES Min." + if (week >= WEEK_MINUTES) " ✓" else "", fontSize = 15.sp, color = Muted, modifier = Modifier.padding(bottom = 8.dp))
+                    EText("$week", fontSize = 42.sp, fontWeight = FontWeight.ExtraBold, color = GBlue)
+                    EText("  von $WEEK_MINUTES Min." + if (week >= WEEK_MINUTES) " ✓" else "", fontSize = 15.sp, color = Muted, modifier = Modifier.padding(bottom = 8.dp))
                 }
             }
             Box(contentAlignment = Alignment.Center) {
                 Rings(listOf(week.toFloat() / WEEK_MINUTES to GBlue), 84.dp, 11.dp)
-                Text("${week * 100 / WEEK_MINUTES} %", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = GBlue)
+                EText("${week * 100 / WEEK_MINUTES} %", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = GBlue)
             }
         }
-        Text("Die Weltgesundheitsorganisation empfiehlt mindestens 150 Minuten Bewegung pro Woche. Rot = zügig (unter 11:30 min/km oder Laufen).",
+        EText("Die Weltgesundheitsorganisation empfiehlt mindestens 150 Minuten Bewegung pro Woche. Rot = zügig (unter 11:30 min/km oder Laufen).",
             fontSize = 12.sp, color = Muted)
         Spacer(Modifier.height(12.dp))
         val vals = days.map { if (it.isAfter(f.today)) 0f to 0f else f.activeMin(it).toFloat() to f.intenseMin(it).toFloat() }
@@ -392,12 +392,12 @@ private fun HistoryCard(f: FitCalc) {
         }
     }
     Card {
-        Text("SCHRITTE · Ø PRO TAG", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
+        EText("SCHRITTE · Ø PRO TAG", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
         Row(verticalAlignment = Alignment.Bottom) {
             Text(fmt(avgNow.toLong()), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             if (avgPrev > 0) {
                 val d = ((avgNow - avgPrev) / avgPrev * 100).toInt()
-                Text("  ${if (d >= 0) "▲" else "▼"} ${kotlin.math.abs(d)} % $label", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                EText("  ${if (d >= 0) "▲" else "▼"} ${kotlin.math.abs(d)} % $label", fontSize = 14.sp, fontWeight = FontWeight.Bold,
                     color = if (d >= 0) GGreen else GRed, modifier = Modifier.padding(bottom = 6.dp))
             }
         }
@@ -419,7 +419,7 @@ private fun HistoryCard(f: FitCalc) {
             bars.forEach { Text(it.first, Modifier.weight(1f), fontSize = 11.sp, color = Muted, maxLines = 1, softWrap = false,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
         }
-        Text("Rote Linie: Tagesziel ${fmt(goal.toLong())} Schritte", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
+        EText("Rote Linie: Tagesziel ${fmt(goal.toLong())} Schritte", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
     }
     val sum = bars.sumOf { it.second } * (if (mode == 2) 30 else 1)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -457,10 +457,10 @@ private fun TrendsCard(f: FitCalc, hr: Map<LocalDate, Long>, limit: Int = 99, on
             f.store.weights.lastOrNull()?.let { "%.1f kg".format(Locale.GERMANY, it.kg) } ?: "–", false),
     )
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Trends", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
-        if (onAll != null) Text("Alle Trends ›", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00A396), modifier = Modifier.clickable { onAll() }.padding(6.dp))
+        EText("Trends", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
+        if (onAll != null) EText("Alle Trends ›", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00A396), modifier = Modifier.clickable { onAll() }.padding(6.dp))
     }
-    Text("Letzte 90 Tage im Vergleich zum ganzen Jahr", fontSize = 13.sp, color = Muted)
+    EText("Letzte 90 Tage im Vergleich zum ganzen Jahr", fontSize = 13.sp, color = Muted)
     list.take(limit).forEach { t ->
         val diff = if (t.now <= 0 || t.year <= 0) 0.0 else (t.now - t.year) / t.year
         val up = diff > 0.02; val down = diff < -0.02
@@ -474,7 +474,7 @@ private fun TrendsCard(f: FitCalc, hr: Map<LocalDate, Long>, limit: Int = 99, on
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(t.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
-                    Text("Ø ${t.text}", fontSize = 13.sp, color = Muted)
+                    EText("Ø ${t.text}", fontSize = 13.sp, color = Muted)
                 }
                 Text(if (!up && !down) "gleich" else if (good) "besser" else "schlechter", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = col)
             }
@@ -485,16 +485,16 @@ private fun TrendsCard(f: FitCalc, hr: Map<LocalDate, Long>, limit: Int = 99, on
 // ---------------------------------------------------------------- 5 · Herz
 @Composable
 private fun HeartCard(hr: Map<LocalDate, Long>, zones: LongArray, maxHr: Int, realRest: Boolean = false, vo2: List<Pair<Long, Double>> = emptyList()) {
-    Text("Herz", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
+    EText("Herz", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
     if (vo2.isNotEmpty()) Card {
         val now = vo2.last().second; val first = vo2.first().second
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("AUSDAUER · VO2MAX (VON DER UHR)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
-                Text("%.1f".format(Locale.GERMANY, now), fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = GBlue)
-                Text("ml/kg/min · höher ist besser", fontSize = 13.sp, color = Muted)
+                EText("AUSDAUER · VO2MAX (VON DER UHR)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
+                EText("%.1f".format(Locale.GERMANY, now), fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = GBlue)
+                EText("ml/kg/min · höher ist besser", fontSize = 13.sp, color = Muted)
             }
-            if (vo2.size > 1) Text("%+.1f seit %s".format(Locale.GERMANY, now - first,
+            if (vo2.size > 1) EText("%+.1f seit %s".format(Locale.GERMANY, now - first,
                 java.time.Instant.ofEpochMilli(vo2.first().first).atZone(java.time.ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d. MMM", Locale.GERMANY))),
                 fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (now >= first) GGreen else GRed, modifier = Modifier.padding(bottom = 10.dp))
         }
@@ -507,7 +507,7 @@ private fun HeartCard(hr: Map<LocalDate, Long>, zones: LongArray, maxHr: Int, re
                 Text(if (realRest) "RUHEPULS (Ø 7 TAGE)" else "RUHEPULS · TIEFSTER WERT (Ø 7 TAGE)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(now?.toInt()?.toString() ?: "–", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = GRed)
-                    Text("  Schläge/min", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(bottom = 8.dp))
+                    EText("  Schläge/min", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(bottom = 8.dp))
                 }
             }
             val first = last.take(7).map { it.value }.average()
@@ -520,11 +520,11 @@ private fun HeartCard(hr: Map<LocalDate, Long>, zones: LongArray, maxHr: Int, re
         if (last.size > 1) {
             SmoothChart(listOf(ChartLine(last.mapIndexed { i, e -> i / (last.size - 1f) to e.value.toDouble() }, fmt = { "${it.toInt()}" })),
                 xLabel = { f -> last[(f * (last.size - 1)).toInt().coerceIn(0, last.size - 1)].key.format(DateTimeFormatter.ofPattern("EE d.M.", Locale.GERMANY)) }, height = 160.dp)
-        } else Text("Noch keine Pulsdaten. Sie kommen von der Uhr über Samsung Health.", fontSize = 13.sp, color = Muted)
-        Text("Niedrigster Puls pro Tag. Sinkt er über Wochen, wirst du fitter.", fontSize = 12.sp, color = Muted)
+        } else EText("Noch keine Pulsdaten. Sie kommen von der Uhr über Samsung Health.", fontSize = 13.sp, color = Muted)
+        EText("Niedrigster Puls pro Tag. Sinkt er über Wochen, wirst du fitter.", fontSize = 12.sp, color = Muted)
     }
     Card {
-        Text("Pulszonen bei Spaziergängen · 30 Tage", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
+        EText("Pulszonen bei Spaziergängen · 30 Tage", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
         Spacer(Modifier.height(8.dp))
         val total = zones.sum().coerceAtLeast(1)
         val names = listOf(
@@ -535,14 +535,14 @@ private fun HeartCard(hr: Map<LocalDate, Long>, zones: LongArray, maxHr: Int, re
             val p = zones[i].toFloat() / total
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                 Text(n, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink)
-                Text("  $r", fontSize = 12.sp, color = Muted, modifier = Modifier.weight(1f))
-                Text("${(p * 100).toInt()} % · ${zones[i] / 60} Min.", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Ink)
+                EText("  $r", fontSize = 12.sp, color = Muted, modifier = Modifier.weight(1f))
+                EText("${(p * 100).toInt()} % · ${zones[i] / 60} Min.", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Ink)
             }
             Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(10.dp).clip(RoundedCornerShape(10.dp)).background(Track)) {
                 if (p > 0) Box(Modifier.fillMaxWidth(p.coerceAtLeast(0.02f)).height(10.dp).clip(RoundedCornerShape(10.dp)).background(col))
             }
         }
-        Text("Zonen aus 220 minus Alter (max. Puls $maxHr).", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
+        EText("Zonen aus 220 minus Alter (max. Puls $maxHr).", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -562,7 +562,7 @@ private fun RecordsCard(f: FitCalc) {
     var best = 0; var run = 0; var prev: LocalDate? = null; var bestEnd: LocalDate? = null
     ok.forEach { d -> run = if (prev?.plusDays(1) == d) run + 1 else 1; if (run > best) { best = run; bestEnd = d }; prev = d }
 
-    Text("Bestleistungen", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
+    EText("Bestleistungen", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
     val rows = listOfNotNull(
         bestDay?.let { Rec("🏆", "Meiste Schritte an einem Tag", fmt(it.second), it.first.format(dfmt), GYellowT, YellowDark) },
         longest?.let { Rec("🛤️", "Längster Spaziergang", "%.1f km".format(Locale.GERMANY, it.km), day(it.start).format(dfmt), GBlueT, BlueDark) },
@@ -574,7 +574,7 @@ private fun RecordsCard(f: FitCalc) {
     rows.forEach { r ->
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(r.bg), contentAlignment = Alignment.Center) { Text(r.icon, fontSize = 22.sp) }
+                Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(r.bg), contentAlignment = Alignment.Center) { EText(r.icon, fontSize = 22.sp) }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(r.name, fontSize = 13.sp, color = Muted)
@@ -591,16 +591,16 @@ private data class Rec(val icon: String, val name: String, val value: String, va
 // ---------------------------------------------------------------- 7 · Körper & Schlaf
 @Composable
 private fun BodyCard(f: FitCalc, sleep: Map<LocalDate, Long>?, connect: () -> Unit) {
-    Text("Körper", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
+    EText("Körper", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
     val w = f.store.weights
     if (w.isNotEmpty()) Card {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("GEWICHT", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
-                Text("%.1f kg".format(Locale.GERMANY, w.last().kg), fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, color = GGreen)
+                EText("GEWICHT", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
+                EText("%.1f kg".format(Locale.GERMANY, w.last().kg), fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, color = GGreen)
             }
             val d = w.last().kg - w.first().kg
-            Text("%+.1f kg seit Start".format(Locale.GERMANY, d), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (d <= 0) GGreen else GRed,
+            EText("%+.1f kg seit Start".format(Locale.GERMANY, d), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (d <= 0) GGreen else GRed,
                 modifier = Modifier.padding(bottom = 8.dp))
         }
         if (w.size > 1) {
@@ -632,9 +632,9 @@ fun HrvPage(store: Store) {
     var range by remember { mutableIntStateOf(30) }
     val all = Hrv.data
     val night = Color(0xFF141A3C); val night2 = Color(0xFF3B1C6E); val lila = Color(0xFFB9B3E6)
-    Text("HRV (Herzfrequenzvariabilität) zeigt, wie unterschiedlich die Abstände zwischen deinen Herzschlägen sind. Höher als dein Normalwert = gut erholt, deutlich niedriger = Körper gestresst (wenig Schlaf, harte Belastung, Infekt). Zählt nur im Vergleich mit dir selbst.",
+    EText("HRV (Herzfrequenzvariabilität) zeigt, wie unterschiedlich die Abstände zwischen deinen Herzschlägen sind. Höher als dein Normalwert = gut erholt, deutlich niedriger = Körper gestresst (wenig Schlaf, harte Belastung, Infekt). Zählt nur im Vergleich mit dir selbst.",
         fontSize = 13.sp, color = Muted, lineHeight = 18.sp)
-    if (all.isEmpty()) { Card { Text("Noch keine HRV-Werte. Sie kommen nach der ersten Nacht mit dem Band.", fontSize = 15.sp, color = Ink) }; return }
+    if (all.isEmpty()) { Card { EText("Noch keine HRV-Werte. Sie kommen nach der ersten Nacht mit dem Band.", fontSize = 15.sp, color = Ink) }; return }
     val shape = RoundedCornerShape(26.dp)
     Column(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(listOf(night, night2))).border(1.5.dp, Neon.copy(alpha = 0.45f), shape).padding(16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -646,8 +646,8 @@ fun HrvPage(store: Store) {
         val (ld, lv) = Hrv.last()!!
         val base = Hrv.baseline(ld)
         Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 12.dp)) {
-            Text("${lv.roundToInt()}", fontSize = 46.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
-            Text(" ms " + if (ld == LocalDate.now()) "letzte Nacht" else "am ${ld.dayOfMonth}.${ld.monthValue}.", fontSize = 15.sp, color = lila, modifier = Modifier.padding(bottom = 9.dp))
+            EText("${lv.roundToInt()}", fontSize = 46.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
+            EText(" ms " + if (ld == LocalDate.now()) "letzte Nacht" else "am ${ld.dayOfMonth}.${ld.monthValue}.", fontSize = 15.sp, color = lila, modifier = Modifier.padding(bottom = 9.dp))
         }
         Hrv.pct()?.let { p ->
             Text(when { p >= 5 -> "▲ $p % über deinem Normalwert (Ø ${base!!.roundToInt()} ms)"; p <= -5 -> "▼ ${-p} % unter deinem Normalwert (Ø ${base!!.roundToInt()} ms)"; else -> "im Normalbereich (Ø ${base!!.roundToInt()} ms)" },
@@ -670,9 +670,9 @@ fun HrvPage(store: Store) {
                 drawPath(p, Neon, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
             }
             Row(Modifier.fillMaxWidth()) {
-                Text("${pts.first().first.dayOfMonth}.${pts.first().first.monthValue}.", fontSize = 11.sp, color = lila)
-                Text("Band = dein Normalbereich", fontSize = 11.sp, color = lila, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                Text("heute", fontSize = 11.sp, color = lila)
+                EText("${pts.first().first.dayOfMonth}.${pts.first().first.monthValue}.", fontSize = 11.sp, color = lila)
+                EText("Band = dein Normalbereich", fontSize = 11.sp, color = lila, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                EText("heute", fontSize = 11.sp, color = lila)
             }
             val a7 = all.filterKeys { it > LocalDate.now().minusDays(7) }.values.takeIf { it.isNotEmpty() }?.average()
             val a30 = all.filterKeys { it > LocalDate.now().minusDays(30) }.values.takeIf { it.isNotEmpty() }?.average()
@@ -689,14 +689,14 @@ fun HrvPage(store: Store) {
     }
     val ins = remember(all) { Hrv.insights(c, store) }
     if (ins.isNotEmpty()) {
-        Text("Was dahinter steckt", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 4.dp))
+        EText("Was dahinter steckt", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 4.dp))
         Card {
             ins.forEach { i ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                    Text("${i.icon} ${i.text}", fontSize = 14.sp, color = Ink, modifier = Modifier.weight(1f))
+                    EText("${i.icon} ${i.text}", fontSize = 14.sp, color = Ink, modifier = Modifier.weight(1f))
                     Text(i.value, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (i.good) GreenDark else Color(0xFFFF8A3D))
                 }
             }
         }
-    } else Text("Sobald genug Nächte da sind, zeigt die App hier, was deine HRV hebt oder senkt.", fontSize = 13.sp, color = Muted)
+    } else EText("Sobald genug Nächte da sind, zeigt die App hier, was deine HRV hebt oder senkt.", fontSize = 13.sp, color = Muted)
 }

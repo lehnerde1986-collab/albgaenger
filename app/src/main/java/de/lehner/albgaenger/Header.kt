@@ -43,7 +43,7 @@ fun TabHeader(title: String, icon: String, col: Color, kicker: String = todayKic
         .border(1.5.dp, col.copy(alpha = 0.6f), shape).padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(42.dp).shadow(12.dp, RoundedCornerShape(13.dp), ambientColor = col, spotColor = col).clip(RoundedCornerShape(13.dp)).background(col),
-            contentAlignment = Alignment.Center) { Text(icon, fontSize = 21.sp) }
+            contentAlignment = Alignment.Center) { EText(icon, fontSize = 21.sp) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 29.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -60,7 +60,7 @@ fun TabHeader(title: String, icon: String, col: Color, kicker: String = todayKic
 fun HeaderButton(icon: String, on: Boolean = false, onClick: () -> Unit) {
     Box(Modifier.padding(start = 8.dp).size(40.dp).clip(CircleShape).background(if (on) Neon else Color.White.copy(alpha = 0.14f))
         .border(1.5.dp, Neon.copy(alpha = 0.7f), CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Text(icon, fontSize = 19.sp, color = if (on) Ink else Color.White)
+        EText(icon, fontSize = 19.sp, color = if (on) Ink else Color.White)
     }
 }
 
@@ -78,7 +78,7 @@ fun OverviewCard(title: String, icon: String, col: Color, kicker: String = today
         .background(Brush.linearGradient(listOf(Color(0xFF141A3C), Color(0xFF3B1C6E)))).border(1.5.dp, Neon.copy(alpha = 0.45f), shape).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).shadow(12.dp, RoundedCornerShape(12.dp), ambientColor = col, spotColor = col).clip(RoundedCornerShape(12.dp)).background(col),
-                contentAlignment = Alignment.Center) { Text(icon, fontSize = 20.sp) }
+                contentAlignment = Alignment.Center) { EText(icon, fontSize = 20.sp) }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 26.sp, maxLines = 1)

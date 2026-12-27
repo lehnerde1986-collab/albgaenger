@@ -95,14 +95,14 @@ private val ZoneInk = listOf(Color(0xFF5B21B6), Color(0xFF5D6E75), Color(0xFF007
 fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
     val f = remember(walks, restHr) { FormCalc(store, walks.filter { store.counts(it) || it.end > System.currentTimeMillis() - 400L * 86_400_000 }, restHr, maxHr) }
     var range by remember { mutableIntStateOf(90) }
-    Text("Form", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
-    if (f.days.size < 7) { Card { Text("Für die Form braucht die App erst ein paar Tage mit Touren.", fontSize = 14.sp, color = Muted) }; return }
+    EText("Form", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
+    if (f.days.size < 7) { Card { EText("Für die Form braucht die App erst ein paar Tage mit Touren.", fontSize = 14.sp, color = Muted) }; return }
     val z = f.zone(f.formNow, f.fitnessNow)
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Deine Form heute: ", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            EText("Deine Form heute: ", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             if (f.enoughData) Text(ZoneNames[z], fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ZoneInk[z])
-            else Text("noch zu wenig Daten", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Muted)
+            else EText("noch zu wenig Daten", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Muted)
         }
         Text(if (!f.enoughData) "Nach etwa drei Wochen mit Touren kann die App deine Form einschätzen. Bis dahin: einfach weiter so!" else when (z) {
             0 -> "Da geht noch mehr! Eine längere Runde bringt deine Fitness nach oben."
@@ -123,7 +123,7 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
     val fit = f.fitness.takeLast(n); val fat = f.fatigue.takeLast(n); val form = f.form.takeLast(n)
     val p = growAnim(range)
     Card {
-        Text("Fitness & Ermüdung", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        EText("Fitness & Ermüdung", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         Spacer(Modifier.height(8.dp))
         val dd = f.days.takeLast(n)
         fun dl(x: Float) = dd[(x * (dd.size - 1)).toInt().coerceIn(0, dd.size - 1)].format(java.time.format.DateTimeFormatter.ofPattern("EE d.M.", java.util.Locale.GERMANY))
@@ -131,14 +131,14 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
         SmoothChart(listOf(ChartLine(pts(fit), fmt = { "%.1f".format(java.util.Locale.GERMANY, it) }), ChartLine(pts(fat), Color(0xFFFF4FB0), primary = false, fmt = { "%.1f".format(java.util.Locale.GERMANY, it) })),
             xLabel = ::dl, height = 180.dp, animKey = range)
         Row(Modifier.padding(top = 6.dp)) {
-            Text("━ Fitness (6 Wochen)", fontSize = 12.sp, color = Color(0xFF00A396), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("━ Ermüdung (7 Tage)", fontSize = 12.sp, color = Color(0xFFFF4FB0), fontWeight = FontWeight.Bold)
+            EText("━ Fitness (6 Wochen)", fontSize = 12.sp, color = Color(0xFF00A396), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            EText("━ Ermüdung (7 Tage)", fontSize = 12.sp, color = Color(0xFFFF4FB0), fontWeight = FontWeight.Bold)
         }
-        Text("Steigt die Petrol-Linie, wirst du fitter. Belastung = Dauer × Puls jeder Tour (ohne Puls nach Tempo geschätzt), Krafttraining zählt mit.",
+        EText("Steigt die Petrol-Linie, wirst du fitter. Belastung = Dauer × Puls jeder Tour (ohne Puls nach Tempo geschätzt), Krafttraining zählt mit.",
             fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
     }
     Card {
-        Text("Form-Verlauf", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        EText("Form-Verlauf", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         Spacer(Modifier.height(8.dp))
         val dd = f.days.takeLast(n)
         fun dl(x: Float) = dd[(x * (dd.size - 1)).toInt().coerceIn(0, dd.size - 1)].format(java.time.format.DateTimeFormatter.ofPattern("EE d.M.", java.util.Locale.GERMANY))
@@ -171,7 +171,7 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
     // diese Woche hochrechnen auf eine ganze Woche zum fairen Vergleich
     val daysIn = LocalDate.now().dayOfWeek.value
     Card {
-        Text("Belastung pro Woche", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        EText("Belastung pro Woche", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         Spacer(Modifier.height(10.dp))
         Box(Modifier.fillMaxWidth().height(150.dp)) {
             Canvas(Modifier.fillMaxSize().padding(bottom = 18.dp)) {
@@ -194,7 +194,7 @@ fun FormSection(store: Store, walks: List<Walk>, restHr: Int, maxHr: Int) {
             Tile("%+.0f %%".format(vsLast), "zur letzten Woche (hochgerechnet)", if (vsLast >= 0) GreenTint else YellowTint, if (vsLast >= 0) GreenDark else YellowDark, Modifier.weight(1f))
             Tile("%+.0f %%".format(if (avg6 > 0) ((now / daysIn * 7) / avg6 - 1) * 100 else 0.0), "zum 6-Wochen-Schnitt", BlueTint, BlueDark, Modifier.weight(1f))
         }
-        Text("Grüne Linie = Schnitt der letzten 6 Wochen. Mehr als sonst ist gut – erst bei sehr viel mehr warnt die App.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
+        EText("Grüne Linie = Schnitt der letzten 6 Wochen. Mehr als sonst ist gut – erst bei sehr viel mehr warnt die App.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
     }
 }
 

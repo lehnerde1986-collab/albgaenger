@@ -137,7 +137,7 @@ fun StepperField(
             RoundKey("−", Color.White, accent) { onChange((value - step).coerceIn(range)) }
             Pressable(onPad, Modifier.weight(1f)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("%,d".format(Locale.GERMANY, value), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
+                    EText("%,d".format(Locale.GERMANY, value), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
                     Text(unit, fontSize = 12.sp, color = Muted, maxLines = 1)
                 }
             }
@@ -164,7 +164,7 @@ private fun FlowChips(items: List<Int>, sel: Int, accent: Color, onPick: (Int) -
                     val on = v == sel
                     Pressable({ onPick(v) }, Modifier.weight(1f).gloss(if (on) accent else lerp(accent, Color.White, 0.85f), accent, radius = 999.dp, elevation = if (on) 3.dp else 1.dp)
                         .padding(vertical = 8.dp)) {
-                        Text("%,d".format(Locale.GERMANY, v), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        EText("%,d".format(Locale.GERMANY, v), fontSize = 14.sp, fontWeight = FontWeight.Bold,
                             color = if (on) Color.White else lerp(accent, Ink, 0.4f), maxLines = 1)
                     }
                 }
@@ -210,7 +210,7 @@ private fun PadButtons(accent: Color, ok: String, onCancel: () -> Unit, onOk: ()
         extra?.invoke()
         Spacer(Modifier.weight(1f))
         Pressable(onCancel, Modifier.gloss(Color(0xFFF1F3F4), Ink, radius = 999.dp, elevation = 1.dp).padding(horizontal = 18.dp, vertical = 12.dp)) {
-            Text("Abbrechen", fontWeight = FontWeight.Bold, color = Ink)
+            EText("Abbrechen", fontWeight = FontWeight.Bold, color = Ink)
         }
         Pressable(onOk, Modifier.gloss(accent, accent, radius = 999.dp).padding(horizontal = 22.dp, vertical = 12.dp)) {
             Text(ok, fontWeight = FontWeight.ExtraBold, color = Color.White)
@@ -308,7 +308,7 @@ fun TimePadDialog(title: String, hour: Int, minute: Int, accent: Color, onDismis
         Text(title, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Muted)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             (0..3).forEach { i ->
-                if (i == 2) Text(":", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(horizontal = 4.dp))
+                if (i == 2) EText(":", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(horizontal = 4.dp))
                 val cur = pos == i
                 Pressable({ pos = i }, Modifier.padding(horizontal = 3.dp).width(54.dp).height(68.dp)
                     .gloss(if (cur) Color.White else Color(0xFFF1F3F4), accent, radius = 16.dp, elevation = if (cur) 5.dp else 1.dp)

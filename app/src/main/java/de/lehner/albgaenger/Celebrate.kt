@@ -288,7 +288,7 @@ fun CelebrationOverlay(win: Win, progress: Progress, walks: List<Walk> = emptyLi
                 val base = when { win.repeat -> 1.5f; win.stamp -> 1.7f; else -> 1.25f }
                 if (!win.stamp) {
                     val a = ease((t - base) * 2.5f)
-                    Text("ERFOLG FREIGESCHALTET", color = Color(0xFFD4EC00), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp,
+                    EText("ERFOLG FREIGESCHALTET", color = Color(0xFFD4EC00), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp,
                         modifier = Modifier.graphicsLayer { alpha = a; translationY = (1 - a) * 60f })
                 }
                 Spacer(Modifier.height(10.dp))
@@ -316,7 +316,7 @@ fun CelebrationOverlay(win: Win, progress: Progress, walks: List<Walk> = emptyLi
                         .shadow(12.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp)).background(Color.White)
                         .clickable(enabled = bb > 0.3f) { onDone() }.padding(vertical = 18.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text("Weiter", color = Color(0xFF0B1A33), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) }
+                ) { EText("Weiter", color = Color(0xFF0B1A33), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) }
             }
         }
 
@@ -360,7 +360,7 @@ fun StampStars(n: Int, size: Dp = 13.dp, slide: Float = 1f, newest: Boolean = fa
                     },
             ) { drawStar(Color(0xFFD4EC00), Color(0xFFB87400)) }
         }
-        if (n > 5) Text("+${n - 5}", fontSize = (size.value * 0.9f).sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFB87400), modifier = Modifier.padding(start = 2.dp))
+        if (n > 5) EText("+${n - 5}", fontSize = (size.value * 0.9f).sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFB87400), modifier = Modifier.padding(start = 2.dp))
     }
 }
 
@@ -388,7 +388,7 @@ private fun StampPass(win: Win, progress: Progress, t: Float, onOrigin: (Offset)
             .shadow(18.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp)).background(Color(0xFFFBF7EE)).padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("STEMPELPASS SONNENBÜHL", color = Color(0xFF5B4A2E), fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, letterSpacing = 1.5.sp)
+        EText("STEMPELPASS SONNENBÜHL", color = Color(0xFF5B4A2E), fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, letterSpacing = 1.5.sp)
         Spacer(Modifier.height(4.dp))
         Places.pois.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
@@ -423,7 +423,7 @@ private fun StampPass(win: Win, progress: Progress, t: Float, onOrigin: (Offset)
                                 }
                                 StampDisc(p.name, p.kind, poiColor(p.kind), s, 8f, cl((t - 0.95f) * 4f) * 0.9f, sx, sy, at)
                             }
-                            if (hidden) Text("?", fontSize = 30.sp, color = Color(0xFFD9CFBD), fontWeight = FontWeight.ExtraBold)
+                            if (hidden) EText("?", fontSize = 30.sp, color = Color(0xFFD9CFBD), fontWeight = FontWeight.ExtraBold)
                         }
                         Text(if (hidden) "Geheimtipp" else p.name, fontSize = 12.sp, color = Color(0xFF8A7F6C), fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
                     }
@@ -505,7 +505,7 @@ fun LevelUpOverlay(level: Int, progress: Progress, walks: List<Walk>, onDone: ()
                     Modifier.fillMaxWidth().graphicsLayer { translationY = (1f - bt) * -500f }.shadow(12.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp))
                         .background(Brush.horizontalGradient(listOf(Color(0xFF00A396), Color(0xFF8E5CF7)))).padding(vertical = 15.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text("ACHTUNG · NEUES LEVEL", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, letterSpacing = 1.5.sp, maxLines = 1) }
+                ) { EText("ACHTUNG · NEUES LEVEL", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, letterSpacing = 1.5.sp, maxLines = 1) }
                 Spacer(Modifier.height(30.dp))
                 // Level-Abzeichen: Zahl zählt von der alten zur neuen Stufe hoch
                 val ms = back((t - 0.5f) * 1.8f)
@@ -528,15 +528,15 @@ fun LevelUpOverlay(level: Int, progress: Progress, walks: List<Walk>, onDone: ()
                     }
                     val pop = if (t in 1.1f..1.4f) 1f + 0.35f * sin((t - 1.1f) / 0.3f * PI.toFloat()) else 1f
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer { scaleX = pop; scaleY = pop }) {
-                        Text("LEVEL", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                        Text("$shown", color = Color.White, fontSize = 64.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 64.sp)
+                        EText("LEVEL", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                        EText("$shown", color = Color.White, fontSize = 64.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 64.sp)
                     }
                 }
                 Spacer(Modifier.height(20.dp))
                 val a1 = ease((t - 1.3f) * 2.5f)
-                Text("Du bist jetzt „${Points.levelName(level)}“", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
+                EText("Du bist jetzt „${Points.levelName(level)}“", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
                     modifier = Modifier.graphicsLayer { alpha = a1; translationY = (1 - a1) * 60f })
-                Text("${progress.points} Punkte insgesamt · alle 500 Punkte ein Level", color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp, textAlign = TextAlign.Center,
+                EText("${progress.points} Punkte insgesamt · alle 500 Punkte ein Level", color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 4.dp).graphicsLayer { alpha = a1 })
                 Spacer(Modifier.height(18.dp))
                 // Aufschlüsselung
@@ -544,7 +544,7 @@ fun LevelUpOverlay(level: Int, progress: Progress, walks: List<Walk>, onDone: ()
                 Column(
                     Modifier.fillMaxWidth().graphicsLayer { alpha = a2; translationY = (1 - a2) * 200f }.clip(RoundedCornerShape(24.dp)).background(Color.White).padding(18.dp),
                 ) {
-                    Text("So kamen deine Punkte zusammen", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                    EText("So kamen deine Punkte zusammen", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                     Spacer(Modifier.height(10.dp))
                     val rows = listOf(
                         Triple("🚶 Spaziergänge & Läufe", progress.walkPointsAll, Color(0xFF00A396)),
@@ -561,26 +561,26 @@ fun LevelUpOverlay(level: Int, progress: Progress, walks: List<Walk>, onDone: ()
                             Box(Modifier.weight(1f).height(12.dp)) {
                                 Box(Modifier.fillMaxWidth((v.toFloat() / mx * g).coerceIn(0.02f, 1f)).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(col))
                             }
-                            Text("${(v * g).toInt()}", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.width(56.dp), textAlign = TextAlign.End)
+                            EText("${(v * g).toInt()}", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.width(56.dp), textAlign = TextAlign.End)
                         }
                     }
-                    Text("Spaziergang 10 Punkte pro km, Joggen 15, ab dem 7. km +5 extra. Stempel je 150. Bronze, Silber … geben Bonus.",
+                    EText("Spaziergang 10 Punkte pro km, Joggen 15, ab dem 7. km +5 extra. Stempel je 150. Bronze, Silber … geben Bonus.",
                         fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
                     // Zuletzt dazu
                     val recent = walks.filter { it.km > 0 }.sortedByDescending { it.start }.take(3)
                     if (recent.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
-                        Text("Zuletzt dazugekommen", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                        EText("Zuletzt dazugekommen", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                         recent.forEach { w ->
                             Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                                 Text(Instant.ofEpochMilli(w.start).atZone(ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("EE d.M.", Locale.GERMANY)) +
                                     " · %.1f km".format(Locale.GERMANY, w.km) + (if (w.running) " gejoggt" else ""), fontSize = 14.sp, color = Ink, modifier = Modifier.weight(1f))
-                                Text("+${Points.forWalk(w)}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00756C))
+                                EText("+${Points.forWalk(w)}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00756C))
                             }
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    Text("Bis Level ${level + 1}: noch ${500 - progress.points % 500} Punkte – ca. ${Points.kmToNext(progress.points)} km",
+                    EText("Bis Level ${level + 1}: noch ${500 - progress.points % 500} Punkte – ca. ${Points.kmToNext(progress.points)} km",
                         fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00756C))
                 }
                 Spacer(Modifier.height(22.dp))
@@ -590,7 +590,7 @@ fun LevelUpOverlay(level: Int, progress: Progress, walks: List<Walk>, onDone: ()
                         .shadow(12.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp)).background(Color.White)
                         .clickable(enabled = bb > 0.3f) { onDone() }.padding(vertical = 18.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text("Weiter", color = Color(0xFF0B1A33), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) }
+                ) { EText("Weiter", color = Color(0xFF0B1A33), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) }
             }
         }
         if (origin.isSpecified) Canvas(Modifier.fillMaxSize()) {

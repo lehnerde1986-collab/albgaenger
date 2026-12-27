@@ -106,8 +106,8 @@ fun TodayTab(store: Store, progress: Progress, onWalk: () -> Unit, onSleep: () -
                     .border(1.5.dp, Color(0xFFCDEFEA), RoundedCornerShape(32.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("💡", fontSize = 20.sp)
-                    Text("  Vorschlag für heute", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                    EText("💡", fontSize = 20.sp)
+                    EText("  Vorschlag für heute", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                 }
                 Text(sug.text, fontSize = 15.sp, color = Ink, modifier = Modifier.padding(vertical = 10.dp))
                 if (sug.exercises.isNotEmpty()) BigButton(if (!Training.tested(c)) "▶  Einstufungstest starten" else "▶  Training starten", Color(0xFF00A396)) {
@@ -143,7 +143,7 @@ fun TrainingTab(store: Store) {
             val mon = LocalDate.now().with(DayOfWeek.MONDAY)
             val week = trained.count { it >= mon }
             val lastWeek = trained.count { it >= mon.minusDays(7) && it < mon }
-            OverviewCard("Training", "💪", Color(0xFF8E44FF), trailing = { if (form != null) Text("Form ${form.score}", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+            OverviewCard("Training", "💪", Color(0xFF8E44FF), trailing = { if (form != null) EText("Form ${form.score}", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
                 modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(formColor(form)).padding(horizontal = 11.dp, vertical = 6.dp)) }) {
                 // T3: ein Satz, was heute dran ist
                 val trainedToday = LocalDate.now() in trained
@@ -190,29 +190,29 @@ fun TrainingTab(store: Store) {
             Training.exercises.firstOrNull { sel == "ex_${it.id}" }?.let { e -> ExerciseCard(e) { tick++ } }
             if (sel == "week" || sel == "hist") Unit
             if (!Training.tested(c)) Card(Color(0xFFFFF6DC)) {
-                Text("🎯  Einstufungstest", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-                Text("Einmal pro Übung so viele saubere Wiederholungen wie möglich (beim Plank so lange wie möglich). Danach weiß die App, auf welcher Stufe du startest. Dauert etwa 6 Minuten.",
+                EText("🎯  Einstufungstest", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                EText("Einmal pro Übung so viele saubere Wiederholungen wie möglich (beim Plank so lange wie möglich). Danach weiß die App, auf welcher Stufe du startest. Dauert etwa 6 Minuten.",
                     fontSize = 14.sp, color = Ink, modifier = Modifier.padding(vertical = 8.dp))
                 BigButton("▶  Test starten", Color(0xFF8E44FF)) { TrainingRun.start(Training.exercises.map { it.id }, test = true) }
             }
-            if (Training.tested(c)) Text("Einstufungstest wiederholen", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = BlueDark,
+            if (Training.tested(c)) EText("Einstufungstest wiederholen", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = BlueDark,
                 modifier = Modifier.clickable { TrainingRun.start(Training.exercises.map { it.id }, test = true) }.padding(4.dp))
             if ((sel == "hist" || sel == "week") && sessions.any { !it.test }) {
-                Text("Letzte Trainings", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 6.dp))
+                EText("Letzte Trainings", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 6.dp))
                 sessions.filter { !it.test }.takeLast(6).reversed().forEach { s ->
                     Card {
                         val d = Instant.ofEpochMilli(s.start).atZone(ZoneId.systemDefault())
                         Text(d.format(DateTimeFormatter.ofPattern("EEEE, d. MMM · HH:mm", Locale.GERMANY)), fontSize = 13.sp, color = Muted)
                         s.results.forEach { r ->
                             val e = Training.ex(r.exercise)
-                            Text("${e.icon} ${e.name} · ${e.levels[r.level].name}: " + r.values.joinToString(" / ") { if (e.timed) "$it s" else "$it" } + if (r.success) "  ✓" else "",
+                            EText("${e.icon} ${e.name} · ${e.levels[r.level].name}: " + r.values.joinToString(" / ") { if (e.timed) "$it s" else "$it" } + if (r.success) "  ✓" else "",
                                 fontSize = 14.sp, color = Ink, modifier = Modifier.padding(top = 3.dp))
                         }
-                        s.levelUps.forEach { Text("🎉 Neue Stufe – $it", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = GreenDark, modifier = Modifier.padding(top = 3.dp)) }
+                        s.levelUps.forEach { EText("🎉 Neue Stufe – $it", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = GreenDark, modifier = Modifier.padding(top = 3.dp)) }
                     }
                 }
             }
-            Text("Bei Schmerzen in Gelenken oder Rücken aufhören und eine Stufe leichter machen.", fontSize = 12.sp, color = Muted)
+            EText("Bei Schmerzen in Gelenken oder Rücken aufhören und eine Stufe leichter machen.", fontSize = 12.sp, color = Muted)
         }
     }
 }
@@ -226,13 +226,13 @@ private fun ExerciseCard(e: Training.Exercise, onChange: () -> Unit) {
     LaunchedEffect(TrainingRun.tick) { lvl = Training.level(c, e.id) }
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(col.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) { Text(e.icon, fontSize = 24.sp) }
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(col.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) { EText(e.icon, fontSize = 24.sp) }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(e.name, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-                Text("Stufe ${lvl + 1} von ${e.levels.size} · ${e.levels[lvl].name}", fontSize = 13.sp, color = Muted)
+                EText("Stufe ${lvl + 1} von ${e.levels.size} · ${e.levels[lvl].name}", fontSize = 13.sp, color = Muted)
             }
-            Text("${Training.SETS} × ${e.levels[lvl].target}${if (e.timed) " s" else ""}", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.lerp(col, Ink, 0.15f))
+            EText("${Training.SETS} × ${e.levels[lvl].target}${if (e.timed) " s" else ""}", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.lerp(col, Ink, 0.15f))
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             e.levels.indices.forEach { i -> Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(8.dp)).background(if (i <= lvl) col else Track)) }
@@ -240,9 +240,9 @@ private fun ExerciseCard(e: Training.Exercise, onChange: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (lvl == e.levels.size - 1) "Höchste Stufe erreicht 💪" else if (ok == 1) "Noch 1 gutes Training bis zur nächsten Stufe" else "Noch 2 gute Trainings bis zur nächsten Stufe",
                 fontSize = 12.sp, color = Muted, modifier = Modifier.weight(1f))
-            if (lvl > 0) Text("‹ leichter", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = BlueDark,
+            if (lvl > 0) EText("‹ leichter", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = BlueDark,
                 modifier = Modifier.clickable { Training.setLevel(c, e.id, lvl - 1); lvl--; onChange() }.padding(horizontal = 6.dp, vertical = 4.dp))
-            if (lvl < e.levels.size - 1) Text("schwerer ›", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = BlueDark,
+            if (lvl < e.levels.size - 1) EText("schwerer ›", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = BlueDark,
                 modifier = Modifier.clickable { Training.setLevel(c, e.id, lvl + 1); lvl++; onChange() }.padding(horizontal = 6.dp, vertical = 4.dp))
         }
         Text(e.levels[lvl].tip, fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
@@ -328,7 +328,7 @@ fun TrainingRunner(store: Store) {
             Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 // Kopf
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("✕", fontSize = 22.sp, color = Muted, modifier = Modifier.clickable { if (phase == Phase.DONE) TrainingRun.open = false else confirmQuit = true }.padding(8.dp))
+                    EText("✕", fontSize = 22.sp, color = Muted, modifier = Modifier.clickable { if (phase == Phase.DONE) TrainingRun.open = false else confirmQuit = true }.padding(8.dp))
                     Text(if (phase == Phase.DONE) "Geschafft" else (if (test) "Test · " else "") + "${e.name} · Satz ${setNo + 1} von $sets",
                         fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
                     Spacer(Modifier.width(38.dp))
@@ -340,15 +340,15 @@ fun TrainingRunner(store: Store) {
                     Phase.COUNT -> {
                         Figure(e.id, lvl, Modifier.fillMaxWidth().height(220.dp))
                         Text(e.levels[lvl].name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Muted, modifier = Modifier.padding(top = 14.dp))
-                        Text("$count", fontSize = 120.sp, fontWeight = FontWeight.ExtraBold, color = Color(e.color))
-                        Text("Gleich geht's los …", fontSize = 16.sp, color = Muted)
+                        EText("$count", fontSize = 120.sp, fontWeight = FontWeight.ExtraBold, color = Color(e.color))
+                        EText("Gleich geht's los …", fontSize = 16.sp, color = Muted)
                         Text(e.levels[lvl].tip, fontSize = 14.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
                     }
                     Phase.WORK -> {
                         Figure(e.id, lvl, Modifier.fillMaxWidth().height(220.dp))
                         Text((if (test) "Teststufe · " else "Stufe ${lvl + 1} · ") + e.levels[lvl].name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Muted, modifier = Modifier.padding(top = 14.dp))
                         if (!e.timed) {
-                            Text("$reps", fontSize = 120.sp, fontWeight = FontWeight.ExtraBold, color = Color(e.color),
+                            EText("$reps", fontSize = 120.sp, fontWeight = FontWeight.ExtraBold, color = Color(e.color),
                                 modifier = Modifier.clickable(remember { MutableInteractionSource() }, null) { reps++; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) })
                             Text(if (test) "so viele wie sauber gehen" else "von $target Wiederholungen · Zahl antippen zum Zählen", fontSize = 15.sp, color = Muted)
                             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 16.dp)) {
@@ -372,21 +372,21 @@ fun TrainingRunner(store: Store) {
                         Text(e.levels[lvl].tip, fontSize = 13.sp, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
                     }
                     Phase.PAUSE -> {
-                        Text("PAUSE", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Muted, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 20.dp))
+                        EText("PAUSE", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Muted, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 20.dp))
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(top = 14.dp)) {
                             RingTimer(pause / (if (test) 45f else Training.PAUSE_S.toFloat()), Color(0xFF00C2A8))
-                            Text("%d:%02d".format(pause / 60, pause % 60), fontSize = 58.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                            EText("%d:%02d".format(pause / 60, pause % 60), fontSize = 58.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                         }
                         val (nId, nSet) = steps[idx + 1]
                         val ne = Training.ex(nId); val nl = levels[nId] ?: 0
-                        Text("Als Nächstes: ${ne.name}" + (if (test) "" else " · Satz ${nSet + 1} · ${ne.levels[nl].target}${if (ne.timed) " s" else " ×"}"),
+                        EText("Als Nächstes: ${ne.name}" + (if (test) "" else " · Satz ${nSet + 1} · ${ne.levels[nl].target}${if (ne.timed) " s" else " ×"}"),
                             fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(top = 14.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 16.dp)) {
                             Pressable({ pause += 15 }, Modifier.gloss(Color(0xFFF1F3F4), Ink, radius = 999.dp)) {
-                                Text("+15 s", fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                                EText("+15 s", fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
                             }
                             Pressable({ next() }, Modifier.gloss(Color(0xFF00A396), Color(0xFF00A396), radius = 999.dp)) {
-                                Text("Weiter", fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.padding(horizontal = 26.dp, vertical = 12.dp))
+                                EText("Weiter", fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.padding(horizontal = 26.dp, vertical = 12.dp))
                             }
                         }
                     }
@@ -396,14 +396,14 @@ fun TrainingRunner(store: Store) {
         }
     }
     if (confirmQuit) PadSheet({ confirmQuit = false }) {
-        Text("Training abbrechen?", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-        Text("Bisher geschaffte Sätze werden nicht gespeichert.", fontSize = 14.sp, color = Muted)
+        EText("Training abbrechen?", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        EText("Bisher geschaffte Sätze werden nicht gespeichert.", fontSize = 14.sp, color = Muted)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pressable({ confirmQuit = false }, Modifier.weight(1f).gloss(Color(0xFFF1F3F4), Ink, radius = 999.dp)) {
-                Text("Weitermachen", fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(vertical = 14.dp))
+                EText("Weitermachen", fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(vertical = 14.dp))
             }
             Pressable({ confirmQuit = false; TrainingRun.open = false }, Modifier.weight(1f).gloss(Red, Red, radius = 999.dp)) {
-                Text("Abbrechen", fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.padding(vertical = 14.dp))
+                EText("Abbrechen", fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.padding(vertical = 14.dp))
             }
         }
     }
@@ -413,22 +413,22 @@ fun TrainingRunner(store: Store) {
 private fun Summary(test: Boolean, ids: List<String>, levels: Map<String, Int>, steps: List<Pair<String, Int>>, values: List<Int>, ups: List<String>, started: Long) {
     val c = LocalContext.current
     val mins = ((System.currentTimeMillis() - started) / 60000).coerceAtLeast(1)
-    Text("🎉", fontSize = 64.sp, modifier = Modifier.padding(top = 20.dp))
+    EText("🎉", fontSize = 64.sp, modifier = Modifier.padding(top = 20.dp))
     Text(if (test) "Test geschafft!" else "Training geschafft!", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
     Spacer(Modifier.height(14.dp))
     if (test) {
         ids.forEach { id ->
             val e = Training.ex(id); val l = Training.level(c, id)
             Card(Color(0xFFF6F7F9)) {
-                Text("${e.icon}  ${e.name}", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-                Text("Du startest mit Stufe ${l + 1}: ${e.levels[l].name} · ${Training.SETS} × ${e.levels[l].target}${if (e.timed) " s" else ""}", fontSize = 14.sp, color = Ink)
+                EText("${e.icon}  ${e.name}", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                EText("Du startest mit Stufe ${l + 1}: ${e.levels[l].name} · ${Training.SETS} × ${e.levels[l].target}${if (e.timed) " s" else ""}", fontSize = 14.sp, color = Ink)
             }
             Spacer(Modifier.height(8.dp))
         }
     } else {
         if (ups.isNotEmpty()) Card(Color(0xFFFFF2C8)) {
-            Text("Neue Stufe!", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-            ups.forEach { Text("⬆️  $it", fontSize = 15.sp, color = Ink, modifier = Modifier.padding(top = 3.dp)) }
+            EText("Neue Stufe!", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            ups.forEach { EText("⬆️  $it", fontSize = 15.sp, color = Ink, modifier = Modifier.padding(top = 3.dp)) }
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -441,7 +441,7 @@ private fun Summary(test: Boolean, ids: List<String>, levels: Map<String, Int>, 
             val e = Training.ex(id); val l = levels[id] ?: 0
             val v = steps.indices.filter { steps[it].first == id }.map { values.getOrElse(it) { 0 } }
             val ok = v.all { it >= e.levels[l].target }
-            Text("${e.icon} ${e.name}: " + v.joinToString(" / ") { if (e.timed) "$it s" else "$it" } + if (ok) "  ✓ alle geschafft" else "",
+            EText("${e.icon} ${e.name}: " + v.joinToString(" / ") { if (e.timed) "$it s" else "$it" } + if (ok) "  ✓ alle geschafft" else "",
                 fontSize = 15.sp, color = Ink, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp))
         }
     }
@@ -665,11 +665,11 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Purple).clickable { pickTitle = true }.padding(horizontal = 12.dp, vertical = 6.dp))
-            Text("Level $level ›", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = InkDark, maxLines = 1,
+            EText("Level $level ›", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = InkDark, maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { Haptics.tick(c); MetricNav.level = true }.padding(horizontal = 12.dp, vertical = 6.dp))
             Row(Modifier.clip(RoundedCornerShape(99.dp)).background(InkDark)
                 .clickable { Haptics.tick(c); toggle("streak") }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                LineIcon("flame", Color(0xFFFFB36B), 15.dp); Text(" $streak Tage", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFFB36B), maxLines = 1)
+                LineIcon("flame", Color(0xFFFFB36B), 15.dp); EText(" $streak Tage", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFFB36B), maxLines = 1)
             }
         }
         if (pickTitle) TitleDialog(store, walks, progress) { pickTitle = false }
@@ -703,7 +703,7 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
         }
         // Feiern: HRV mehrere Nächte über normal
         val hs = remember(Hrv.data) { Hrv.streakAbove() }
-        if (big.key == "hrv" && hs >= 3) Text("Deine HRV ist seit $hs Nächten über normal – dein Körper steckt das Training gerade richtig gut weg.",
+        if (big.key == "hrv" && hs >= 3) EText("Deine HRV ist seit $hs Nächten über normal – dein Körper steckt das Training gerade richtig gut weg.",
             fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, lineHeight = 19.sp,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFDDF5E2))
                 .border(1.dp, Good, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp))
@@ -717,12 +717,12 @@ fun BentoBig(cell: Cell, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier.clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.08f))
         .border(1.dp, cell.col.copy(alpha = 0.5f), RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${cell.icon} ${cell.name}", fontSize = 13.sp, color = Color(0xFFB9B3E6), modifier = Modifier.weight(1f), maxLines = 1)
-            Text("›", fontSize = 14.sp, color = Color(0xFFB9B3E6))
+            EText("${cell.icon} ${cell.name}", fontSize = 13.sp, color = Color(0xFFB9B3E6), modifier = Modifier.weight(1f), maxLines = 1)
+            EText("›", fontSize = 14.sp, color = Color(0xFFB9B3E6))
         }
         Row(verticalAlignment = Alignment.Bottom) {
             Text(cell.value, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, color = cell.col, maxLines = 1)
-            if (cell.unit.isNotEmpty()) Text(" ${cell.unit}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB9B3E6), modifier = Modifier.padding(bottom = 6.dp))
+            if (cell.unit.isNotEmpty()) EText(" ${cell.unit}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB9B3E6), modifier = Modifier.padding(bottom = 6.dp))
         }
         Spacer(Modifier.weight(1f))
         cell.progress?.let { p ->
@@ -746,14 +746,14 @@ fun BentoSmall(cell: Cell, modifier: Modifier, onClick: () -> Unit) {
                 val beat by androidx.compose.animation.core.rememberInfiniteTransition(label = "hb").animateFloat(1f, 1.35f,
                     androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween((60_000 / (cell.value.toIntOrNull() ?: 70).coerceIn(40, 200)) / 2),
                         androidx.compose.animation.core.RepeatMode.Reverse), label = "b")
-                Text(cell.icon, fontSize = 11.sp, modifier = Modifier.graphicsLayer { scaleX = beat; scaleY = beat })
-                Text(" ${cell.name}", fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1)
-                Text(" ● LIVE", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Neon, maxLines = 1)
-            } else Text("${cell.icon} ${cell.name}", fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1)
+                EText(cell.icon, fontSize = 11.sp, modifier = Modifier.graphicsLayer { scaleX = beat; scaleY = beat })
+                EText(" ${cell.name}", fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1)
+                EText(" ● LIVE", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Neon, maxLines = 1)
+            } else EText("${cell.icon} ${cell.name}", fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1)
         }
         Row(verticalAlignment = Alignment.Bottom) {
             Text(cell.value, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = cell.col, maxLines = 1)
-            if (cell.unit.isNotEmpty() && cell.unit.length <= 3 && !cell.live) Text(" ${cell.unit}", fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1, modifier = Modifier.padding(bottom = 2.dp))
+            if (cell.unit.isNotEmpty() && cell.unit.length <= 3 && !cell.live) EText(" ${cell.unit}", fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1, modifier = Modifier.padding(bottom = 2.dp))
         }
     }
 }

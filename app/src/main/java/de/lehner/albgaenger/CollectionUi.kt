@@ -162,7 +162,7 @@ fun CollectionSections(store: Store, walks: List<Walk>) {
         }
     }
     val rest = groups.filter { it !in visited }
-    if (rest.isNotEmpty()) Text("Noch offen: " + rest.joinToString(", ") { it.name }, fontSize = 13.sp, color = Muted, lineHeight = 18.sp)
+    if (rest.isNotEmpty()) EText("Noch offen: " + rest.joinToString(", ") { it.name }, fontSize = 13.sp, color = Muted, lineHeight = 18.sp)
 
     // Wetter
     val wx = remember(walks, t) { Weather.states(c, walks) }
@@ -182,8 +182,8 @@ fun TitleDialog(store: Store, walks: List<Walk>, progress: Progress, onDone: () 
     val list = remember(walks, Collection.tick) { Titles.all(store, walks, progress) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDone) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(CardBg).padding(18.dp)) {
-            Text("Dein Titel", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-            Text("Steht unter deinem Namen auf der Startseite.", fontSize = 13.sp, color = Muted)
+            EText("Dein Titel", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            EText("Steht unter deinem Namen auf der Startseite.", fontSize = 13.sp, color = Muted)
             Spacer(Modifier.height(10.dp))
             Column(Modifier.verticalScroll(rememberScrollState()).weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 list.forEach { tt ->
@@ -226,14 +226,14 @@ fun StrollerBackfill(store: Store, walks: List<Walk>, onDone: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Ground)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = edge())) {
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("‹", fontSize = 30.sp, color = Ink, modifier = Modifier.clickable { onDone() }.padding(end = 12.dp))
-                Text("Kinderwagen nachtragen", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                EText("‹", fontSize = 30.sp, color = Ink, modifier = Modifier.clickable { onDone() }.padding(end = 12.dp))
+                EText("Kinderwagen nachtragen", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             }
-            Text("Ich habe die langsameren Spaziergänge vorgehakt, bis es ungefähr ein Viertel deiner Strecke ist. Tipp an, was nicht stimmt.",
+            EText("Ich habe die langsameren Spaziergänge vorgehakt, bis es ungefähr ein Viertel deiner Strecke ist. Tipp an, was nicht stimmt.",
                 fontSize = 14.sp, color = Muted)
             Spacer(Modifier.height(10.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (open.isEmpty()) Text("Alle Touren sind schon eingetragen. 👍", fontSize = 15.sp, color = Ink)
+                if (open.isEmpty()) EText("Alle Touren sind schon eingetragen. 👍", fontSize = 15.sp, color = Ink)
                 open.forEach { w ->
                     val on = ticked[w.id] == true
                     Row(
@@ -242,12 +242,12 @@ fun StrollerBackfill(store: Store, walks: List<Walk>, onDone: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.size(26.dp).clip(CircleShape).background(if (on) Color(0xFFFF4FB0) else Track), contentAlignment = Alignment.Center) {
-                            if (on) Text("✓", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                            if (on) EText("✓", color = Color.White, fontWeight = FontWeight.ExtraBold)
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(Instant.ofEpochMilli(w.start).atZone(ZoneId.systemDefault()).format(fmt), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
-                            Text("%.1f km · %d:%02d min/km".format(Locale.GERMANY, w.km, w.pace.toInt(), ((w.pace % 1) * 60).toInt()), fontSize = 13.sp, color = Muted)
+                            EText("%.1f km · %d:%02d min/km".format(Locale.GERMANY, w.km, w.pace.toInt(), ((w.pace % 1) * 60).toInt()), fontSize = 13.sp, color = Muted)
                         }
                         Text(if (on) "👶 mit" else "ohne", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (on) Color(0xFFC2187A) else Muted)
                     }

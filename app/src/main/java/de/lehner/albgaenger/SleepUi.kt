@@ -58,8 +58,8 @@ fun ScoreRing(score: Int, size: androidx.compose.ui.unit.Dp, stroke: androidx.co
             drawArc(SleepInk, -90f, 360f * score / 100f * p, false, Offset(s / 2, s / 2), Size(r * 2, r * 2), style = Stroke(s, cap = StrokeCap.Round))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("${(score * p).toInt()}", fontSize = (size.value * 0.27f).sp, fontWeight = FontWeight.ExtraBold, color = SleepInk)
-            if (size >= 100.dp) Text("Schlafwert", fontSize = 11.sp, color = Muted)
+            EText("${(score * p).toInt()}", fontSize = (size.value * 0.27f).sp, fontWeight = FontWeight.ExtraBold, color = SleepInk)
+            if (size >= 100.dp) EText("Schlafwert", fontSize = 11.sp, color = Muted)
         }
     }
 }
@@ -95,7 +95,7 @@ fun SleepPage(store: Store, date: LocalDate?, connect: () -> Unit, onBack: () ->
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                Pressable(onBack, Modifier.size(44.dp).gloss(Color.White, Ink, radius = 22.dp)) { Text("‹", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink) }
+                Pressable(onBack, Modifier.size(44.dp).gloss(Color.White, Ink, radius = 22.dp)) { EText("‹", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink) }
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(if (date == null || date == LocalDate.now()) "Schlaf letzte Nacht" else "Schlaf", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
@@ -105,8 +105,8 @@ fun SleepPage(store: Store, date: LocalDate?, connect: () -> Unit, onBack: () ->
             }
             if (night == null) {
                 Card {
-                    Text("Keine Schlafdaten gefunden.", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
-                    Text("Samsung Health gibt den Schlaf nur weiter, wenn die Uhr nachts getragen wird und die App die Erlaubnis hat.", fontSize = 14.sp, color = Muted)
+                    EText("Keine Schlafdaten gefunden.", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
+                    EText("Samsung Health gibt den Schlaf nur weiter, wenn die Uhr nachts getragen wird und die App die Erlaubnis hat.", fontSize = 14.sp, color = Muted)
                     Spacer(Modifier.height(8.dp)); PrimaryButton("Schlaf freigeben", connect)
                 }
                 return@Column
@@ -118,16 +118,16 @@ fun SleepPage(store: Store, date: LocalDate?, connect: () -> Unit, onBack: () ->
                     Spacer(Modifier.width(16.dp))
                     Column {
                         Text(hhmm(night.asleep), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = SleepInk)
-                        Text("geschlafen · Ziel ${hhmm(Sleep.GOAL_MIN)}–${hhmm(Sleep.GOAL_MAX)}", fontSize = 13.sp, color = Muted)
+                        EText("geschlafen · Ziel ${hhmm(Sleep.GOAL_MIN)}–${hhmm(Sleep.GOAL_MAX)}", fontSize = 13.sp, color = Muted)
                         Text(Sleep.scoreText(sc), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = SleepInk, modifier = Modifier.padding(top = 2.dp))
                         Spacer(Modifier.height(6.dp))
-                        Text("${clock(night.start)} eingeschlafen", fontSize = 14.sp, color = Ink)
-                        Text("${clock(night.end)} aufgewacht", fontSize = 14.sp, color = Ink)
+                        EText("${clock(night.start)} eingeschlafen", fontSize = 14.sp, color = Ink)
+                        EText("${clock(night.end)} aufgewacht", fontSize = 14.sp, color = Ink)
                     }
                 }
             }
             if (night.hasStages) Card {
-                Text("Schlafphasen", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                EText("Schlafphasen", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                 Spacer(Modifier.height(8.dp))
                 if (stages.isNotEmpty()) {
                     val lanes = listOf("Wach", "REM", "Leicht", "Tief")
@@ -180,12 +180,12 @@ fun SleepPage(store: Store, date: LocalDate?, connect: () -> Unit, onBack: () ->
                 }
                 if (!oxyOk) {
                     Spacer(Modifier.height(8.dp))
-                    Text("Für den Sauerstoffwert braucht die App noch die Erlaubnis.", fontSize = 13.sp, color = Muted)
+                    EText("Für den Sauerstoffwert braucht die App noch die Erlaubnis.", fontSize = 13.sp, color = Muted)
                     Spacer(Modifier.height(6.dp)); PrimaryButton("Sauerstoff freigeben", connect)
-                } else if (oxy == null) Text("Sauerstoff: die Uhr hat in dieser Nacht keinen Wert geschickt.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
+                } else if (oxy == null) EText("Sauerstoff: die Uhr hat in dieser Nacht keinen Wert geschickt.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
             }
             if (hr.size > 5) Card {
-                Text("Puls in der Nacht", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                EText("Puls in der Nacht", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
                 Spacer(Modifier.height(8.dp))
                 val k = (hr.size / 120 + 1)
                 TimeChart(hr.chunked(k).map { ch -> ch[ch.size / 2].first to ch.map { it.second }.average() }, Color(0xFFE8336A), night.start, night.end)
@@ -203,10 +203,10 @@ fun SleepStats(onNight: (LocalDate) -> Unit, connect: () -> Unit) {
     LaunchedEffect(Unit) { if (Sleep.refresh(c, Store(c))) tick++ }
     val all = remember(tick) { Sleep.nights(c) }
     val today = LocalDate.now()
-    Text("Schlaf", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
+    EText("Schlaf", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.padding(top = 8.dp))
     if (all.isEmpty()) {
         Card {
-            Text("Noch keine Schlafdaten. Samsung Health gibt sie weiter, wenn die Uhr nachts getragen wird und die App die Erlaubnis hat.", fontSize = 14.sp, color = Muted)
+            EText("Noch keine Schlafdaten. Samsung Health gibt sie weiter, wenn die Uhr nachts getragen wird und die App die Erlaubnis hat.", fontSize = 14.sp, color = Muted)
             Spacer(Modifier.height(8.dp)); PrimaryButton("Schlaf freigeben", connect)
         }
         return
@@ -222,26 +222,26 @@ fun SleepStats(onNight: (LocalDate) -> Unit, connect: () -> Unit) {
     // Serie
     val streak = Sleep.streak(all)
     Card {
-        Text("🌙 Schlaf-Serie", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        EText("🌙 Schlaf-Serie", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (i in 0 until 7) {
                 val on = i < streak.coerceAtMost(7)
                 val g = anim(100 + i * 90, 500)
                 Box(Modifier.weight(1f).height(38.dp).graphicsLayer { scaleX = if (on) g else 1f; scaleY = if (on) g else 1f }.clip(RoundedCornerShape(12.dp))
-                    .background(if (on) SleepInk else Track), contentAlignment = Alignment.Center) { if (on) Text("🌙", fontSize = 16.sp) }
+                    .background(if (on) SleepInk else Track), contentAlignment = Alignment.Center) { if (on) EText("🌙", fontSize = 16.sp) }
             }
         }
         Spacer(Modifier.height(8.dp))
         Text(if (streak > 0) "$streak ${if (streak == 1) "Nacht" else "Nächte"} am Stück im Ziel (${hhmm(Sleep.GOAL_MIN)}–${hhmm(Sleep.GOAL_MAX)})" else "Noch keine Serie – Ziel: ${hhmm(Sleep.GOAL_MIN)} bis ${hhmm(Sleep.GOAL_MAX)}",
             fontSize = 15.sp, color = Ink)
-        Text("Ab der 3. Nacht am Stück gibt es pro Nacht +${Sleep.STREAK_POINTS} Punkte.", fontSize = 12.sp, color = Muted)
+        EText("Ab der 3. Nacht am Stück gibt es pro Nacht +${Sleep.STREAK_POINTS} Punkte.", fontSize = 12.sp, color = Muted)
     }
     // Dauer pro Nacht
     var mode by remember { mutableIntStateOf(0) }
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Schlafdauer", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
+            EText("Schlafdauer", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
             listOf("Woche", "Monat").forEachIndexed { i, n ->
                 Text(n, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (mode == i) Color.White else Ink,
                     modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(999.dp)).background(if (mode == i) Ink else Track).clickable { mode = i }.padding(horizontal = 12.dp, vertical = 7.dp))
@@ -274,12 +274,12 @@ fun SleepStats(onNight: (LocalDate) -> Unit, connect: () -> Unit) {
             days.forEach { d -> Text(d.format(DateTimeFormatter.ofPattern("EE", Locale.GERMANY)).take(2), fontSize = 12.sp, color = if (d == today) Ink else Muted,
                 modifier = Modifier.weight(1f), textAlign = TextAlign.Center) }
         }
-        Text("Grünes Band = Ziel ${hhmm(Sleep.GOAL_MIN)}–${hhmm(Sleep.GOAL_MAX)} · Balken antippen für die Nacht", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
+        EText("Grünes Band = Ziel ${hhmm(Sleep.GOAL_MIN)}–${hhmm(Sleep.GOAL_MAX)} · Balken antippen für die Nacht", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
     }
     // Schlafenszeiten
     val last14 = all.filter { it.date > today.minusDays(14) }
     if (last14.size >= 2) Card {
-        Text("Schlafenszeiten · ${last14.size} Nächte", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        EText("Schlafenszeiten · ${last14.size} Nächte", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         Spacer(Modifier.height(8.dp))
         val g = anim(150, 900)
         Canvas(Modifier.fillMaxWidth().height((last14.size * 12 + 6).dp)) {
@@ -292,13 +292,13 @@ fun SleepStats(onNight: (LocalDate) -> Unit, connect: () -> Unit) {
             }
         }
         Row(Modifier.fillMaxWidth()) { listOf("20 Uhr", "0 Uhr", "4 Uhr", "8 Uhr", "12 Uhr").forEach { Text(it, fontSize = 11.sp, color = Muted, modifier = Modifier.weight(1f)) } }
-        Text("Je gerader die Balken untereinander, desto regelmäßiger.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
+        EText("Je gerader die Balken untereinander, desto regelmäßiger.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
     }
     // Trend Tiefschlaf / REM
     val now30 = all.filter { it.hasStages && it.date > today.minusDays(30) }
     val prev30 = all.filter { it.hasStages && it.date <= today.minusDays(30) && it.date > today.minusDays(60) }
     if (now30.size >= 3) Card {
-        Text("Tiefschlaf & REM · Trend", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        EText("Tiefschlaf & REM · Trend", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         Spacer(Modifier.height(6.dp))
         listOf(Triple("Tiefschlaf", { n: Night -> n.deep }, CDeep), Triple("REM", { n: Night -> n.rem }, CRem)).forEach { (name, f, col) ->
             val v = now30.map(f).average().toInt(); val p = if (prev30.size >= 3) prev30.map(f).average().toInt() else -1
@@ -309,6 +309,6 @@ fun SleepStats(onNight: (LocalDate) -> Unit, connect: () -> Unit) {
                 Text(when { p < 0 -> ""; v > p + 5 -> "▲"; v < p - 5 -> "▼"; else -> "●" }, color = when { p < 0 -> Muted; v > p + 5 -> GreenDark; v < p - 5 -> Red; else -> Muted }, fontWeight = FontWeight.ExtraBold)
             }
         }
-        Text("Ø letzte 30 Nächte im Vergleich zu den 30 davor.", fontSize = 12.sp, color = Muted)
+        EText("Ø letzte 30 Nächte im Vergleich zu den 30 davor.", fontSize = 12.sp, color = Muted)
     }
 }

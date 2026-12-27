@@ -124,7 +124,7 @@ fun InfoBoard(store: Store, walks: List<Walk>, progress: Progress) {
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(focus.action, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
                         modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { Haptics.tick(c); focus.onAction() }.padding(horizontal = 12.dp, vertical = 7.dp))
-                    Text("Heute nicht mehr", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted,
+                    EText("Heute nicht mehr", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted,
                         modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White).clickable {
                             c.getSharedPreferences("news", 0).edit().putString("hideFocus", today.toString()).apply(); hideFocus = true
                         }.padding(horizontal = 12.dp, vertical = 7.dp))
@@ -137,7 +137,7 @@ fun InfoBoard(store: Store, walks: List<Walk>, progress: Progress) {
             cards.forEach { n ->
                 Column(Modifier.width(158.dp).clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(Color(n.color), Color(n.color).copy(alpha = 0.7f))))
                     .padding(12.dp)) {
-                    Text(n.icon, fontSize = 22.sp)
+                    EText(n.icon, fontSize = 22.sp)
                     Text(n.title, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
                     Text(n.sub, fontSize = 12.sp, color = Color.White.copy(alpha = 0.9f), maxLines = 2, lineHeight = 15.sp)
                 }
@@ -207,8 +207,8 @@ private fun WeekReview(store: Store, walks: List<Walk>) {
     val longest = walks.filter { val d = Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate(); !d.isBefore(mon) && d.isBefore(mon.plusDays(7)) }.maxByOrNull { it.km }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFF141A3C), Color(0xFF3B1C6E)))).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("📅 Deine Woche · KW ${mon.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)}", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
-            Text("Rückblick", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
+            EText("📅 Deine Woche · KW ${mon.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)}", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
+            EText("Rückblick", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
         }
         val cells = listOf(
             Triple("Schritte", "%,d".format(Locale.GERMANY, s1), pct(s1.toDouble(), s0.toDouble())),
@@ -223,7 +223,7 @@ private fun WeekReview(store: Store, walks: List<Walk>) {
                         Text(a, fontSize = 11.sp, color = Color(0xFFB9B3E6))
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(b, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                            if (d.isNotEmpty()) Text("  $d", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (d.startsWith("▲")) Neon else Color(0xFFFF4FB0))
+                            if (d.isNotEmpty()) EText("  $d", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (d.startsWith("▲")) Neon else Color(0xFFFF4FB0))
                         }
                     }
                 }

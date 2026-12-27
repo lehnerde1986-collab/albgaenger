@@ -93,7 +93,7 @@ fun ProgressPill(progress: Progress, onClick: () -> Unit) {
         Row(Modifier.padding(start = 6.dp, end = 14.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             PercentRing(progress.percent, tier, 38.dp, 6.dp)
             Spacer(Modifier.width(8.dp))
-            Text("${(progress.percent * 100).toInt()} %" + if (progress.round > 0) " · ${tier.name}" else "",
+            EText("${(progress.percent * 100).toInt()} %" + if (progress.round > 0) " · ${tier.name}" else "",
                 fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = if (progress.round > 0) tier.c2 else BlueDark, maxLines = 1)
         }
     }
@@ -142,12 +142,12 @@ fun ProgressSheet(store: Store, walks: List<Walk>, progress: Progress, onOpen: (
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(contentAlignment = Alignment.Center) {
                 PercentRing(progress.percent, tier, 104.dp, 12.dp)
-                Text("${(progress.percent * 100).toInt()} %", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                EText("${(progress.percent * 100).toInt()} %", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("Sonnenbühl entdeckt", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-                Text("Ortsteile, Ausflugsziele und Abzeichen zusammen", fontSize = 13.sp, color = Muted)
+                EText("Sonnenbühl entdeckt", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                EText("Ortsteile, Ausflugsziele und Abzeichen zusammen", fontSize = 13.sp, color = Muted)
             }
         }
         PartBar("🏘️ Orte", progress.villagePart, Red, Places.villages.joinToString(" · ") { v ->
@@ -161,7 +161,7 @@ fun ProgressSheet(store: Store, walks: List<Walk>, progress: Progress, onOpen: (
             Tile("🔥 $st ${if (st == 1) "Tag" else "Tage"}", "Entdecker-Serie", OrangeTint, OrangeDark, Modifier.weight(1f))
             Tile(Tiers.bonusText(tier), "Punkte-Bonus", BlueTint, BlueDark, Modifier.weight(1f))
         }
-        Text("Ein Serientag zählt, sobald du an dem Tag ein Stück Weg läufst, das du noch nie gegangen bist.", fontSize = 12.sp, color = Muted)
+        EText("Ein Serientag zählt, sobald du an dem Tag ein Stück Weg läufst, das du noch nie gegangen bist.", fontSize = 12.sp, color = Muted)
 
         // Kalender der Erfolge
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -188,10 +188,10 @@ fun ProgressSheet(store: Store, walks: List<Walk>, progress: Progress, onOpen: (
                 Tile("%.1f km".format(Locale.GERMANY, (w?.newCells ?: 0) * 0.1), "neue Wege", BlueTint, BlueDark, Modifier.weight(1f))
                 Tile("+%d %%".format(Math.round(gain * 100)), "Fortschritt", GreenTint, GreenDark, Modifier.weight(1f))
             }
-            w?.stamps?.forEach { Text("📍 Stempel $it", fontSize = 14.sp, color = Ink) }
-            w?.badges?.forEach { Text("⭐ Abzeichen $it", fontSize = 14.sp, color = Ink) }
+            w?.stamps?.forEach { EText("📍 Stempel $it", fontSize = 14.sp, color = Ink) }
+            w?.badges?.forEach { EText("⭐ Abzeichen $it", fontSize = 14.sp, color = Ink) }
             val steps = store.stepsOn(selected)
-            if (steps > 0) Text("👣 %,d Schritte".format(Locale.GERMANY, steps), fontSize = 14.sp, color = Ink)
+            if (steps > 0) EText("👣 %,d Schritte".format(Locale.GERMANY, steps), fontSize = 14.sp, color = Ink)
             if (w == null && dayWalks.isEmpty()) Text(if (selected.isAfter(today)) "Dieser Tag kommt noch." else "An diesem Tag nichts Neues entdeckt.", fontSize = 13.sp, color = Muted)
             dayWalks.sortedBy { it.start }.forEach { x ->
                 Pressable({ onOpen(x.id) }, Modifier.fillMaxWidth()) {
@@ -202,13 +202,13 @@ fun ProgressSheet(store: Store, walks: List<Walk>, progress: Progress, onOpen: (
                         Text((if (x.running) "Lauf" else "Spaziergang") + " · " + Instant.ofEpochMilli(x.start).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")) +
                             " · %.1f km".format(Locale.GERMANY, x.km), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text("Karte ›", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Blue)
+                        EText("Karte ›", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Blue)
                     }
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            Text("🟦 neue Wege    📍 Stempel    ⭐ Abzeichen", fontSize = 12.sp, color = Muted)
+            EText("🟦 neue Wege    📍 Stempel    ⭐ Abzeichen", fontSize = 12.sp, color = Muted)
         }
     }
 }
@@ -218,7 +218,7 @@ private fun PartBar(title: String, f: Float, color: Color, sub: String) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
-            Text("${(f * 100).toInt()} %", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.lerp(color, Ink, 0.25f))
+            EText("${(f * 100).toInt()} %", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.lerp(color, Ink, 0.25f))
         }
         Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(10.dp).clip(RoundedCornerShape(10.dp)).background(Track)) {
             Box(Modifier.fillMaxWidth(f.coerceIn(0.02f, 1f)).height(10.dp).clip(RoundedCornerShape(10.dp)).background(color))
@@ -263,7 +263,7 @@ private fun WinGrid(m: YearMonth, today: LocalDate, wins: Map<LocalDate, DayWin>
                                         Text(day.dayOfMonth.toString(), fontSize = 13.sp, fontWeight = if (found) FontWeight.ExtraBold else FontWeight.Medium,
                                             color = when { found -> Color.White; day.isAfter(today) -> Muted.copy(alpha = 0.35f); day == today -> Blue; else -> Ink })
                                         val icons = (if (w?.stamps?.isNotEmpty() == true) "📍" else "") + (if (w?.badges?.isNotEmpty() == true) "⭐" else "")
-                                        if (icons.isNotEmpty()) Text(icons, fontSize = 8.sp, lineHeight = 9.sp)
+                                        if (icons.isNotEmpty()) EText(icons, fontSize = 8.sp, lineHeight = 9.sp)
                                     }
                                 }
                             }
@@ -284,13 +284,13 @@ fun RoundUpDialog(store: Store, onDone: () -> Unit) {
     PadSheet(onDone) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(Modifier.size(120.dp * scale.value).clip(CircleShape).background(Brush.radialGradient(listOf(tier.c1, tier.c2))), contentAlignment = Alignment.Center) {
-                Text("🏅", fontSize = (52 * scale.value).sp)
+                EText("🏅", fontSize = (52 * scale.value).sp)
             }
         }
-        Text("SONNENBÜHL 100 % ENTDECKT", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = tier.c2, letterSpacing = 1.5.sp,
+        EText("SONNENBÜHL 100 % ENTDECKT", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = tier.c2, letterSpacing = 1.5.sp,
             modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-        Text("${tier.name}-Runde", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-        Text("Der Nebel kommt zurück. Sammle alles neu und bekomm dafür ${Tiers.bonusText(tier)} Punkte. Level, Punkte und Abzeichen bleiben.",
+        EText("${tier.name}-Runde", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        EText("Der Nebel kommt zurück. Sammle alles neu und bekomm dafür ${Tiers.bonusText(tier)} Punkte. Level, Punkte und Abzeichen bleiben.",
             fontSize = 15.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Tiers.all.forEachIndexed { i, t ->
             val cur = i == store.round
@@ -300,11 +300,11 @@ fun RoundUpDialog(store: Store, onDone: () -> Unit) {
                 Box(Modifier.size(22.dp).clip(CircleShape).background(Brush.linearGradient(listOf(t.c1, t.c2))))
                 Spacer(Modifier.width(12.dp))
                 Text(t.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
-                Text("${Tiers.bonusText(t)} Punkte" + if (i < store.round) "  ✓" else "", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (i <= store.round) Ink else Muted)
+                EText("${Tiers.bonusText(t)} Punkte" + if (i < store.round) "  ✓" else "", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (i <= store.round) Ink else Muted)
             }
         }
         Pressable(onDone, Modifier.fillMaxWidth().gloss(tier.c2, tier.c2, radius = 999.dp).padding(vertical = 14.dp)) {
-            Text("Los geht's", fontWeight = FontWeight.ExtraBold, color = Color.White)
+            EText("Los geht's", fontWeight = FontWeight.ExtraBold, color = Color.White)
         }
     }
 }

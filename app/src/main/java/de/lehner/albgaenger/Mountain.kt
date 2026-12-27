@@ -89,12 +89,12 @@ fun MountainProgress(store: Store, steps: Long, goal: Long, day: LocalDate = Loc
     Column {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("${(frac * 100).toInt()} %", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF00756C))
-                Text("%,d von %,d Schritten".format(Locale.GERMANY, steps, goal), fontSize = 14.sp, color = Muted)
+                EText("${(frac * 100).toInt()} %", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF00756C))
+                EText("%,d von %,d Schritten".format(Locale.GERMANY, steps, goal), fontSize = 14.sp, color = Muted)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("Heute am Berg", fontSize = 11.sp, color = Muted)
-                Text("${peak.first} · ${peak.second} m", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Ink)
+                EText("Heute am Berg", fontSize = 11.sp, color = Muted)
+                EText("${peak.first} · ${peak.second} m", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Ink)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -147,7 +147,7 @@ fun MountainProgress(store: Store, steps: Long, goal: Long, day: LocalDate = Loc
                 Box(Modifier.offset(x = with(dens) { (px - a / 2).toDp() }, y = with(dens) { (py - a - 2).toDp() })) { Avatar(store, 30.dp) }
             }
         }
-        if (done) Text("Gipfel erreicht! 🎉", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF00756C), modifier = Modifier.padding(top = 6.dp))
+        if (done) EText("Gipfel erreicht! 🎉", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF00756C), modifier = Modifier.padding(top = 6.dp))
     }
 }
 

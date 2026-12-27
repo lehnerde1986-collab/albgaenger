@@ -78,11 +78,11 @@ fun TagesformCard(store: Store) {
                     drawArc(Color.White.copy(alpha = 0.15f), 0f, 360f, false, style = Stroke(sw), topLeft = Offset(sw / 2, sw / 2), size = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw))
                     drawArc(col, -90f, 360f * d.score / 100f, false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = Offset(sw / 2, sw / 2), size = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw))
                 }
-                Text("${d.score}", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                EText("${d.score}", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
             }
             Spacer(Modifier.width(14.dp))
             Column {
-                Text("DEINE TAGESFORM", fontSize = 11.sp, letterSpacing = 1.sp, color = FLila)
+                EText("DEINE TAGESFORM", fontSize = 11.sp, letterSpacing = 1.sp, color = FLila)
                 Text((if (d.ill) "🤧 " else "") + d.label, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = col, lineHeight = 24.sp)
                 Text(d.sub, fontSize = 13.sp, color = FLila)
             }
@@ -91,7 +91,7 @@ fun TagesformCard(store: Store) {
         Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.07f)).padding(horizontal = 12.dp, vertical = 8.dp)) {
             d.parts.forEach { p ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                    Text("${p.icon} ${p.name}", fontSize = 14.sp, color = Color.White, modifier = Modifier.weight(1f))
+                    EText("${p.icon} ${p.name}", fontSize = 14.sp, color = Color.White, modifier = Modifier.weight(1f))
                     Text(p.text, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = if (p.bad) FPink else Neon)
                 }
             }
@@ -104,15 +104,15 @@ fun TagesformCard(store: Store) {
         if (d.ill && !asked) {
             val normal = store.goalOn(today)
             val low = (normal * 0.6 / 500).toInt() * 500
-            Text("🎯 Ziel heute auf ${"%,d".format(java.util.Locale.GERMANY, low)} senken? Deine Serie bleibt geschützt.", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+            EText("🎯 Ziel heute auf ${"%,d".format(java.util.Locale.GERMANY, low)} senken? Deine Serie bleibt geschützt.", fontSize = 14.sp, fontWeight = FontWeight.Bold,
                 color = Neon, modifier = Modifier.padding(top = 10.dp))
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Ja, senken", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon)
+                EText("Ja, senken", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon)
                     .clickable { store.setDayGoal(today, low); prefs.edit().putBoolean("ask_$today", true).apply(); asked = true; Haptics.tick(c); WidgetDraw.updateAll(c) }.padding(horizontal = 16.dp, vertical = 9.dp))
-                Text("Nein, Ziel bleibt", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.14f))
+                EText("Nein, Ziel bleibt", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.14f))
                     .clickable { prefs.edit().putBoolean("ask_$today", true).apply(); asked = true }.padding(horizontal = 16.dp, vertical = 9.dp))
             }
-        } else if (store.dayGoal(today) != null) Text("🎯 Ziel heute: ${"%,d".format(java.util.Locale.GERMANY, store.goalOn(today))} Schritte (gesenkt)", fontSize = 13.sp,
+        } else if (store.dayGoal(today) != null) EText("🎯 Ziel heute: ${"%,d".format(java.util.Locale.GERMANY, store.goalOn(today))} Schritte (gesenkt)", fontSize = 13.sp,
             color = FLila, modifier = Modifier.padding(top = 8.dp).clickable { store.setDayGoal(today, null); asked = true; WidgetDraw.updateAll(c) })
     }
 }
@@ -167,16 +167,16 @@ fun PulseCard(store: Store) {
     val beat by rememberInfiniteTransition(label = "ekg").animateFloat(0f, 1f, infiniteRepeatable(tween((60_000 / bpm.coerceIn(40, 200)) * 3, easing = LinearEasing), RepeatMode.Restart), label = "e")
     NightCard(FPink) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("❤️ Puls", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = FPink, modifier = Modifier.weight(1f))
+            EText("❤️ Puls", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = FPink, modifier = Modifier.weight(1f))
             Text(when { live != null -> "● live · $src"; ago < 1 -> "gerade eben · $src"; ago < 90 -> "vor $ago Min. · $src"; else -> "vor ${ago / 60} Std. · $src wartet auf Abgleich" },
                 fontSize = 12.sp, color = if (live != null) Neon else FLila)
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-            Text("$bpm", fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
+            EText("$bpm", fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
             Column(Modifier.padding(start = 10.dp).weight(1f)) {
-                Text("bpm", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                EText("bpm", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                 Text(zone, fontSize = 12.sp, color = FLila)
-                if (live != null && HrSensor.hrv > 0) Text("HRV ${HrSensor.hrv} ms · live", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Neon)
+                if (live != null && HrSensor.hrv > 0) EText("HRV ${HrSensor.hrv} ms · live", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Neon)
             }
             // Herzschlag-Linie, läuft im Takt des Pulses
             Canvas(Modifier.width(130.dp).height(46.dp)) {
@@ -212,7 +212,7 @@ fun PulseCard(store: Store) {
         }
         Row(Modifier.fillMaxWidth()) {
             Text(java.time.Instant.ofEpochMilli(hr.first().first).atZone(zone0).let { "%d Uhr".format(it.hour) }, fontSize = 11.sp, color = FLila, modifier = Modifier.weight(1f))
-            Text("jetzt", fontSize = 11.sp, color = FLila)
+            EText("jetzt", fontSize = 11.sp, color = FLila)
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
             listOf("Ruhe" to (rest?.toString() ?: "–"), "Tief" to "${hr.minOf { it.second }}", "Hoch" to "${hr.maxOf { it.second }}", "Ø heute" to "${hr.map { it.second }.average().toInt()}").forEach { (a, b) ->
@@ -236,7 +236,7 @@ fun CheckInCard() {
     val amps = remember(CheckIn.tick) { CheckIn.ampsToday(c) }
     NightCard(col) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("CHECK-IN · ${r.kind.uppercase()} · " + java.time.Instant.ofEpochMilli(r.time).atZone(ZoneId.systemDefault()).toLocalTime().let { "%d:%02d".format(it.hour, it.minute) },
+            EText("CHECK-IN · ${r.kind.uppercase()} · " + java.time.Instant.ofEpochMilli(r.time).atZone(ZoneId.systemDefault()).toLocalTime().let { "%d:%02d".format(it.hour, it.minute) },
                 fontSize = 11.sp, letterSpacing = 1.sp, color = FLila, modifier = Modifier.weight(1f))
             (0 until 2).forEach { i ->
                 val a = amps.getOrNull(i)
@@ -248,10 +248,10 @@ fun CheckInCard() {
         r.lines.forEach { Text(it, fontSize = 13.sp, color = FLila, lineHeight = 18.sp, modifier = Modifier.padding(top = 3.dp)) }
         r.rows.forEach { row ->
             Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                Text("${row.icon} ${row.name}", fontSize = 14.sp, color = Color.White, modifier = Modifier.weight(1f))
+                EText("${row.icon} ${row.name}", fontSize = 14.sp, color = Color.White, modifier = Modifier.weight(1f))
                 Text(row.value, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = when (row.amp) { 'r' -> FPink; 'y' -> Neon; else -> Color(0xFF7BD88F) })
             }
         }
-        Text("💡 " + r.tip, fontSize = 13.sp, color = FLila, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
+        EText("💡 " + r.tip, fontSize = 13.sp, color = FLila, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }

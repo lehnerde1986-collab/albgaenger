@@ -76,11 +76,11 @@ fun LiveScreen(store: Store, progress: Progress) {
                 Box(Modifier.fillMaxWidth().height(110.dp).align(Alignment.BottomCenter)
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, dark))))
                 Row(Modifier.statusBarsPadding().padding(horizontal = edge() + 6.dp, vertical = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("‹ Minimieren", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Color.White,
+                    EText("‹ Minimieren", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Color.White,
                         modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(dark.copy(alpha = 0.85f))
                             .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(99.dp)).clickable { Live.open = false }.padding(horizontal = 16.dp, vertical = 10.dp))
                     Spacer(Modifier.weight(1f))
-                    Text("$clock Uhr", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Color.White,
+                    EText("$clock Uhr", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Color.White,
                         modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(dark.copy(alpha = 0.85f))
                             .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(99.dp)).padding(horizontal = 16.dp, vertical = 10.dp))
                 }
@@ -101,8 +101,8 @@ fun LiveScreen(store: Store, progress: Progress) {
                         fontWeight = FontWeight.ExtraBold, color = if (paused) Color(0xFFFFB36B) else Color(0xFFFF4FB0))
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text("%.2f".format(Locale.GERMANY, km), fontSize = 76.sp, fontWeight = FontWeight.Black, color = Neon, lineHeight = 76.sp)
-                    Text(" km", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = lila, modifier = Modifier.padding(bottom = 12.dp))
+                    EText("%.2f".format(Locale.GERMANY, km), fontSize = 76.sp, fontWeight = FontWeight.Black, color = Neon, lineHeight = 76.sp)
+                    EText(" km", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = lila, modifier = Modifier.padding(bottom = 12.dp))
                     Spacer(Modifier.weight(1f))
                     Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 10.dp)) {
                         Text(if (secs >= 3600) "%d:%02d:%02d".format(secs / 3600, secs / 60 % 60, secs % 60) else "%d:%02d".format(secs / 60, secs % 60),
@@ -123,7 +123,7 @@ fun LiveScreen(store: Store, progress: Progress) {
                     val (zone, zc) = hrZone(bpm, maxHr)
                     val idx = ((bpm.toDouble() / maxHr - 0.5) / 0.1).toInt().coerceIn(0, 4)
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(glass).padding(14.dp)) {
-                        Row { Text("PULSZONE", fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, color = lila, modifier = Modifier.weight(1f))
+                        Row { EText("PULSZONE", fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, color = lila, modifier = Modifier.weight(1f))
                             Text(zone, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = zc) }
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf(Color(0xFF00A396), Color(0xFF7BD88F), Neon, Color(0xFFFF8A3D), Color(0xFFFF4FB0)).forEachIndexed { i, z ->
@@ -136,8 +136,8 @@ fun LiveScreen(store: Store, progress: Progress) {
                 if (village != null) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(glass).padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(12.dp).clip(CircleShape).background(Color(village.color)))
-                        Text("  ${village.name}", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
-                        Text("${(after * 100).toInt()} %", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
+                        EText("  ${village.name}", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
+                        EText("${(after * 100).toInt()} %", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
                     }
                     Spacer(Modifier.height(8.dp))
                     Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.12f))) {
@@ -162,10 +162,10 @@ fun LiveScreen(store: Store, progress: Progress) {
                     }
                     Column(Modifier.weight(1.4f).clip(RoundedCornerShape(99.dp)).background(Color(0xFFE8336A)).clickable { confirm = true }.padding(vertical = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Stopp", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Color.White)
+                        EText("Stopp", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Color.White)
                     }
                 }
-                Text("Die Aufnahme läuft auch weiter, wenn du minimierst oder die App schließt.", fontSize = 12.sp, color = lila,
+                EText("Die Aufnahme läuft auch weiter, wenn du minimierst oder die App schließt.", fontSize = 12.sp, color = lila,
                     modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp))
             }
         }
@@ -175,14 +175,14 @@ fun LiveScreen(store: Store, progress: Progress) {
                 .border(1.5.dp, Neon.copy(alpha = 0.6f), RoundedCornerShape(26.dp))
                 .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}.padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Aufnahme beenden?", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                Text("%.2f km in %d:%02d Minuten".format(Locale.GERMANY, km, secs / 60, secs % 60), fontSize = 15.sp, color = lila)
+                EText("Aufnahme beenden?", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                EText("%.2f km in %d:%02d Minuten".format(Locale.GERMANY, km, secs / 60, secs % 60), fontSize = 15.sp, color = lila)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(99.dp)).background(Neon).clickable { confirm = false }.padding(vertical = 14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) { Text("Weiterlaufen", fontWeight = FontWeight.ExtraBold, color = InkDark) }
+                        horizontalAlignment = Alignment.CenterHorizontally) { EText("Weiterlaufen", fontWeight = FontWeight.ExtraBold, color = InkDark) }
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(99.dp)).background(Color(0xFFE8336A))
                         .clickable { confirm = false; Tracker.stop(c); Live.since = 0L; Live.open = false }.padding(vertical = 14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) { Text("Beenden", fontWeight = FontWeight.ExtraBold, color = Color.White) }
+                        horizontalAlignment = Alignment.CenterHorizontally) { EText("Beenden", fontWeight = FontWeight.ExtraBold, color = Color.White) }
                 }
             }
         }

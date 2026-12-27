@@ -47,7 +47,7 @@ private fun grow(delayMs: Int = 0, dur: Int = 900): Float {
 @Composable
 fun TimeChart(series: List<Pair<Long, Double>>, color: Color, start: Long, end: Long, invert: Boolean = false, fill: Boolean = true,
               pauses: List<Pair<Long, Long>> = emptyList(), marker: Pair<Long, Double>? = null, label: (Double) -> String = { "%.0f".format(it) }) {
-    if (series.size < 2) { Text("Keine Daten für diese Tour.", fontSize = 14.sp, color = Muted); return }
+    if (series.size < 2) { EText("Keine Daten für diese Tour.", fontSize = 14.sp, color = Muted); return }
     val span = (end - start).coerceAtLeast(1).toFloat()
     val pts = series.map { ((it.first - start) / span).coerceIn(0f, 1f) to it.second }
     Column {
@@ -77,7 +77,7 @@ private fun PageFrame(title: String, sub: String, onBack: () -> Unit, content: @
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                Pressable(onBack, Modifier.size(44.dp).gloss(Color.White, Ink, radius = 22.dp)) { Text("‹", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink) }
+                Pressable(onBack, Modifier.size(44.dp).gloss(Color.White, Ink, radius = 22.dp)) { EText("‹", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink) }
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
@@ -111,21 +111,21 @@ fun SplitsPage(w: Walk, s: TourStats, prev: Pair<Walk, TourStats?>? = null, onBa
             }
         }
         Card {
-            Text("Jeder Kilometer", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            EText("Jeder Kilometer", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             Spacer(Modifier.height(4.dp))
-            Text("Blau = schneller als dein Mittel, rot = langsamer · je kräftiger, desto größer der Unterschied", fontSize = 12.sp, color = Muted)
+            EText("Blau = schneller als dein Mittel, rot = langsamer · je kräftiger, desto größer der Unterschied", fontSize = 12.sp, color = Muted)
             Spacer(Modifier.height(8.dp))
             val full = s.splits.filter { it.km >= 0.99 }
             val med = full.map { it.pace }.sorted().let { if (it.isEmpty()) 0.0 else it[it.size / 2] }
             val mn = full.minOfOrNull { it.pace } ?: 0.0; val mx = s.splits.maxOfOrNull { it.pace } ?: 1.0
             val hasHr = s.splits.any { it.hr > 0 }; val hasCad = s.splits.any { it.cad > 0 }; val hasEl = s.altSeries.size > 2
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("km", fontSize = 11.sp, color = Muted, modifier = Modifier.width(30.dp), textAlign = TextAlign.End)
+                EText("km", fontSize = 11.sp, color = Muted, modifier = Modifier.width(30.dp), textAlign = TextAlign.End)
                 Spacer(Modifier.weight(1f))
-                Text("Zeit", fontSize = 11.sp, color = Muted, modifier = Modifier.width(46.dp), textAlign = TextAlign.End)
-                if (hasHr) Text("Puls", fontSize = 11.sp, color = Muted, modifier = Modifier.width(36.dp), textAlign = TextAlign.End)
-                if (hasCad) Text("Schr./min", fontSize = 10.sp, color = Muted, modifier = Modifier.width(44.dp), textAlign = TextAlign.End, maxLines = 1)
-                if (hasEl) Text("Höhe", fontSize = 11.sp, color = Muted, modifier = Modifier.width(42.dp), textAlign = TextAlign.End)
+                EText("Zeit", fontSize = 11.sp, color = Muted, modifier = Modifier.width(46.dp), textAlign = TextAlign.End)
+                if (hasHr) EText("Puls", fontSize = 11.sp, color = Muted, modifier = Modifier.width(36.dp), textAlign = TextAlign.End)
+                if (hasCad) EText("Schr./min", fontSize = 10.sp, color = Muted, modifier = Modifier.width(44.dp), textAlign = TextAlign.End, maxLines = 1)
+                if (hasEl) EText("Höhe", fontSize = 11.sp, color = Muted, modifier = Modifier.width(42.dp), textAlign = TextAlign.End)
             }
             s.splits.forEachIndexed { i, sp ->
                 val g = grow(200 + i * 70, 600)
@@ -161,8 +161,8 @@ fun SplitsPage(w: Walk, s: TourStats, prev: Pair<Walk, TourStats?>? = null, onBa
         // Tempo-Zonen
         val z = s.paceZones
         if (z.sum() > 60) Card {
-            Text("Tempo-Zonen", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-            Text("Wie viel Zeit du in welchem Tempo warst – gemessen an deinem Mittel dieser Tour", fontSize = 12.sp, color = Muted)
+            EText("Tempo-Zonen", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            EText("Wie viel Zeit du in welchem Tempo warst – gemessen an deinem Mittel dieser Tour", fontSize = 12.sp, color = Muted)
             Spacer(Modifier.height(10.dp))
             val names = listOf("sehr locker", "gemütlich", "zügig", "flott", "Power")
             val cols = listOf(Color(0xFF9AA0A6), Color(0xFF00A396), Color(0xFF00C2A8), Color(0xFFD4EC00), Color(0xFFE8336A))
@@ -176,14 +176,14 @@ fun SplitsPage(w: Walk, s: TourStats, prev: Pair<Walk, TourStats?>? = null, onBa
             z.forEachIndexed { i, v ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(cols[i]))
-                    Text("  " + names[i], fontSize = 13.sp, color = Ink, modifier = Modifier.weight(1f))
-                    Text("${(v / 60).toInt()} min · ${(v * 100 / tot).toInt()} %", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Ink)
+                    EText("  " + names[i], fontSize = 13.sp, color = Ink, modifier = Modifier.weight(1f))
+                    EText("${(v / 60).toInt()} min · ${(v * 100 / tot).toInt()} %", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Ink)
                 }
             }
         }
         Card {
-            Text("Tempo-Verlauf", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-            Text("min/km · oben = schneller · grau = Pause", fontSize = 12.sp, color = Muted)
+            EText("Tempo-Verlauf", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            EText("min/km · oben = schneller · grau = Pause", fontSize = 12.sp, color = Muted)
             Spacer(Modifier.height(8.dp))
             val ser = s.paceSeries.map { it.first to it.second.coerceIn(240.0, 1500.0) }
             TimeChart(ser, Color(0xFF8E44FF), w.start.coerceAtMost(s.pts.first().t), w.end.coerceAtLeast(s.pts.last().t), invert = true,
@@ -198,7 +198,7 @@ fun SplitsPage(w: Walk, s: TourStats, prev: Pair<Walk, TourStats?>? = null, onBa
 fun HeartPage(store: Store, w: Walk, s: TourStats, onBack: () -> Unit) {
     PageFrame("Puls", subOf(w) + " · von der Uhr", onBack) {
         if (s.hr.isEmpty()) {
-            Card { Text("Für diese Tour sind keine Pulswerte da. Mit dem WHOOP schreibt der Puls-Rekorder sie ab jetzt bei jeder Tour automatisch mit.", fontSize = 15.sp, color = Ink) }
+            Card { EText("Für diese Tour sind keine Pulswerte da. Mit dem WHOOP schreibt der Puls-Rekorder sie ab jetzt bei jeder Tour automatisch mit.", fontSize = 15.sp, color = Ink) }
             return@PageFrame
         }
         Card {
@@ -209,14 +209,14 @@ fun HeartPage(store: Store, w: Walk, s: TourStats, onBack: () -> Unit) {
             }
         }
         Card {
-            Text("Puls-Verlauf", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            EText("Puls-Verlauf", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             Spacer(Modifier.height(8.dp))
             val ser = smooth(s.hr.map { it.first to it.second.toDouble() }, 150)
             val top = s.hr.maxByOrNull { it.second }
             TimeChart(ser, Color(0xFFE8336A), w.start, w.end, marker = top?.let { it.first to it.second.toDouble() })
         }
         Card {
-            Text("Pulszonen", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            EText("Pulszonen", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             Spacer(Modifier.height(8.dp))
             val maxHr = 220 - (store.profileAge.takeIf { it in 10..99 } ?: 40)
             val secs = LongArray(4)
@@ -235,10 +235,10 @@ fun HeartPage(store: Store, w: Walk, s: TourStats, onBack: () -> Unit) {
                         Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(Track)) {
                             Box(Modifier.fillMaxWidth((pct / 100f * g).coerceAtLeast(0.01f)).fillMaxHeight().clip(RoundedCornerShape(7.dp)).background(c))
                         }
-                        Text("$pct %", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.width(52.dp), textAlign = TextAlign.End)
+                        EText("$pct %", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.width(52.dp), textAlign = TextAlign.End)
                     }
                 }
-            Text("Zonen aus deinem Alter berechnet (höchster Puls ca. $maxHr).", fontSize = 12.sp, color = Muted)
+            EText("Zonen aus deinem Alter berechnet (höchster Puls ca. $maxHr).", fontSize = 12.sp, color = Muted)
         }
     }
 }
@@ -253,7 +253,7 @@ private fun smooth(ser: List<Pair<Long, Double>>, maxPts: Int): List<Pair<Long, 
 @Composable
 fun MoreAboutTour(w: Walk, s: TourStats) {
     Card {
-        Text("Mehr zur Tour", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        EText("Mehr zur Tour", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         Spacer(Modifier.height(10.dp))
         val tiles = mutableListOf<@Composable (Modifier) -> Unit>()
         if (s.hasTrack) {
@@ -267,7 +267,7 @@ fun MoreAboutTour(w: Walk, s: TourStats) {
             }
         }
         if (s.cadenceAvg > 0) tiles += { md -> Tile("${s.cadenceAvg}", "Schritte/min", GreenTint, GreenDark, md) }
-        if (tiles.isEmpty()) Text("Für diese Tour gibt es keine Detaildaten. Kilometerzeiten, Pausen und Höhe gibt es bei Touren, die die App selbst aufzeichnet.", fontSize = 14.sp, color = Muted)
+        if (tiles.isEmpty()) EText("Für diese Tour gibt es keine Detaildaten. Kilometerzeiten, Pausen und Höhe gibt es bei Touren, die die App selbst aufzeichnet.", fontSize = 14.sp, color = Muted)
         tiles.chunked(3).forEachIndexed { i, row ->
             if (i > 0) Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -277,13 +277,13 @@ fun MoreAboutTour(w: Walk, s: TourStats) {
         }
     }
     if (s.altSeries.size > 2) Card {
-        Text("Höhenprofil", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        EText("Höhenprofil", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         Spacer(Modifier.height(8.dp))
         TimeChart(s.altSeries, YellowDark, s.altSeries.first().first, s.altSeries.last().first, label = { "%.0f m".format(it) })
     }
     if (s.cadence.count { it.second > 30 } > 3) Card {
-        Text("Schrittfrequenz", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-        Text("Schritte pro Minute", fontSize = 12.sp, color = Muted)
+        EText("Schrittfrequenz", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        EText("Schritte pro Minute", fontSize = 12.sp, color = Muted)
         Spacer(Modifier.height(8.dp))
         TimeChart(smooth(s.cadence.filter { it.second > 30 }, 90), GreenDark, w.start, w.end, fill = false)
     }
@@ -294,9 +294,9 @@ fun MoreAboutTour(w: Walk, s: TourStats) {
 @Composable
 private fun CompareCard(w: Walk, s: TourStats, p: Walk, ps: TourStats?) {
     Card {
-        Text("Gleiche Runde wie am " + Instant.ofEpochMilli(p.start).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d.M.", Locale.GERMANY)),
+        EText("Gleiche Runde wie am " + Instant.ofEpochMilli(p.start).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d.M.", Locale.GERMANY)),
             fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-        Text("Blau = heute, grau = letztes Mal", fontSize = 12.sp, color = Muted)
+        EText("Blau = heute, grau = letztes Mal", fontSize = 12.sp, color = Muted)
         Spacer(Modifier.height(8.dp))
         val now = if (s.moving > 0) s.moving else (w.end - w.start) / 1000.0
         val then = if (ps != null && ps.moving > 0) ps.moving else (p.end - p.start) / 1000.0
@@ -318,6 +318,6 @@ private fun CompareCard(w: Walk, s: TourStats, p: Walk, ps: TourStats?) {
                     if (h <= 0) GreenTint else RedTint, if (h <= 0) GreenDark else Red, Modifier.weight(1f))
             }
         }
-        Text("Damals ${TourStats.mmss(paceThen)} min/km, heute ${TourStats.mmss(paceNow)} min/km.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
+        EText("Damals ${TourStats.mmss(paceThen)} min/km, heute ${TourStats.mmss(paceNow)} min/km.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
     }
 }

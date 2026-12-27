@@ -381,7 +381,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                 if (onMapPage) {
                     androidx.activity.compose.BackHandler { tab = PAGES[lastNonMap].second }
                     // Nur ein Zurück-Knopf: leicht durchsichtiges Neon, gut sichtbar
-                    Text("‹ Zurück", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Neon,
+                    EText("‹ Zurück", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Neon,
                         modifier = Modifier.padding(start = edge() + 6.dp, top = 10.dp).clip(RoundedCornerShape(99.dp)).background(Neon.copy(alpha = 0.28f))
                             .border(1.5.dp, Neon.copy(alpha = 0.85f), RoundedCornerShape(99.dp))
                             .clickable { tab = PAGES[lastNonMap].second }.padding(horizontal = 18.dp, vertical = 10.dp))
@@ -391,7 +391,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                 // Eigene Zeile für den Zurück-Knopf: der Inhalt scrollt nicht mehr darunter durch
                 Column(Modifier.fillMaxSize()) {
                     Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 6.dp, bottom = 6.dp)) {
-                        Text("‹ zurück", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = InkDark,
+                        EText("‹ zurück", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = InkDark,
                             modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { tab = PAGES[lastPage].second }.padding(horizontal = 14.dp, vertical = 6.dp))
                     }
                     Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) { tabContent(tab) }
@@ -406,7 +406,7 @@ fun App(store: Store, health: Health, openWeigh: Boolean = false, openTraining: 
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Neue Version da · Aktualisieren", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    EText("Neue Version da · Aktualisieren", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
             }
             LiveTicker()
@@ -517,7 +517,7 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
             Modifier.align(Alignment.CenterEnd).padding(end = edge() + 4.dp).size(46.dp).clip(CircleShape).background(Color(0xCC0E1230))
                 .border(1.5.dp, Neon, CircleShape).clickable { centerOnMe() },
             contentAlignment = Alignment.Center,
-        ) { Text("◎", fontSize = 22.sp, color = Neon, fontWeight = FontWeight.Bold) }
+        ) { EText("◎", fontSize = 22.sp, color = Neon, fontWeight = FontWeight.Bold) }
 
         Text(
             "© OpenStreetMap-Mitwirkende", fontSize = 10.sp, color = Color(0xFF8A92C0),
@@ -532,9 +532,9 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
             ) {
                 if (!connected && walks.isEmpty()) {
                     Card {
-                        Text("Los geht's", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
+                        EText("Los geht's", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
                         Spacer(Modifier.height(4.dp))
-                        Text("Verbinde Albgänger mit Health Connect, dann kommen deine Spaziergänge von Uhr und Handy automatisch rein.", fontSize = 15.sp, color = Muted)
+                        EText("Verbinde Albgänger mit Health Connect, dann kommen deine Spaziergänge von Uhr und Handy automatisch rein.", fontSize = 15.sp, color = Muted)
                         Spacer(Modifier.height(12.dp))
                         PrimaryButton("Mit Health Connect verbinden", connect)
                     }
@@ -544,7 +544,7 @@ fun MapTab(store: Store, walks: List<Walk>, progress: Progress, connected: Boole
                             Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(999.dp)).background(Green).clickable { onWeigh() }
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                        ) { Text("Wiegetag! Gewicht eintragen", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
+                        ) { EText("Wiegetag! Gewicht eintragen", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
                     }
                     LevelMini(store, progress, points, level, cells, tick)
                 }
@@ -586,7 +586,7 @@ fun LastWalkCard(store: Store, w: Walk, onStroller: (String, Int) -> Unit) {
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(Red))
-                Text("  Puls im Schnitt ${w.avgHr} Schläge/min · %,d Schritte".format(Locale.GERMANY, w.steps), fontSize = 14.sp, color = Ink)
+                EText("  Puls im Schnitt ${w.avgHr} Schläge/min · %,d Schritte".format(Locale.GERMANY, w.steps), fontSize = 14.sp, color = Ink)
             }
         }
         if (w.stroller == 0 && w.strollerSuspected) {
@@ -597,7 +597,7 @@ fun LastWalkCard(store: Store, w: Walk, onStroller: (String, Int) -> Unit) {
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 StrollerArt(Modifier.size(width = 52.dp, height = 40.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("Kinderwagen-Modus: es zählen die Handy-Schritte", fontSize = 14.sp, color = Ink)
+                EText("Kinderwagen-Modus: es zählen die Handy-Schritte", fontSize = 14.sp, color = Ink)
             }
         }
     }
@@ -609,8 +609,8 @@ fun StrollerQuestion(w: Walk, onStroller: (String, Int) -> Unit) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(YellowTint).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Kinderwagen dabei?", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Text("Uhr: %,d Schritte · Handy: %,d Schritte".format(Locale.GERMANY, w.watchSteps, w.phoneSteps), fontSize = 14.sp, color = Ink)
+        EText("Kinderwagen dabei?", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+        EText("Uhr: %,d Schritte · Handy: %,d Schritte".format(Locale.GERMANY, w.watchSteps, w.phoneSteps), fontSize = 14.sp, color = Ink)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GlowButton("Ja, Kinderwagen", Modifier.weight(1f), height = 50.dp) { onStroller(w.id, 1) }
             GlassButton("Nein", Modifier.weight(1f), height = 50.dp) { onStroller(w.id, 2) }
@@ -678,7 +678,7 @@ fun WalksTab(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Text("Aktivitäten", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = TabTheme.all[1].dark)
+            EText("Aktivitäten", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = TabTheme.all[1].dark)
             if (status.isNotEmpty()) Text(status, fontSize = 14.sp, color = Muted)
             Spacer(Modifier.height(6.dp))
         }
@@ -738,14 +738,14 @@ fun TourRow(store: Store, w: Walk, wins: List<TourWin>, open: Boolean, onToggle:
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("%.2f km · ".format(Locale.GERMANY, w.km) + (if (w.running) "Joggen" else "Spaziergang"),
+                EText("%.2f km · ".format(Locale.GERMANY, w.km) + (if (w.running) "Joggen" else "Spaziergang"),
                     fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(st.format(DateTimeFormatter.ofPattern("EE d.M.", Locale.GERMANY)) + " · " + st.format(DateTimeFormatter.ofPattern("HH:mm")) + " Uhr · " +
                     (if (mins >= 60) "%d:%02d h".format(mins / 60, mins % 60) else "$mins min") + (if (w.stroller == 1) " · Kinderwagen" else ""),
                     fontSize = 13.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (wins.isNotEmpty()) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     wins.take(8).forEach { MiniStamp(it, 26.dp) }
-                    if (wins.size > 8) Text("+${wins.size - 8}", fontSize = 12.sp, color = Muted, modifier = Modifier.align(Alignment.CenterVertically))
+                    if (wins.size > 8) EText("+${wins.size - 8}", fontSize = 12.sp, color = Muted, modifier = Modifier.align(Alignment.CenterVertically))
                 }
             }
             Spacer(Modifier.width(8.dp))
@@ -778,7 +778,7 @@ fun TourRow(store: Store, w: Walk, wins: List<TourWin>, open: Boolean, onToggle:
                         MiniStamp(win, 24.dp)
                         Spacer(Modifier.width(10.dp))
                         Text(win.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
-                        Text("  " + win.what, fontSize = 14.sp, color = Muted)
+                        EText("  " + win.what, fontSize = 14.sp, color = Muted)
                     }
                 }
             }
@@ -792,11 +792,11 @@ fun TourRow(store: Store, w: Walk, wins: List<TourWin>, open: Boolean, onToggle:
                 val bc = LocalContext.current
                 Box(Modifier.weight(1f).shadow(8.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp))
                     .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFFFF8A3D), Color(0xFFFF4FB0)))).clickable { Haptics.tick(bc); onSplits(w.id) }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                    Text("⏱ Kilometer-Zeiten", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+                    EText("⏱ Kilometer-Zeiten", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
                 }
                 Box(Modifier.weight(1f).shadow(8.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp))
                     .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(ChartStart, ChartEnd))).clickable { Haptics.tick(bc); onOpen(w.id) }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                    Text("Ganze Tour ›", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Neon, maxLines = 1)
+                    EText("Ganze Tour ›", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Neon, maxLines = 1)
                 }
             }
         }
@@ -852,9 +852,9 @@ fun MeTab(
                     )
                     if (bits.isNotEmpty()) Text(bits.joinToString(" · "), fontSize = 13.sp, color = Color(0xFFB9B3E6), maxLines = 1)
                     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("⭐ Level $level", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+                        EText("⭐ Level $level", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
                             modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { page = "Statistik" }.padding(horizontal = 10.dp, vertical = 4.dp))
-                        Text("👑 " + remember(Collection.tick) { Titles.selected(ctx) }, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1,
+                        EText("👑 " + remember(Collection.tick) { Titles.selected(ctx) }, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1,
                             modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Purple).padding(horizontal = 10.dp, vertical = 4.dp))
                     }
                 }
@@ -878,7 +878,7 @@ fun MeTab(
                         Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.08f))
                             .border(1.dp, if (p == "Updates" && update != null) Neon else Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
                             .clickable { Haptics.tick(ctx); page = p }.padding(horizontal = 9.dp, vertical = 8.dp)) {
-                            Text("${t.first} ${t.second}", fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1)
+                            EText("${t.first} ${t.second}", fontSize = 11.sp, color = Color(0xFFB9B3E6), maxLines = 1)
                             Text(t.third, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Neon, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
@@ -901,12 +901,12 @@ fun MeTab(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                            Text("Level $level · ${Points.levelName(level)}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
-                            Text("${points % 500} / 500", fontSize = 14.sp, color = Color.White)
+                            EText("Level $level · ${Points.levelName(level)}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+                            EText("${points % 500} / 500", fontSize = 14.sp, color = Color.White)
                         }
                         AvatarBar(store, Points.levelProgress(points), Color.White, Color.White.copy(alpha = 0.3f), tick = tick)
-                        Text("Nächstes Level: ${Points.levelName(level + 1)}", fontSize = 14.sp, color = Color.White)
-                        Text("Noch ca. ${Points.kmToNext(points)} km gehen (oder ${Points.kmToNext(points, true)} km joggen) bis Level ${level + 1}",
+                        EText("Nächstes Level: ${Points.levelName(level + 1)}", fontSize = 14.sp, color = Color.White)
+                        EText("Noch ca. ${Points.kmToNext(points)} km gehen (oder ${Points.kmToNext(points, true)} km joggen) bis Level ${level + 1}",
                             fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
 
@@ -917,7 +917,7 @@ fun MeTab(
                             Tile("${store.streak(walks)}", "Tage Serie", RedTint, Red, Modifier.weight(1f))
                         }
                         Spacer(Modifier.height(10.dp))
-                        Text("Punkte: 10 pro km gehen, 15 pro km joggen, ab dem 7. km 5 extra pro km. Jeder Stempel bringt 150 Punkte, jede Wochenquest 50 und die volle Truhe nochmal 150. Spaziergänge von vor dem ersten Start zählen nur für die Statistik.", fontSize = 13.sp, color = Muted)
+                        EText("Punkte: 10 pro km gehen, 15 pro km joggen, ab dem 7. km 5 extra pro km. Jeder Stempel bringt 150 Punkte, jede Wochenquest 50 und die volle Truhe nochmal 150. Spaziergänge von vor dem ersten Start zählen nur für die Statistik.", fontSize = 13.sp, color = Muted)
                     }
                     StrollerStats(walks)
         
@@ -945,10 +945,10 @@ fun MeTab(
                         )
                         if (home != null) {
                             Text(address ?: "Adresse wird gesucht …", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
-                            Text("%.5f, %.5f".format(Locale.US, home.first, home.second), fontSize = 12.sp, color = Muted)
+                            EText("%.5f, %.5f".format(Locale.US, home.first, home.second), fontSize = 12.sp, color = Muted)
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text("Von hier aus werden die Entfernungen zu den Ausflugszielen gerechnet.", fontSize = 13.sp, color = Muted)
+                        EText("Von hier aus werden die Entfernungen zu den Ausflugszielen gerechnet.", fontSize = 13.sp, color = Muted)
                         if (homeMsg.isNotEmpty()) Text(homeMsg, fontSize = 13.sp, color = GreenDark)
                         Spacer(Modifier.height(10.dp))
                         PrimaryButton("Aktuellen Standort als Startpunkt", onSetHome)
@@ -978,7 +978,7 @@ fun MeTab(
                             }
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text("Nach dem Wechsel schließt sich die App kurz, das neue Logo erscheint nach ein paar Sekunden.", fontSize = 13.sp, color = Muted)
+                        EText("Nach dem Wechsel schließt sich die App kurz, das neue Logo erscheint nach ein paar Sekunden.", fontSize = 13.sp, color = Muted)
                     }
         }
                 "Health Connect" -> {
@@ -987,7 +987,7 @@ fun MeTab(
                         if (status.isNotEmpty()) Text(status, fontSize = 13.sp, color = Muted)
                         if (store.oldestSeen > 0) {
                             val d = Instant.ofEpochMilli(store.oldestSeen).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY))
-                            Text("Älteste Einheit in Health Connect: $d", fontSize = 13.sp, color = Muted)
+                            EText("Älteste Einheit in Health Connect: $d", fontSize = 13.sp, color = Muted)
                             Text(if (store.historyGranted) "Zugriff auf ältere Daten: erlaubt" else "Zugriff auf ältere Daten: nicht erlaubt (nur letzte 30 Tage)", fontSize = 13.sp, color = Muted)
                         }
                         Spacer(Modifier.height(10.dp))
@@ -998,7 +998,7 @@ fun MeTab(
         }
                 "Updates" -> {
                     Card {
-                        Text("Installiert: Version ${BuildConfig.VERSION_NAME}", fontSize = 15.sp, color = Ink)
+                        EText("Installiert: Version ${BuildConfig.VERSION_NAME}", fontSize = 15.sp, color = Ink)
                         if (updateMsg.isNotEmpty()) Text(updateMsg, fontSize = 13.sp, color = Muted)
                         Spacer(Modifier.height(10.dp))
                         if (update != null) PrimaryButton("Version ${update.versionCode} installieren") { onInstall(update) }
@@ -1096,7 +1096,7 @@ fun VillageRow(v: Village, p: Float) {
         Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(99.dp)).background(Track)) {
             Box(Modifier.fillMaxWidth(p.coerceIn(0.02f, 1f)).height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color(v.color)))
         }
-        Text("${(p * 100).toInt()} %", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink,
+        EText("${(p * 100).toInt()} %", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink,
             modifier = Modifier.width(44.dp), textAlign = TextAlign.End)
     }
 }
@@ -1122,14 +1122,14 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Spacer(Modifier.height(8.dp))
-        Text("Abzeichen", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = TabTheme.all[2].dark)
+        EText("Abzeichen", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = TabTheme.all[2].dark)
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Yellow).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                Text("Level $level · ${Points.levelName(level)}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
-                Text("${points % 500} / 500", fontSize = 14.sp, color = Ink)
+                EText("Level $level · ${Points.levelName(level)}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
+                EText("${points % 500} / 500", fontSize = 14.sp, color = Ink)
             }
             AvatarBar(store, Points.levelProgress(points), Ink, Color.White.copy(alpha = 0.5f), tick = tick)
         }
@@ -1143,13 +1143,13 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
         SectionTitle("Gipfelbuch", "${progress.stamps.size} von ${Places.pois.size}")
         open.firstOrNull()?.let { next ->
             Card {
-                Text("Nächstes Ziel", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = BlueDark)
+                EText("Nächstes Ziel", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = BlueDark)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     Text(next.name, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
-                    Text("ca. %.1f km".format(Locale.GERMANY, footKm(here, next)), fontSize = 14.sp, color = Muted)
+                    EText("ca. %.1f km".format(Locale.GERMANY, footKm(here, next)), fontSize = 14.sp, color = Muted)
                 }
-                Text("Stempel holen: +${Places.STAMP_POINTS} Punkte. Einfach hinlaufen, der Stempel kommt automatisch.", fontSize = 14.sp, color = Color(0xFF3C4043))
-                Text("Entfernung von deinem Startpunkt, geschätzter Fußweg.", fontSize = 12.sp, color = Muted)
+                EText("Stempel holen: +${Places.STAMP_POINTS} Punkte. Einfach hinlaufen, der Stempel kommt automatisch.", fontSize = 14.sp, color = Color(0xFF3C4043))
+                EText("Entfernung von deinem Startpunkt, geschätzter Fußweg.", fontSize = 12.sp, color = Muted)
             }
         }
         Card {
@@ -1289,11 +1289,11 @@ fun UpdateProgress(percent: Int) {
                             Offset(sw / 2, sw / 2), androidx.compose.ui.geometry.Size(r * 2, r * 2), style = Stroke(sw, cap = StrokeCap.Round))
                     }
                 }
-                Text("$percent %", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Ink)
+                EText("$percent %", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Ink)
             }
             Spacer(Modifier.height(16.dp))
-            Text("Update wird geladen", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-            Text("Gleich fragt Android, ob installiert werden soll.", fontSize = 14.sp, color = Muted, textAlign = TextAlign.Center)
+            EText("Update wird geladen", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+            EText("Gleich fragt Android, ob installiert werden soll.", fontSize = 14.sp, color = Muted, textAlign = TextAlign.Center)
         }
     }
 }
@@ -1309,8 +1309,8 @@ fun StepsCard(monthly: Map<String, Long>) {
         val max = entries.maxOf { it.value }.coerceAtLeast(1)
         Column(Modifier.padding(bottom = 10.dp)) {
             Card {
-                Text("Schritte $year", fontSize = 14.sp, color = Muted)
-                Text("%,d".format(Locale.GERMANY, total), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Ink)
+                EText("Schritte $year", fontSize = 14.sp, color = Muted)
+                EText("%,d".format(Locale.GERMANY, total), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Ink)
                 Spacer(Modifier.height(10.dp))
                 val colors = listOf(Color(0xFF00A396), Red, Yellow, Green)
                 entries.sortedByDescending { it.key }.forEachIndexed { i, (key, n) ->
@@ -1322,7 +1322,7 @@ fun StepsCard(monthly: Map<String, Long>) {
                             Box(Modifier.fillMaxWidth((n.toFloat() / max).coerceIn(0.03f, 1f)).height(10.dp)
                                 .clip(RoundedCornerShape(99.dp)).background(colors[i % 4]))
                         }
-                        Text("%,d".format(Locale.GERMANY, n), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink,
+                        EText("%,d".format(Locale.GERMANY, n), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink,
                             modifier = Modifier.width(86.dp), textAlign = TextAlign.End, maxLines = 1)
                     }
                 }
@@ -1403,8 +1403,8 @@ fun StrollerStats(walks: List<Walk>) {
             StrollerArt(Modifier.size(width = 58.dp, height = 44.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Mit Kinderwagen", fontSize = 14.sp, color = Muted)
-                Text("%.1f km".format(Locale.GERMANY, totalKm), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Ink)
+                EText("Mit Kinderwagen", fontSize = 14.sp, color = Muted)
+                EText("%.1f km".format(Locale.GERMANY, totalKm), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Ink)
             }
         }
         Text(
@@ -1414,9 +1414,9 @@ fun StrollerStats(walks: List<Walk>) {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFF8E44FF)))
-            Text(" mit Kinderwagen   ", fontSize = 12.sp, color = Muted)
+            EText(" mit Kinderwagen   ", fontSize = 12.sp, color = Muted)
             Box(Modifier.size(10.dp).clip(CircleShape).background(BlueTint))
-            Text(" gesamt", fontSize = 12.sp, color = Muted)
+            EText(" gesamt", fontSize = 12.sp, color = Muted)
         }
         Spacer(Modifier.height(6.dp))
         val max = byMonth.values.maxOfOrNull { l -> l.sumOf { it.km } }?.coerceAtLeast(0.1) ?: 1.0
@@ -1431,7 +1431,7 @@ fun StrollerStats(walks: List<Walk>) {
                         if (st > 0) Box(Modifier.fillMaxWidth((st / all).toFloat().coerceIn(0.05f, 1f)).height(12.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF8E44FF)))
                     }
                 }
-                Text("%.0f / %.0f km".format(Locale.GERMANY, st, all), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink,
+                EText("%.0f / %.0f km".format(Locale.GERMANY, st, all), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink,
                     modifier = Modifier.width(96.dp), textAlign = TextAlign.End, maxLines = 1)
             }
         }
@@ -1452,10 +1452,10 @@ fun QuestsCard(store: Store, walks: List<Walk>, onChest: (String) -> Unit) {
     val allDone = states.all { it.done }
     var opened by remember(key) { mutableStateOf(key in store.openedChests) }
 
-    Text("Wochenquests", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+    EText("Wochenquests", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${states.count { it.done }} von 3 geschafft", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
+            EText("${states.count { it.done }} von 3 geschafft", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
             Text(if (daysLeft == 1) "noch heute" else "noch $daysLeft Tage", fontSize = 13.sp, color = Muted)
         }
         Spacer(Modifier.height(10.dp))
@@ -1469,7 +1469,7 @@ fun QuestsCard(store: Store, walks: List<Walk>, onChest: (String) -> Unit) {
                     if (q.done) Canvas(Modifier.size(14.dp)) {
                         val p = Path().apply { moveTo(size.width * 0.1f, size.height * 0.55f); lineTo(size.width * 0.4f, size.height * 0.85f); lineTo(size.width * 0.92f, size.height * 0.2f) }
                         drawPath(p, Color.White, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
-                    } else Text("${i + 1}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted)
+                    } else EText("${i + 1}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -1558,7 +1558,7 @@ fun QuestHistory(store: Store, walks: List<Walk>) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { open = !open }.padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Vergangene Wochen", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
+        EText("Vergangene Wochen", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
         // Aufklapp-Pfeil im grauen Kästchen
         Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Track), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(12.dp).rotate(if (open) 180f else 0f)) {
@@ -1569,7 +1569,7 @@ fun QuestHistory(store: Store, walks: List<Walk>) {
     }
     if (!open) return
     if (weeks.isEmpty()) {
-        Text("Hier erscheinen deine Wochen, sobald die erste vorbei ist.", fontSize = 13.sp, color = Muted)
+        EText("Hier erscheinen deine Wochen, sobald die erste vorbei ist.", fontSize = 13.sp, color = Muted)
         return
     }
     val fmt = DateTimeFormatter.ofPattern("d. MMM", Locale.GERMANY)
@@ -1578,8 +1578,8 @@ fun QuestHistory(store: Store, walks: List<Walk>) {
         val chest = key in store.openedChests
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${monday.format(fmt)} – ${monday.plusDays(6).format(fmt)}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
-                Text("${states.count { it.done }}/3" + if (chest) " · Truhe" else "", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                EText("${monday.format(fmt)} – ${monday.plusDays(6).format(fmt)}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
+                EText("${states.count { it.done }}/3" + if (chest) " · Truhe" else "", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     color = if (states.all { it.done }) GreenDark else Muted)
             }
             Spacer(Modifier.height(6.dp))
@@ -1612,7 +1612,7 @@ fun GoalsCard(store: Store) {
         WidgetDraw.updateAll(context)
     }
     Card {
-        Text("Heute: %,d Schritte · %.1f km".format(Locale.GERMANY, store.todaySteps, store.todaySteps.toDouble() / perKm.coerceAtLeast(1)),
+        EText("Heute: %,d Schritte · %.1f km".format(Locale.GERMANY, store.todaySteps, store.todaySteps.toDouble() / perKm.coerceAtLeast(1)),
             fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
         Spacer(Modifier.height(12.dp))
         StepperField("Tagesziel", goal, "Schritte, in 500er-Schritten", 500, 1000..100000, listOf(10000, 11000, 12000, 15000), Blue,
@@ -1623,7 +1623,7 @@ fun GoalsCard(store: Store) {
             GlassField("Wiege-Erinnerung um", "%02d:%02d".format(hour, minute), "Uhr", accent, Modifier.weight(1f)) { pad = "time" }
         }
         Spacer(Modifier.height(10.dp))
-        Text("Änderungen werden sofort gespeichert. Für das Widget: Startbildschirm lange drücken, „Widgets“, dann Albgänger.", fontSize = 12.sp, color = Muted)
+        EText("Änderungen werden sofort gespeichert. Für das Widget: Startbildschirm lange drücken, „Widgets“, dann Albgänger.", fontSize = 12.sp, color = Muted)
     }
     when (pad) {
         "goal" -> NumberPadDialog("Tagesziel", goal.toString(), "Schritte", Blue, error = err, onDismiss = { pad = "" }) { v ->
@@ -1693,7 +1693,7 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, startKm: Boolean 
             } else {
                 Box(Modifier.fillMaxSize().background(Color(0xFFCDD3DB)), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-                        Text("Keine Route vorhanden", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+                        EText("Keine Route vorhanden", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
                         Text(if (w.routeNeedsConsent) "Samsung Health möchte, dass du die Route einmal freigibst." else "Für diese Aktivität hat Samsung Health keine GPS-Route geschickt.",
                             fontSize = 14.sp, color = Color(0xFF3C4043), textAlign = TextAlign.Center)
                         if (w.routeNeedsConsent) {
@@ -1734,10 +1734,10 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, startKm: Boolean 
             }
             stats?.let { MoreAboutTour(w, it) }
             Card {
-                Text("Schritte im Detail", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
+                EText("Schritte im Detail", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
                 Spacer(Modifier.height(6.dp))
-                Text("Uhr: %,d · Handy: %,d · abgeglichen: %,d".format(Locale.GERMANY, w.watchSteps, w.phoneSteps, w.mergedSteps), fontSize = 14.sp, color = Color(0xFF3C4043))
-                if (w.stroller == 1) Text("mit Kinderwagen, es zählen die Handy-Schritte", fontSize = 14.sp, color = YellowDark, fontWeight = FontWeight.SemiBold)
+                EText("Uhr: %,d · Handy: %,d · abgeglichen: %,d".format(Locale.GERMANY, w.watchSteps, w.phoneSteps, w.mergedSteps), fontSize = 14.sp, color = Color(0xFF3C4043))
+                if (w.stroller == 1) EText("mit Kinderwagen, es zählen die Handy-Schritte", fontSize = 14.sp, color = YellowDark, fontWeight = FontWeight.SemiBold)
                 if (w.stroller == 0 && w.strollerSuspected) { Spacer(Modifier.height(10.dp)); StrollerQuestion(w, onStroller) }
                 if (w.stroller != 0) {
                     Spacer(Modifier.height(8.dp))
@@ -1746,11 +1746,11 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, startKm: Boolean 
             }
             Card(if (store.counts(w)) GreenTint else Color.White) {
                 if (store.counts(w)) {
-                    Text("+${Points.forWalk(w)} Punkte", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = GreenDark)
-                    Text("%.1f km × %d Punkte".format(Locale.GERMANY, w.km, if (w.running) 15 else 10) + if (w.km > 7) " + Langstrecken-Bonus" else "", fontSize = 13.sp, color = GreenDark)
+                    EText("+${Points.forWalk(w)} Punkte", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = GreenDark)
+                    EText("%.1f km × %d Punkte".format(Locale.GERMANY, w.km, if (w.running) 15 else 10) + if (w.km > 7) " + Langstrecken-Bonus" else "", fontSize = 13.sp, color = GreenDark)
                 } else {
-                    Text("Nur für die Statistik", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
-                    Text("Diese Aktivität war vor deinem Spielstart. Sie zählt für Kilometer und Schritte, aber nicht für Punkte.", fontSize = 13.sp, color = Muted)
+                    EText("Nur für die Statistik", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+                    EText("Diese Aktivität war vor deinem Spielstart. Sie zählt für Kilometer und Schritte, aber nicht für Punkte.", fontSize = 13.sp, color = Muted)
                 }
             }
             Spacer(Modifier.height(110.dp))
@@ -1810,7 +1810,7 @@ fun SubPage(title: String, onBack: () -> Unit, content: @Composable androidx.com
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-            Pressable(onBack, Modifier.size(44.dp).gloss(Color.White, Ink, radius = 22.dp)) { Text("‹", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink) }
+            Pressable(onBack, Modifier.size(44.dp).gloss(Color.White, Ink, radius = 22.dp)) { EText("‹", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink) }
             Spacer(Modifier.width(12.dp))
             Text(title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -1832,11 +1832,11 @@ fun LevelMini(store: Store, progress: Progress, points: Int, level: Int, cells: 
             Avatar(store, 44.dp, ring = Blue, tick = tick)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Level $level · $points Punkte", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                EText("Level $level · $points Punkte", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Box(Modifier.padding(vertical = 5.dp).fillMaxWidth().height(7.dp).clip(RoundedCornerShape(7.dp)).background(Track)) {
                     Box(Modifier.fillMaxWidth(Points.levelProgress(points).coerceIn(0.02f, 1f)).height(7.dp).clip(RoundedCornerShape(7.dp)).background(Blue))
                 }
-                Text("Noch ca. ${Points.kmToNext(points)} km bis Level ${level + 1}", fontSize = 12.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                EText("Noch ca. ${Points.kmToNext(points)} km bis Level ${level + 1}", fontSize = 12.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(8.dp))
             Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(Track), contentAlignment = Alignment.Center) {
@@ -1862,17 +1862,17 @@ fun StrollerAskDialog(start: Long, km: Double, onAnswer: (Int) -> Unit, onLater:
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             StrollerArt(Modifier.size(96.dp, 72.dp))
             Spacer(Modifier.height(10.dp))
-            Text("War der Kinderwagen dabei?", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink, textAlign = TextAlign.Center)
+            EText("War der Kinderwagen dabei?", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Ink, textAlign = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
-            Text("Spaziergang · " + st.format(DateTimeFormatter.ofPattern("EEEE d.M. · HH:mm", Locale.GERMANY)) + " Uhr · " + "%.1f km".format(Locale.GERMANY, km),
+            EText("Spaziergang · " + st.format(DateTimeFormatter.ofPattern("EEEE d.M. · HH:mm", Locale.GERMANY)) + " Uhr · " + "%.1f km".format(Locale.GERMANY, km),
                 fontSize = 14.sp, color = Muted, textAlign = TextAlign.Center)
             Spacer(Modifier.height(18.dp))
             GlowButton("Ja, mit Kinderwagen") { onAnswer(1) }
             Spacer(Modifier.height(8.dp))
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)).background(Track).clickable { onAnswer(2) }.padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
-                Text("Nein, ohne", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                EText("Nein, ohne", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
             }
-            Text("Später", fontSize = 14.sp, color = Muted, modifier = Modifier.clickable { onLater() }.padding(12.dp))
+            EText("Später", fontSize = 14.sp, color = Muted, modifier = Modifier.clickable { onLater() }.padding(12.dp))
         }
     }
 }
@@ -1912,21 +1912,21 @@ fun WearPicker(sync: () -> Unit) {
             .clickable { Haptics.tick(c); Wear.set(c, key); m = key; sync() }.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(name, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = if (on) Neon else Ink, modifier = Modifier.weight(1f))
-                if (on) Text("✓", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
+                if (on) EText("✓", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
             }
             Text(text, fontSize = 14.sp, color = if (on) Color.White else Muted, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp))
         }
     }
     if (m == "whoop") Card {
-        Text("Symbol in der Leiste ausblenden", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-        Text("Der Puls-Rekorder braucht von Android aus eine Mitteilung. Du kannst sie ausblenden – die Aufzeichnung läuft trotzdem weiter.\nTippe unten auf den Knopf und schalte dort „Puls-Rekorder“ aus.",
+        EText("Symbol in der Leiste ausblenden", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        EText("Der Puls-Rekorder braucht von Android aus eine Mitteilung. Du kannst sie ausblenden – die Aufzeichnung läuft trotzdem weiter.\nTippe unten auf den Knopf und schalte dort „Puls-Rekorder“ aus.",
             fontSize = 14.sp, color = Muted, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
-        Text("🔕 Mitteilung ausblenden", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+        EText("🔕 Mitteilung ausblenden", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
             modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(99.dp)).background(Neon).clickable { HrService.openNoteSettings(c) }.padding(horizontal = 16.dp, vertical = 10.dp))
     }
     if (m == "whoop") Card {
-        Text("So klappt's mit dem WHOOP", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-        Text("1. In der WHOOP-App unter Integrationen „Health Connect“ einschalten.\n2. Für den Live-Puls: unter „Strecke aufzeichnen“ das Band koppeln.",
+        EText("So klappt's mit dem WHOOP", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        EText("1. In der WHOOP-App unter Integrationen „Health Connect“ einschalten.\n2. Für den Live-Puls: unter „Strecke aufzeichnen“ das Band koppeln.",
             fontSize = 14.sp, color = Muted, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
     }
 }
@@ -1943,7 +1943,7 @@ fun BadgeInfoSheet(i: BadgeInfo, onTour: (String) -> Unit, onDismiss: () -> Unit
             .border(1.5.dp, Neon.copy(alpha = 0.5f), RoundedCornerShape(28.dp)).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val (asset, tier) = remember(i) { Badge3D.forName(i.name, i.icon, BadgeTier.argb(i.color)) }
             Badge3D.Spinnable(asset, if (i.earned) tier else -1, 190.dp, spinOnShow = i.earned)
-            Text("zum Drehen wischen", fontSize = 11.sp, color = Color(0xFFB9B3E6))
+            EText("zum Drehen wischen", fontSize = 11.sp, color = Color(0xFFB9B3E6))
             Spacer(Modifier.height(8.dp))
             Text(i.name, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, textAlign = TextAlign.Center)
             Text(i.status, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (i.earned) Neon else Color(0xFFB9B3E6), textAlign = TextAlign.Center,
@@ -1952,10 +1952,10 @@ fun BadgeInfoSheet(i: BadgeInfo, onTour: (String) -> Unit, onDismiss: () -> Unit
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 i.walkId?.let { id ->
-                    Text("Tour ansehen", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = InkDark,
+                    EText("Tour ansehen", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = InkDark,
                         modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { onTour(id) }.padding(horizontal = 18.dp, vertical = 11.dp))
                 }
-                Text("Schließen", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
+                EText("Schließen", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
                     modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.12f)).clickable { onDismiss() }.padding(horizontal = 18.dp, vertical = 11.dp))
             }
         }

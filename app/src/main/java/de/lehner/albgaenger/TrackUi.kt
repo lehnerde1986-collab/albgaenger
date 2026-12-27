@@ -122,10 +122,10 @@ fun TrackButton(showButton: Boolean = true) {
             Modifier.gloss(Green, Green, radius = 999.dp)) {
             Row(Modifier.padding(start = 12.dp, end = 18.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(26.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
-                    Text("▶", color = Color.White, fontSize = 12.sp)
+                    EText("▶", color = Color.White, fontSize = 12.sp)
                 }
                 Spacer(Modifier.width(8.dp))
-                Text("Los geht's", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                EText("Los geht's", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
             }
         }
     } else {
@@ -234,8 +234,8 @@ fun TrackSettings() {
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Ansage jeden Kilometer", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
-                Text("Strecke, Gesamtzeit, letzter Kilometer, Schritte bis zum Tagesziel und ein paar motivierende Worte – über Kopfhörer oder Lautsprecher", fontSize = 13.sp, color = Muted)
+                EText("Ansage jeden Kilometer", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
+                EText("Strecke, Gesamtzeit, letzter Kilometer, Schritte bis zum Tagesziel und ein paar motivierende Worte – über Kopfhörer oder Lautsprecher", fontSize = 13.sp, color = Muted)
             }
             Switch(talk, { talk = it; Tracker.setAnnounce(c, it); Haptics.tick(c) }, colors = SwitchDefaults.colors(checkedTrackColor = Green))
         }
@@ -245,16 +245,16 @@ fun TrackSettings() {
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Automatische Pause", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
-                Text("Pausiert nach ${Tracker.PAUSE_SECS} Sekunden Stehen, geht beim ersten Schritt weiter", fontSize = 13.sp, color = Muted)
+                EText("Automatische Pause", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
+                EText("Pausiert nach ${Tracker.PAUSE_SECS} Sekunden Stehen, geht beim ersten Schritt weiter", fontSize = 13.sp, color = Muted)
             }
             Switch(pause, { pause = it; Tracker.setAutoPause(c, it); Haptics.tick(c) }, colors = SwitchDefaults.colors(checkedTrackColor = Green))
         }
         Spacer(Modifier.padding(top = 12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Nach langer Pause beenden", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
-                Text("Steht die Aufnahme ${Tracker.END_MIN} Minuten in der Pause, wird sie gespeichert und beendet", fontSize = 13.sp, color = Muted)
+                EText("Nach langer Pause beenden", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
+                EText("Steht die Aufnahme ${Tracker.END_MIN} Minuten in der Pause, wird sie gespeichert und beendet", fontSize = 13.sp, color = Muted)
             }
             Switch(end, { end = it; Tracker.setAutoEnd(c, it); Haptics.tick(c) }, colors = SwitchDefaults.colors(checkedTrackColor = Green))
         }
@@ -262,8 +262,8 @@ fun TrackSettings() {
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Automatisch aufzeichnen", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
-                Text("Startet, sobald du losläufst", fontSize = 13.sp, color = Muted)
+                EText("Automatisch aufzeichnen", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
+                EText("Startet, sobald du losläufst", fontSize = 13.sp, color = Muted)
             }
             Switch(auto, { on -> if (on) enable() else { Tracker.setAuto(c, false); auto = false } },
                 colors = SwitchDefaults.colors(checkedTrackColor = Green))
@@ -278,7 +278,7 @@ fun TrackSettings() {
             if (!Tracker.hasBackgroundLocation(c) && Build.VERSION.SDK_INT >= 29) {
                 Spacer(Modifier.padding(top = 10.dp))
                 PrimaryButton("Standort auf „Immer erlauben“ stellen") { bgLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) }
-                Text("Ohne das kann die App nicht aufzeichnen, wenn sie zu ist. Im nächsten Fenster „Immer zulassen“ wählen.", fontSize = 12.sp, color = Muted)
+                EText("Ohne das kann die App nicht aufzeichnen, wenn sie zu ist. Im nächsten Fenster „Immer zulassen“ wählen.", fontSize = 12.sp, color = Muted)
             }
         }
         Spacer(Modifier.padding(top = 10.dp))
@@ -331,7 +331,7 @@ fun VoicePicker() {
     Spacer(Modifier.padding(top = 10.dp))
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White).clickable { open = !open }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Stimme", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
+            EText("Stimme", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
             Text(if (sel != null) "Ausgewählt ✓ · antippen zum Ändern" else "Automatisch: weibliche Stimme", fontSize = 13.sp, color = Muted)
         }
         FoldArrow(open)
@@ -344,18 +344,18 @@ fun VoicePicker() {
                     modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) Ink else Color.White).clickable { engine = e.name; voices = emptyList() }.padding(horizontal = 12.dp, vertical = 7.dp))
             }
         }
-        if (voices.isEmpty()) Text("Stimmen werden geladen …", fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
+        if (voices.isEmpty()) EText("Stimmen werden geladen …", fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
         voices.forEachIndexed { i, v ->
             val on = sel == v.name
             Row(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Color(0xFFFFD9EE) else Color.White)
                 .clickable { sel = v.name; Voices.set(c, engine ?: tts?.defaultEngine, v.name); Haptics.tick(c) }.padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Stimme ${i + 1}" + when (Voices.female(v)) { true -> " · weiblich"; false -> " · männlich"; else -> "" } + if (on) " ✓" else "",
+                    EText("Stimme ${i + 1}" + when (Voices.female(v)) { true -> " · weiblich"; false -> " · männlich"; else -> "" } + if (on) " ✓" else "",
                         fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
                     Text(if (v.isNetworkConnectionRequired) "braucht Internet" else "geht auch offline", fontSize = 12.sp, color = Muted)
                 }
-                Text("▶ Probe", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+                EText("▶ Probe", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
                     modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable {
                         tts?.let { t -> t.voice = v; t.speak("4 Kilometer geschafft. Schönes Tempo, weiter so!", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "probe") }
                     }.padding(horizontal = 12.dp, vertical = 7.dp))
@@ -381,23 +381,23 @@ fun HrSensorCard() {
             else if (HrSensor.permsOk(c)) { open = true; HrSensor.scan(c, true) } else perm.launch(HrSensor.perms())
         }, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Live-Puls (WHOOP / Brustgurt)", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
+                EText("Live-Puls (WHOOP / Brustgurt)", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
                 Text(saved?.let { "Gekoppelt: ${it.second} · wird bei jeder Aufnahme verbunden" } ?: "Für den echten Puls in der Kilometer-Ansage", fontSize = 13.sp, color = Muted)
             }
             FoldArrow(open)
         }
         if (open) {
-            Text("In der WHOOP-App „Herzfrequenz übertragen“ einschalten (Geräteeinstellungen). Dann taucht das Band hier auf.", fontSize = 13.sp, color = Muted,
+            EText("In der WHOOP-App „Herzfrequenz übertragen“ einschalten (Geräteeinstellungen). Dann taucht das Band hier auf.", fontSize = 13.sp, color = Muted,
                 modifier = Modifier.padding(top = 8.dp))
             if (HrSensor.found.isEmpty()) Text(if (HrSensor.scanning) "Suche …" else "Nichts gefunden", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
             HrSensor.found.forEach { (addr, name) ->
                 val on = saved?.first == addr
                 Row(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Color(0xFFFFD9EE) else Color.White)
                     .clickable { HrSensor.save(c, addr, name); saved = addr to name; Haptics.tick(c); HrService.ensure(c) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("❤️ $name" + if (on) " ✓" else "", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
+                    EText("❤️ $name" + if (on) " ✓" else "", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
                 }
             }
-            if (saved != null) Text("Entkoppeln", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted,
+            if (saved != null) EText("Entkoppeln", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Muted,
                 modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(99.dp)).background(Color.White).clickable { HrSensor.save(c, null, null); saved = null; HrService.ensure(c) }.padding(horizontal = 12.dp, vertical = 7.dp))
         }
     }
@@ -420,7 +420,7 @@ fun CloudVoiceCard() {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Ink else Color.White).clickable { open = !open }.padding(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("✨ Natürliche Stimme (Google)", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (on) Neon else Ink)
+            EText("✨ Natürliche Stimme (Google)", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (on) Neon else Ink)
             Text(if (on) "An · Stimme $voice · ohne Netz übernimmt die Handy-Stimme" else if (key.length > 20) "Aus" else "Noch kein Schlüssel eingetragen",
                 fontSize = 13.sp, color = if (on) Color.White else Muted)
         }
@@ -428,11 +428,11 @@ fun CloudVoiceCard() {
     }
     if (!open) return
     androidx.compose.material3.OutlinedTextField(key, { key = it.trim(); CloudVoice.setKey(c, key); on = CloudVoice.on(c) },
-        label = { Text("API-Schlüssel") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        label = { EText("API-Schlüssel") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         visualTransformation = if (key.length > 20) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None)
     Text(if (help) "So bekommst du den Schlüssel ▴" else "So bekommst du den Schlüssel ▾", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = BlueDark,
         modifier = Modifier.padding(top = 6.dp).clickable { help = !help }.padding(4.dp))
-    if (help) Text("1. console.cloud.google.com öffnen und mit deinem Google-Konto anmelden.\n" +
+    if (help) EText("1. console.cloud.google.com öffnen und mit deinem Google-Konto anmelden.\n" +
         "2. Oben „Projekt erstellen“, Name z. B. Albgaenger.\n" +
         "3. Abrechnung einrichten (Karte nötig, die erste Million Zeichen pro Monat ist frei).\n" +
         "4. Nach „Cloud Text-to-Speech API“ suchen und „Aktivieren“ tippen.\n" +
@@ -441,7 +441,7 @@ fun CloudVoiceCard() {
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White).padding(12.dp))
     if (key.length > 20) {
         Row(Modifier.padding(top = 8.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Natürliche Stimme benutzen", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
+            EText("Natürliche Stimme benutzen", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
             androidx.compose.material3.Switch(on, { CloudVoice.setOn(c, it); on = CloudVoice.on(c) })
         }
         status?.let { Text(it, fontSize = 13.sp, color = if (it.startsWith("✓")) GreenDark else Color(0xFFC21E52), modifier = Modifier.padding(top = 4.dp)) }

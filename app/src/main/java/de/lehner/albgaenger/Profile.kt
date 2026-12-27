@@ -159,7 +159,7 @@ fun ProfileDialog(store: Store, onDone: () -> Unit, onDismiss: () -> Unit) {
                     Avatar(store, 72.dp, ring = accent, tick = photoTick)
                 }
                 Spacer(Modifier.width(12.dp))
-                Text("Tipp aufs Bild, um ein Foto auszuwählen.", fontSize = 14.sp, color = Muted)
+                EText("Tipp aufs Bild, um ein Foto auszuwählen.", fontSize = 14.sp, color = Muted)
             }
             GlassTextField("Name", name, accent, { name = it })
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -177,7 +177,7 @@ fun ProfileDialog(store: Store, onDone: () -> Unit, onDismiss: () -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Spacer(Modifier.weight(1f))
             Pressable(onDismiss, Modifier.gloss(Color(0xFFF1F3F4), Ink, radius = 999.dp, elevation = 1.dp).padding(horizontal = 18.dp, vertical = 12.dp)) {
-                Text("Abbrechen", fontWeight = FontWeight.Bold, color = Ink)
+                EText("Abbrechen", fontWeight = FontWeight.Bold, color = Ink)
             }
             Pressable({
                 val s = num(start); val n = num(now)
@@ -199,7 +199,7 @@ fun ProfileDialog(store: Store, onDone: () -> Unit, onDismiss: () -> Unit) {
                     }
                 }
             }, Modifier.gloss(accent, accent, radius = 999.dp).padding(horizontal = 22.dp, vertical = 12.dp)) {
-                Text("Speichern", fontWeight = FontWeight.ExtraBold, color = Color.White)
+                EText("Speichern", fontWeight = FontWeight.ExtraBold, color = Color.White)
             }
         }
     }
@@ -229,7 +229,7 @@ fun WeightCard(store: Store, tick: Int, onWeigh: () -> Unit) {
     val list = remember(tick) { store.weights }
     Card {
         if (list.isEmpty()) {
-            Text("Noch kein Gewicht eingetragen.", fontSize = 15.sp, color = Ink)
+            EText("Noch kein Gewicht eingetragen.", fontSize = 15.sp, color = Ink)
             Spacer(Modifier.height(10.dp))
             PrimaryButton("Gewicht eintragen", onWeigh)
             return@Card
@@ -259,8 +259,8 @@ fun WeightCard(store: Store, tick: Int, onWeigh: () -> Unit) {
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("aktuell", fontSize = 13.sp, color = Muted)
-                Text("%.1f kg".format(Locale.GERMANY, cur), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
+                EText("aktuell", fontSize = 13.sp, color = Muted)
+                EText("%.1f kg".format(Locale.GERMANY, cur), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -279,9 +279,9 @@ fun WeightCard(store: Store, tick: Int, onWeigh: () -> Unit) {
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFFFEF0C7)).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Nur noch ", fontSize = 15.sp, color = Ink)
-            Text("%.1f kg".format(Locale.GERMANY, toNext), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-            Text(" bis zur Fahne bei %.0f kg".format(Locale.GERMANY, nextMilestone), fontSize = 15.sp, color = Ink)
+            EText("Nur noch ", fontSize = 15.sp, color = Ink)
+            EText("%.1f kg".format(Locale.GERMANY, toNext), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            EText(" bis zur Fahne bei %.0f kg".format(Locale.GERMANY, nextMilestone), fontSize = 15.sp, color = Ink)
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -299,10 +299,10 @@ fun WeightCard(store: Store, tick: Int, onWeigh: () -> Unit) {
                 front = { Tile("${max(0, (lost / 0.25).toInt())}", "Päckchen Butter", YellowTint, YellowDark, Modifier.fillMaxWidth()) },
                 back = { i -> comps[i % comps.size] })
         }
-        Text("Tipp auf die Kacheln für mehr", fontSize = 12.sp, color = Muted)
+        EText("Tipp auf die Kacheln für mehr", fontSize = 12.sp, color = Muted)
         Spacer(Modifier.height(8.dp))
         val fmt = DateTimeFormatter.ofPattern("d. MMM", Locale.GERMANY)
-        Text("Start %.1f kg am %s · %d Einträge".format(Locale.GERMANY, start, Instant.ofEpochMilli(list.first().time).atZone(zone).format(fmt), list.size),
+        EText("Start %.1f kg am %s · %d Einträge".format(Locale.GERMANY, start, Instant.ofEpochMilli(list.first().time).atZone(zone).format(fmt), list.size),
             fontSize = 12.sp, color = Muted)
         Spacer(Modifier.height(10.dp))
         GlowButton("Gewicht eintragen", onClick = onWeigh)
@@ -365,7 +365,7 @@ fun WeightChart(store: Store, list: List<Store.Weight>, tick: Int) {
         }
         // Beschriftung der Fahnen
         flags.forEach { f ->
-            Text("%.0f".format(Locale.GERMANY, f), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = Color.White,
+            EText("%.0f".format(Locale.GERMANY, f), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = Color.White,
                 modifier = Modifier.offset(x = 0.dp,
                     y = with(androidx.compose.ui.platform.LocalDensity.current) { y(f).toDp() } - 7.dp).width(42.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -414,7 +414,7 @@ fun CaloriesCard(store: Store, walks: List<Walk>, tick: Int) {
         Calories.forSteps(store, n, t)
     }
     Card {
-        Text("Kalorien (grob geschätzt)", fontSize = 14.sp, color = Muted)
+        EText("Kalorien (grob geschätzt)", fontSize = 14.sp, color = Muted)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Tile("%,d".format(Locale.GERMANY, week), "kcal diese Woche", RedTint, Red, Modifier.weight(1f))
@@ -426,7 +426,7 @@ fun CaloriesCard(store: Store, walks: List<Walk>, tick: Int) {
             Tile("%,d".format(Locale.GERMANY, stepsKcal), "kcal alle Schritte", GreenTint, GreenDark, Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
-        Text("Gerechnet aus Strecke, Schritten und deinem Gewicht. Nur ein Richtwert.", fontSize = 12.sp, color = Muted)
+        EText("Gerechnet aus Strecke, Schritten und deinem Gewicht. Nur ein Richtwert.", fontSize = 12.sp, color = Muted)
     }
 }
 
