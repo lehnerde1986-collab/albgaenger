@@ -1154,6 +1154,10 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
     val points = progress.points
     val level = Points.level(points)
     val badges = progress.allBadges()
+    var info by remember { mutableStateOf<BadgeInfo?>(null) }
+    info?.let { BadgeInfoSheet(it, onTour = { id -> info = null; onOpen(id) }) { info = null } }
+    fun dateOf(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY))
+    fun tourText(id: String?): String? = id?.let { i -> walks.firstOrNull { it.id == i }?.let { w -> "auf deiner Tour am " + dateOf(w.start) + " · %.1f km".format(Locale.GERMANY, w.km) } }
     val here = homePoint(store, walks) ?: (48.385 to 9.19)
     val open = Places.pois.filter { it.name !in progress.stamps && (it.kind != "secret" || progress.secretRevealed) }
         .sortedBy { haversine(here, it.lat to it.lon) }
@@ -1209,7 +1213,12 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
                             at?.let { "Gestempelt " + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d.M.", Locale.GERMANY)) }
                                 ?: "ca. %.1f km".format(Locale.GERMANY, footKm(here, p)),
                             at != null, poiColor(p.kind), p.kind,
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(enabled = at != null) { progress.stampWalk[p.name]?.let(onOpen) },
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable {
+                                val id = progress.stampWalk[p.name]; val v = progress.visits[p.name] ?: 1
+                                info = BadgeInfo(p.name, p.kind, poiColor(p.kind), at != null,
+                                    if (at != null) "Gestempelt am ${dateOf(at)}" + (if (v > 1) " · schon $v× dort" else "") else "Noch offen · ca. %.1f km von deinem Startpunkt".format(Locale.GERMANY, footKm(here, p)),
+                                    if (at != null) tourText(id) else "Einfach hinlaufen – der Stempel kommt automatisch. +${Places.STAMP_POINTS} Punkte", if (at != null) id else null)
+                            },
                             dashed = true,
                         )
                         }
@@ -1225,14 +1234,17 @@ fun BadgesTab(store: Store, walks: List<Walk>, progress: Progress, onChest: (Str
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                     row.forEach { b ->
                         BadgeCell(b.name, if (b.earned) "geschafft" else b.hint, b.earned, Color(b.color), b.icon,
-                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(enabled = b.earned) {
+                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable {
                                 val id = badgeWalk[b.name]
-                                when {
-                                    id != null -> onOpen(id)
-                                    b.name in Sleep.BADGES -> tip("Im Schlaf geschafft – ohne Spaziergang.")
-                                    b.name in Celebrate.TRAINING_BADGES -> tip("Im Krafttraining geschafft – ohne Spaziergang.")
-                                    else -> tip("Wird noch berechnet …")
-                                }
+                                val w = id?.let { i -> walks.firstOrNull { it.id == i } }
+                                info = BadgeInfo(b.name, b.icon, Color(b.color), b.earned,
+                                    if (!b.earned) "Noch offen" else if (w != null) "Geschafft am ${dateOf(w.start)}" else "Geschafft",
+                                    if (!b.earned) "So klappt's: ${b.hint}" else when {
+                                        w != null -> tourText(id)
+                                        b.name in Sleep.BADGES -> "Im Schlaf geschafft – ohne Spaziergang. ${b.hint}"
+                                        b.name in Celebrate.TRAINING_BADGES -> "Im Krafttraining geschafft. ${b.hint}"
+                                        else -> b.hint
+                                    }, id)
                             })
                     }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -1257,8 +1269,8 @@ fun poiColor(kind: String) = when (kind) {
 fun BadgeCell(name: String, sub: String, earned: Boolean, color: Color, icon: String, modifier: Modifier, dashed: Boolean = false) {
     Column(modifier.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // 3D-Kristall: Farbe ergibt die Edelstein-Stufe, offen = grau
-        Badge3D.Spinnable(icon, if (earned) Badge3D.tierOf(BadgeTier.argb(color)) else -1, 74.dp,
-            modifier = Modifier.alpha(if (earned) 1f else 0.55f))
+        val (asset, tier) = remember(name, icon) { Badge3D.forName(name, icon, BadgeTier.argb(color)) }
+        Badge3D.Spinnable(asset, if (earned) tier else -1, 78.dp)
         Spacer(Modifier.height(6.dp))
         Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (earned) Ink else Color(0xFF3C4043),
             textAlign = TextAlign.Center, maxLines = 2, lineHeight = 15.sp)
@@ -2039,5 +2051,36 @@ fun WearPicker(sync: () -> Unit) {
         Text("So klappt's mit dem WHOOP", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         Text("1. In der WHOOP-App unter Integrationen „Health Connect“ einschalten.\n2. Für den Live-Puls: unter „Strecke aufzeichnen“ das Band koppeln.",
             fontSize = 14.sp, color = Muted, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+
+/** Was im Info-Fenster eines Abzeichens oder Stempels steht. */
+data class BadgeInfo(val name: String, val icon: String, val color: Color, val earned: Boolean, val status: String, val detail: String?, val walkId: String?)
+
+/** Antippen eines Abzeichens: groß in 3D (dreht sich einmal), wann und wo geschafft. */
+@Composable
+fun BadgeInfoSheet(i: BadgeInfo, onTour: (String) -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF141A3C), Color(0xFF3B1C6E))))
+            .border(1.5.dp, Neon.copy(alpha = 0.5f), RoundedCornerShape(28.dp)).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            val (asset, tier) = remember(i) { Badge3D.forName(i.name, i.icon, BadgeTier.argb(i.color)) }
+            Badge3D.Spinnable(asset, if (i.earned) tier else -1, 190.dp, spinOnShow = i.earned)
+            Text("zum Drehen wischen", fontSize = 11.sp, color = Color(0xFFB9B3E6))
+            Spacer(Modifier.height(8.dp))
+            Text(i.name, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, textAlign = TextAlign.Center)
+            Text(i.status, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (i.earned) Neon else Color(0xFFB9B3E6), textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 4.dp))
+            i.detail?.let { Text(it, fontSize = 14.sp, color = Color(0xFFD9D4FF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp)) }
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                i.walkId?.let { id ->
+                    Text("Tour ansehen", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = InkDark,
+                        modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { onTour(id) }.padding(horizontal = 18.dp, vertical = 11.dp))
+                }
+                Text("Schließen", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
+                    modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.12f)).clickable { onDismiss() }.padding(horizontal = 18.dp, vertical = 11.dp))
+            }
+        }
     }
 }

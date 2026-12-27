@@ -266,7 +266,7 @@ fun CelebrationOverlay(win: Win, progress: Progress, walks: List<Walk> = emptyLi
                         val turns = ease((t - 0.5f) * 0.8f) * 2f + sin(t * 1.6f) * 0.03f
                         Box(Modifier.size(220.dp).onGloballyPositioned { c -> origin = c.positionInWindow() + Offset(c.size.width / 2f, c.size.height / 2f) }
                             .graphicsLayer { scaleX = ms; scaleY = ms; translationY = sin(t * 2f) * 6f }, contentAlignment = Alignment.Center) {
-                            Badge3D.Draw(win.icon.ifEmpty { "pin" }, win.tier, 220.dp, turns)
+                            Badge3D.Draw(Badge3D.forName(win.name, win.icon, win.color).first, win.tier, 220.dp, turns)
                         }
                     } else Box(
                         Modifier.size(200.dp).onGloballyPositioned { c -> origin = c.positionInWindow() + Offset(c.size.width / 2f, c.size.height / 2f) }

@@ -63,12 +63,12 @@ class ShotTest {
     @Test fun karte() = page(0, "karte")
     @Test fun abzeichen() {
         rule.mainClock.autoAdvance = false
+        val names = listOf("Bärenhöhle", "Roßbergturm", "Gänsewag", "Schloss Lichtenstein", "10 km Kinderwagen", "Papa-Nacht überstanden", "Frühaufsteher", "1 Minute Plank", "Tiefseetaucher")
         rule.setContent {
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.background(Color(0xFFE7ECEF))) {
-                listOf("pin", "sun", "home", "scale").forEach { k ->
-                    androidx.compose.foundation.layout.Row { (-1..4).forEach { t -> NeonCrest(if (k == "pin") "10 km" else "", t, if (t >= 2) 2 else 0, 66.dp, kind = k) } }
-                }
-                androidx.compose.foundation.layout.Row { listOf(0.08f, 0.2f, 0.33f).forEach { Badge3D.Draw("sun", 2, 130.dp, it) } }
+                names.chunked(3).forEachIndexed { r, row -> androidx.compose.foundation.layout.Row { row.forEach { n -> BadgeCell(n, "geschafft", r != 2 || n != "Tiefseetaucher", Color(0xFF00A396), "pin", androidx.compose.ui.Modifier.weight(1f)) } } }
+                androidx.compose.foundation.layout.Row { (-1..4).forEach { t -> NeonCrest("10 km", t, 0, 66.dp, kind = "pin") } }
+                BadgeInfoSheet(BadgeInfo("Bärenhöhle", "cave", Color(0xFFE8960A), true, "Gestempelt am 26. Dezember 2026", "auf deiner Tour am 26. Dezember 2026 · 6,4 km", "x"), {}) {}
             }
         }
         shot("abzeichen")

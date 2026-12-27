@@ -58,7 +58,7 @@ import kotlin.math.sin
 @Composable
 fun NeonCrest(label: String, tier: Int, stars: Int, size: Dp, icon: String = "", modifier: Modifier = Modifier, kind: String = "pin") {
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        Badge3D.Spinnable(kind, tier, size * 0.92f, modifier = Modifier.graphicsLayer { alpha = if (tier < 0) 0.55f else 1f })
+        Badge3D.Spinnable(kind, tier, size * 0.92f)
         Canvas(Modifier.size(size)) {
             val cx = this.size.width / 2; val r = this.size.minDimension * 0.42f
             val shown = stars.coerceAtMost(11)
