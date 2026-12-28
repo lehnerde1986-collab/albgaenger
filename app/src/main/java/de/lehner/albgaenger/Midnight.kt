@@ -11,6 +11,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -201,31 +203,29 @@ object Load {
 /** Die fünf Bereiche zum Wischen (Reiter-Nummern wie bisher). */
 val PAGES = listOf("Heute" to 5, "Körper" to 4, "Training" to 6, "Gewicht" to 7, "Karte" to 0)
 
-/** Akkustand des WHOOP-Bands klein im Kopfbereich (nur wenn bekannt). */
+/** Akkustand des WHOOP-Bands als runder Neon-Punkt links neben „Start“ (nur wenn bekannt). */
 @Composable
 private fun BandBattery() {
     val c = androidx.compose.ui.platform.LocalContext.current
     val pct = HrSensor.batteryKnown(c) ?: return
-    val low = pct < 20
-    val col = if (low) Alert else Neon
-    Spacer(Modifier.width(10.dp))
-    Row(Modifier.clip(RoundedCornerShape(99.dp)).background(if (low) Alert.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.10f))
-        .padding(horizontal = 7.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Canvas(Modifier.size(width = 17.dp, height = 9.dp)) {
-            val w = size.width - 2.dp.toPx(); val sw = 1.3.dp.toPx()
-            drawRoundRect(Color.White.copy(alpha = 0.8f), topLeft = Offset(sw / 2, sw / 2), size = Size(w - sw, size.height - sw), cornerRadius = CornerRadius(2.dp.toPx()), style = Stroke(sw))
-            drawRect(Color.White.copy(alpha = 0.8f), topLeft = Offset(w + 0.3.dp.toPx(), size.height * 0.3f), size = Size(1.5.dp.toPx(), size.height * 0.4f))
-            val inner = (w - sw * 3) * (pct.coerceIn(4, 100) / 100f)
-            drawRoundRect(col, topLeft = Offset(sw * 1.5f, sw * 1.5f), size = Size(inner, size.height - sw * 3), cornerRadius = CornerRadius(1.dp.toPx()))
+    val col = if (pct < 20) Alert else Neon
+    Box(Modifier.size(42.dp).clip(CircleShape).background(InkDark), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize().padding(2.dp)) {
+            val sw = 2.6.dp.toPx()
+            drawArc(col.copy(alpha = 0.25f), 0f, 360f, false, topLeft = Offset(sw / 2, sw / 2), size = Size(size.width - sw, size.height - sw), style = Stroke(sw))
+            drawArc(col, -90f, 360f * pct / 100f, false, topLeft = Offset(sw / 2, sw / 2), size = Size(size.width - sw, size.height - sw), style = Stroke(sw, cap = StrokeCap.Round))
         }
-        EText(" $pct %", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (low) Color.White else Color.White.copy(alpha = 0.85f), maxLines = 1)
+        EText("$pct%", fontSize = if (pct >= 100) 10.sp else 12.sp, fontWeight = FontWeight.ExtraBold, color = col, maxLines = 1)
     }
+    Spacer(Modifier.width(8.dp))
 }
 
 @Composable
 fun TopBar(store: Store, page: Int, onPage: (Int) -> Unit, onMap: () -> Unit, onMe: () -> Unit, onStart: () -> Unit = {}) {
-    val today = java.time.LocalDate.now()
-    val hour = java.time.LocalTime.now().hour
+    var tick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000); tick++ } }
+    val hour = tick.let { java.time.LocalTime.now().hour }
+    val today = tick.let { java.time.LocalDate.now() }
     val hello = when (hour) { in 5..10 -> "Morgen,"; in 11..17 -> "Hallo,"; else -> "Abend," }
     val first = store.profileName.trim().substringBefore(' ').ifEmpty { "Albgänger" }
     Column(Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp))
@@ -237,10 +237,10 @@ fun TopBar(store: Store, page: Int, onPage: (Int) -> Unit, onMap: () -> Unit, on
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     EText(today.format(java.time.format.DateTimeFormatter.ofPattern("EEEE · dd.MM.", java.util.Locale.GERMANY)).uppercase(java.util.Locale.GERMANY),
                         fontSize = 11.sp, letterSpacing = 1.5.sp, color = Lila, maxLines = 1)
-                    BandBattery()
                 }
                 Row { EText("$hello ", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White); EText("$first!", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Neon) }
             }
+            BandBattery()
             // Start-Knopf (S2): Neon, beim Aufnehmen „Läuft“ zum Zurückkehren
             val rec = Live.since != 0L
             Row(Modifier.height(36.dp).then(if (!rec) Modifier.shadow(12.dp, RoundedCornerShape(99.dp), ambientColor = Neon, spotColor = Neon) else Modifier)
