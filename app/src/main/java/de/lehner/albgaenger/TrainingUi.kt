@@ -600,7 +600,20 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
     val liveHr = HrSensor.live()
     val form = remember(Form.tick) { Form.today(c) }
     LaunchedEffect(Unit) { Hrv.load(c, store) }
-    val cells = remember(t, walks, Form.tick, hrNow, rest, WeighCoach.tick, liveHr, Hrv.data) {
+    // Kalorien heute: Verbrauch aus Puls/Schritten, Gegessenes aus der Familien-App
+    var kcal by remember { mutableStateOf<Pair<Energy.Burn, Int?>?>(null) }
+    LaunchedEffect(Energy.tick) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { Energy.calibrate(c, store, walks) } catch (_: Exception) { } }
+        while (true) {
+            val hc = try { Health(c, store).hrToday() } catch (_: Exception) { emptyList() }
+            val b = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Energy.day(c, store, today, hc) }
+            kcal = b to (FamilyFood.cached(c, today))
+            val e = FamilyFood.fetch(c, store, today)
+            kcal = b to e
+            kotlinx.coroutines.delay(5 * 60_000)
+        }
+    }
+    val cells = remember(t, walks, Form.tick, hrNow, rest, WeighCoach.tick, liveHr, Hrv.data, kcal) {
         val out = mutableListOf<Cell>()
         // Schritte: gegen deinen Schnitt zur gleichen Tageszeit
         val avg = (1..7).map { store.stepsOn(today.minusDays(it.toLong())) }.average().coerceAtLeast(1.0)
@@ -635,6 +648,14 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
             out += Cell("hrv", "〰️", "HRV", "${v.roundToInt()}", "ms", Neon, if (p != null && p >= 8) p / 8.0 else 0.0,
                 p?.let { if (it >= 8) "$it % über normal – super erholt! 🚀" else if (it <= -8) "${-it} % unter normal" else "im Normalbereich" } ?: "letzte Nacht", (p ?: 0) > -8)
         }
+        kcal?.let { (b, e) ->
+            val f = { n: Int -> "%,d".format(Locale.GERMANY, n) }
+            if (e != null) {
+                val bal = e - b.total
+                out += Cell("kcal", "🔥", "Kalorien", (if (bal > 0) "+" else "−") + f(kotlin.math.abs(bal)), "kcal", Color(0xFFFF8A3D), 0.0,
+                    "${f(b.total)} verbraucht · ${f(e)} gegessen", bal <= 0)
+            } else out += Cell("kcal", "🔥", "Kalorien", f(b.total), "kcal", Color(0xFFFF8A3D), 0.0, "verbraucht bis jetzt", true)
+        }
         val ws = store.weights
         ws.lastOrNull()?.let { w ->
             val prev = ws.getOrNull(ws.size - 2)
@@ -651,7 +672,7 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
         Haptics.tick(c)
         when (k) {
             "steps" -> MetricNav.open = "steps"
-            "form", "pulse" -> toggle(k)
+            "form", "pulse", "kcal" -> toggle(k)
             "sleep" -> onSleep()
             "bio" -> onBio()
             "weight" -> StartNav.tab = 7
@@ -674,8 +695,8 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
         }
         if (pickTitle) TitleDialog(store, walks, progress) { pickTitle = false }
         // Kacheln: alles auf einen Blick, die stärkste Veränderung leuchtet
-        val order = listOf("form", "steps", "pulse", "hrv", "sleep", "weight", "bio")
-        val icons = mapOf("form" to "bolt", "steps" to "steps", "pulse" to "heart", "hrv" to "wave", "sleep" to "moon", "weight" to "scale", "bio" to "dna")
+        val order = listOf("form", "steps", "pulse", "hrv", "sleep", "weight", "bio", "kcal")
+        val icons = mapOf("form" to "bolt", "steps" to "steps", "pulse" to "heart", "hrv" to "wave", "sleep" to "moon", "weight" to "scale", "bio" to "dna", "kcal" to "flame")
         val sorted = cells.sortedBy { order.indexOf(it.key) }
         val full = remember(Form.tick, walks) { Load.hoursToFull(store) }
         sorted.chunked(2).forEach { row ->
@@ -701,6 +722,7 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
             val keys = row.map { it.key }
             androidx.compose.animation.AnimatedVisibility(expand == "form" && "form" in keys) { TagesformCard(store) }
             androidx.compose.animation.AnimatedVisibility(expand == "pulse" && "pulse" in keys) { PulseCard(store) }
+            androidx.compose.animation.AnimatedVisibility(expand == "kcal" && "kcal" in keys) { KcalCard(store) }
         }
         // Feiern: HRV mehrere Nächte über normal
         val hs = remember(Hrv.data) { Hrv.streakAbove() }

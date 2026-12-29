@@ -33,6 +33,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -254,5 +255,103 @@ fun CheckInCard() {
             }
         }
         EText("💡 " + r.tip, fontSize = 13.sp, color = FLila, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+
+private val FOrangeK = Color(0xFFFF8A3D)
+
+/** Kalorien-Karte: Verbrauch (Grundumsatz + Bewegung aus dem Puls), Gegessenes aus der Familien-App, Bilanz, 7 Tage. */
+@Composable
+fun KcalCard(store: Store) {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val today = LocalDate.now()
+    var days by remember { mutableStateOf<List<Triple<LocalDate, Energy.Burn, Int?>>>(emptyList()) }
+    LaunchedEffect(Energy.tick) {
+        val hc = try { Health(c, store).hrToday() } catch (_: Exception) { emptyList() }
+        val list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            (6 downTo 0).map { i -> val d = today.minusDays(i.toLong()); Triple(d, Energy.day(c, store, d, if (i == 0) hc else emptyList()), FamilyFood.cached(c, d)) }
+        }
+        days = list
+        if (FamilyFood.code(c) != null) {
+            val fresh = (6 downTo 0).map { i -> FamilyFood.fetch(c, store, today.minusDays(i.toLong())) }
+            days = list.mapIndexed { i, t -> Triple(t.first, t.second, fresh[i] ?: t.third) }
+        }
+    }
+    val now = days.lastOrNull() ?: return
+    val (_, b, eaten) = now
+    val fmt = { n: Int -> "%,d".format(java.util.Locale.GERMANY, n) }
+    NightCard(FOrangeK) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            EText("🔥 Kalorien", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = FOrangeK, modifier = Modifier.weight(1f))
+            EText("heute bis jetzt", fontSize = 12.sp, color = FLila)
+        }
+        val bal = eaten?.let { it - b.total }
+        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
+            EText(if (bal != null) (if (bal > 0) "+" else "−") + fmt(kotlin.math.abs(bal)) else fmt(b.total), fontSize = 46.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
+            EText(if (bal != null) "  kcal Bilanz" else "  kcal verbraucht", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.padding(bottom = 10.dp))
+        }
+        if (bal != null) EText(if (bal <= 0) "im Minus – gut für dein Abnehmziel" else "im Plus – heute mehr gegessen als verbraucht", fontSize = 12.sp, color = if (bal <= 0) Neon else FOrangeK)
+        Spacer(Modifier.height(10.dp))
+        @Composable fun line(k: String, v: String, col: Color = Color.White) = Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+            EText(k, fontSize = 14.sp, color = FLila, modifier = Modifier.weight(1f)); EText(v, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = col)
+        }
+        line("Grundumsatz", fmt(b.bmr) + " kcal")
+        line("Bewegung (Puls & Schritte)", "+ " + fmt(b.active) + " kcal")
+        line("Verbraucht", fmt(b.total) + " kcal", Neon)
+        if (eaten != null) line("Gegessen (Familien-App)", fmt(eaten) + " kcal", FOrangeK)
+        // 7 Tage
+        Spacer(Modifier.height(12.dp))
+        EText(if (days.any { it.third != null }) "Bilanz der letzten 7 Tage" else "Verbrauch der letzten 7 Tage", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FLila)
+        val vals = days.map { (_, bb, e) -> if (e != null) (e - bb.total).toFloat() else bb.total.toFloat() }
+        val anyBal = days.any { it.third != null }
+        val mx = vals.maxOf { kotlin.math.abs(it) }.coerceAtLeast(1f)
+        Row(Modifier.fillMaxWidth().height(86.dp).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+            days.forEachIndexed { i, (d, _, e) ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val v = vals[i]
+                    val col = if (!anyBal || e == null) Color.White.copy(alpha = 0.35f) else if (v <= 0) Neon else FOrangeK
+                    Box(Modifier.fillMaxWidth().height((56 * kotlin.math.abs(v) / mx).coerceAtLeast(3f).dp).clip(RoundedCornerShape(5.dp)).background(col))
+                    EText(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.GERMANY).take(2), fontSize = 10.sp, color = FLila, modifier = Modifier.padding(top = 3.dp))
+                }
+            }
+        }
+        // Verbindung zur Familien-App
+        Spacer(Modifier.height(12.dp))
+        val code = remember(Energy.tick) { FamilyFood.code(c) }
+        if (code == null) {
+            var input by remember { mutableStateOf("") }
+            var msg by remember { mutableStateOf("") }
+            var busy by remember { mutableStateOf(false) }
+            EText("Essen aus der Familien-App übernehmen: Sync-Code eintragen (steht dort unter Einstellungen, beginnt mit „DL-“).", fontSize = 12.sp, color = FLila)
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.text.BasicTextField(input, { input = it.take(20) }, singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Neon),
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.10f)).padding(horizontal = 12.dp, vertical = 10.dp),
+                    decorationBox = { inner -> Box { if (input.isEmpty()) EText("DL-XXXX-XXXX", fontSize = 16.sp, color = Color.White.copy(alpha = 0.35f)); inner() } })
+                Spacer(Modifier.width(8.dp))
+                EText(if (busy) "…" else "Verbinden", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = InkDark, maxLines = 1,
+                    modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable(enabled = !busy && input.isNotBlank()) {
+                        busy = true; msg = ""
+                        scope.launch {
+                            if (FamilyFood.test(c, store, input)) { FamilyFood.setCode(c, input); Energy.tick++ }
+                            else msg = "Code nicht gefunden oder kein Internet – bitte prüfen."
+                            busy = false
+                        }
+                    }.padding(horizontal = 14.dp, vertical = 10.dp))
+            }
+            if (msg.isNotEmpty()) EText(msg, fontSize = 12.sp, color = FPink, modifier = Modifier.padding(top = 4.dp))
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                EText("● Familien-App verbunden", fontSize = 12.sp, color = Neon, modifier = Modifier.weight(1f))
+                EText("trennen", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FLila,
+                    modifier = Modifier.clip(RoundedCornerShape(99.dp)).clickable { FamilyFood.setCode(c, null); Energy.tick++ }.padding(horizontal = 8.dp, vertical = 4.dp))
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        EText("Schätzung aus Puls, Gewicht, Alter und Größe" + (if (store.profileHeight !in 120..230) " – trag deine Größe im Profil ein, dann wird es genauer." else "."),
+            fontSize = 11.sp, color = FLila.copy(alpha = 0.8f))
     }
 }

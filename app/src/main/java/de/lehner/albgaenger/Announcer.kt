@@ -73,7 +73,7 @@ class Announcer(private val c: Context) {
     }
 
     /** Nach der Tour: kurze Zusammenfassung (Strecke, Zeit, Stempel, Punkte, Level), danach Stimme freigeben. */
-    fun summaryThenStop(meters: Double, movingSecs: Long, running: Boolean) {
+    fun summaryThenStop(meters: Double, movingSecs: Long, running: Boolean, start: Long = System.currentTimeMillis() - movingSecs * 1000) {
         val stamps = stampsSaid.toList()
         CoroutineScope(Dispatchers.Default).launch {
             try {
@@ -90,6 +90,13 @@ class Announcer(private val c: Context) {
                         parts += if (Points.level(after) > Points.level(before)) "Und das heißt: Level ${Points.level(after)}! Glückwunsch!"
                             else "Noch ${500 - after % 500} Punkte bis Level ${Points.level(after) + 1}."
                     }
+                    // Wasserverlust schätzen und Nachtrinken empfehlen
+                    try {
+                        val store = Store(c)
+                        val sw = Energy.sweat(c, store, start, System.currentTimeMillis(), meters, running, Energy.tempNow(store))
+                        Energy.saveTour(c, start, sw)
+                        if (sw.lost >= 0.1) parts += "Du hast etwa ${Energy.litersSpoken(Math.round(sw.lost * 10) / 10.0)} Flüssigkeit verloren. Trink rund ${Energy.litersSpoken(sw.drink)} nach."
+                    } catch (_: Exception) { }
                     speak(parts)
                 }
             } finally { stop() }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -267,6 +268,15 @@ fun MoreAboutTour(w: Walk, s: TourStats) {
             }
         }
         if (s.cadenceAvg > 0) tiles += { md -> Tile("${s.cadenceAvg}", "Schritte/min", GreenTint, GreenDark, md) }
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val sweat by produceState<Energy.Sweat?>(null, w.id) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { Energy.tourOrEstimate(ctx, Store(ctx), w) } catch (_: Exception) { null } }
+        }
+        sweat?.let { sw ->
+            if (sw.kcal > 0) tiles += { md -> Tile("%,d".format(Locale.GERMANY, sw.kcal), "kcal Bewegung", Track, Ink, md) }
+            tiles += { md -> Tile("ca. " + Energy.liters(sw.lost), "Wasser verloren", BlueTint, BlueDark, md) }
+            tiles += { md -> Tile(Energy.liters(sw.drink), "nachtrinken", BlueTint, BlueDark, md) }
+        }
         if (tiles.isEmpty()) EText("Für diese Tour gibt es keine Detaildaten. Kilometerzeiten, Pausen und Höhe gibt es bei Touren, die die App selbst aufzeichnet.", fontSize = 14.sp, color = Muted)
         tiles.chunked(3).forEachIndexed { i, row ->
             if (i > 0) Spacer(Modifier.height(8.dp))

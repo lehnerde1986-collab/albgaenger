@@ -374,7 +374,7 @@ class TrackService : Service(), android.hardware.SensorEventListener {
 
     private fun finish() {
         // Zusammenfassung ansagen (läuft weiter, auch wenn der Dienst schon beendet ist)
-        announcer?.summaryThenStop(meters, (System.currentTimeMillis() - since - pausedTotal - (if (pausedAt > 0) System.currentTimeMillis() - pausedAt else 0L)) / 1000, meters / 1000.0 / ((System.currentTimeMillis() - since) / 3_600_000.0).coerceAtLeast(0.01) > 8.0)
+        announcer?.summaryThenStop(meters, (System.currentTimeMillis() - since - pausedTotal - (if (pausedAt > 0) System.currentTimeMillis() - pausedAt else 0L)) / 1000, meters / 1000.0 / ((System.currentTimeMillis() - since) / 3_600_000.0).coerceAtLeast(0.01) > 8.0, since)
             ?: announcer?.stop()
         announcer = null
         HrSensor.disconnect()
