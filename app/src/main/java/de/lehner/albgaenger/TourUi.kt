@@ -273,7 +273,6 @@ fun MoreAboutTour(w: Walk, s: TourStats) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { Energy.tourOrEstimate(ctx, Store(ctx), w) } catch (_: Exception) { null } }
         }
         sweat?.let { sw ->
-            if (sw.kcal > 0) tiles += { md -> Tile("%,d".format(Locale.GERMANY, sw.kcal), "kcal Bewegung", Track, Ink, md) }
             tiles += { md -> Tile("ca. " + Energy.liters(sw.lost), "Wasser verloren", BlueTint, BlueDark, md) }
             tiles += { md -> Tile(Energy.liters(sw.drink), "nachtrinken", BlueTint, BlueDark, md) }
         }

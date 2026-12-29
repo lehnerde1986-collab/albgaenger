@@ -1727,9 +1727,15 @@ fun ActivityDetail(store: Store, w: Walk, onClose: () -> Unit, startKm: Boolean 
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Tile("%,d".format(Locale.GERMANY, w.steps), if (w.stepsEstimated) "Schritte · aus Strecke geschätzt" else "Schritte", GreenTint, GreenDark, Modifier.weight(1f))
-                    Tile(if (w.avgHr > 0) "${w.avgHr}" else "–", "Puls Ø ›", RedTint, Red, Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).clickable { if (stats != null) page = "hr" })
-                    val kcal = Calories.forWalk(store, w)
-                    Tile(if (kcal > 0) "$kcal" else "–", "kcal ca.", Track, Ink, Modifier.weight(1f))
+                    val ctxW = LocalContext.current
+                    val est by androidx.compose.runtime.produceState<Pair<Int, Int>?>(null, w.id) {
+                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            try { Energy.avgHr(ctxW, w) to Energy.tourOrEstimate(ctxW, store, w).kcal } catch (_: Exception) { null } }
+                    }
+                    val hrAvg = if (w.avgHr > 0) w.avgHr.toInt() else est?.first ?: 0
+                    Tile(if (hrAvg > 0) "$hrAvg" else "–", "Puls Ø ›", RedTint, Red, Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).clickable { if (stats != null) page = "hr" })
+                    val kcal = est?.second?.takeIf { it > 0 } ?: Calories.forWalk(store, w)
+                    Tile(if (kcal > 0) "%,d".format(Locale.GERMANY, kcal) else "–", "kcal ca.", Track, Ink, Modifier.weight(1f))
                 }
             }
             stats?.let { MoreAboutTour(w, it) }

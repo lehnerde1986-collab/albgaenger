@@ -76,18 +76,26 @@ object Energy {
     data class Sweat(val lost: Double, val drink: Double, val tempC: Double?, val kcal: Int)
 
     /** Wasserverlust einer Tour: aus Pulsminuten der Tour, sonst aus Strecke und Gewicht. */
-    fun sweat(c: Context, store: Store, start: Long, end: Long, meters: Double, running: Boolean, tempC: Double?): Sweat {
+    fun sweat(c: Context, store: Store, start: Long, end: Long, meters: Double, running: Boolean, tempC: Double?, stroller: Boolean = false): Sweat {
         val d = java.time.Instant.ofEpochMilli(start).atZone(ZoneId.systemDefault()).toLocalDate()
-        val hr = HrLog.day(c, d).filter { it.first in start..end }.map { it.first to it.second }
+        val hr = (HrLog.day(c, d) + HrLog.day(c, d.plusDays(1))).filter { it.first in start..end }.map { it.first to it.second }
         val mins = ((end - start) / 60_000).coerceAtLeast(1)
         val w = kg(store); val a = age(store); val base = bmr(store) / 1440.0
         val fromHr = hr.filter { it.second >= 80 }.sumOf { (keytel(it.second, w, a) - base).coerceAtLeast(0.0) }
-        val fromDist = meters / 1000 * w * (if (running) 0.95 else 0.55)
-        val kcal = if (hr.size >= mins / 2) fromHr else maxOf(fromHr, fromDist)
+        val fromDist = meters / 1000 * w * (if (running) 0.95 else 0.55) * (if (stroller) 1.1 else 1.0)
+        // Puls ist genauer für die Anstrengung, wird aber auf ein plausibles Band um die Strecken-Schätzung begrenzt
+        val kcal = if (hr.size >= mins / 2 && fromDist > 0) fromHr.coerceIn(fromDist * 0.8, fromDist * 1.25) else if (hr.size >= mins / 2) fromHr else maxOf(fromHr, fromDist)
         val t = tempC ?: 10.0
         val lost = (kcal / 1000 * heat(t) + mins / 60.0 * 0.05) * factor(c)
         val drink = (Math.round(lost * 1.25 * 10) / 10.0).coerceAtLeast(0.2)
         return Sweat(lost, drink, tempC, kcal.toInt())
+    }
+
+    /** Durchschnittspuls einer Tour aus den eigenen Bandwerten (0 = keine). */
+    fun avgHr(c: Context, w: Walk): Int {
+        val d = java.time.Instant.ofEpochMilli(w.start).atZone(ZoneId.systemDefault()).toLocalDate()
+        val hr = (HrLog.day(c, d) + HrLog.day(c, d.plusDays(1))).filter { it.first in w.start..w.end }
+        return if (hr.size >= 5) hr.map { it.second }.average().toInt() else 0
     }
 
     /** Persönliche Schwitzrate (aus Wiegen vor und nach Touren gelernt). */
@@ -105,7 +113,7 @@ object Energy {
 
     /** Für eine Tour (z. B. in der Tour-Übersicht): gespeicherten Wert nehmen oder nachrechnen. */
     fun tourOrEstimate(c: Context, store: Store, w: Walk): Sweat =
-        tour(c, w) ?: sweat(c, store, w.start, w.end, w.distanceM, w.running, Weather.get(c, w.id)?.let { (it.tMin + it.tMax) / 2 })
+        tour(c, w) ?: sweat(c, store, w.start, w.end, w.distanceM, w.running, Weather.get(c, w.id)?.let { (it.tMin + it.tMax) / 2 }, w.stroller == 1)
 
     /** Wiegen direkt vor (bis 3 h) und nach (bis 90 Min.) einer Tour → echte Schwitzrate lernen. */
     fun calibrate(c: Context, store: Store, walks: List<Walk>) {
