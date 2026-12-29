@@ -42,6 +42,12 @@ object Energy {
         return hr.filter { it.second >= maxOf(rest + 35, 90) }.sumOf { (keytel(it.second, w, a) - base).coerceAtLeast(0.0) }
     }
 
+    /** Grundumsatz, der heute bis Mitternacht noch dazukommt. */
+    fun restOfDay(store: Store): Int {
+        val now = java.time.LocalTime.now().toSecondOfDay() / 60
+        return (bmr(store) * (1440 - now) / 1440.0).toInt().coerceAtLeast(0)
+    }
+
     /** Verbrauch eines Tages (heute: bis jetzt). */
     fun day(c: Context, store: Store, d: LocalDate, extraHr: List<Pair<Long, Int>> = emptyList()): Burn {
         val z = ZoneId.systemDefault()
@@ -213,18 +219,19 @@ object FamilyFood {
                 .put("where", JSONObject().put("fieldFilter", JSONObject().put("field", JSONObject().put("fieldPath", "date"))
                     .put("op", "EQUAL").put("value", JSONObject().put("stringValue", d.toString())))))
             val a = JSONArray(http("$DB/data/users/$code/lehners:runQuery", q.toString(), tok))
-            var sum = 0.0
+            var sum = 0.0; var n = 0
             for (i in 0 until a.length()) {
                 val f = a.getJSONObject(i).optJSONObject("document")?.optJSONObject("fields") ?: continue
                 if (value(f.optJSONObject("kind")) == "drink") continue
                 val mem = value(f.optJSONObject("members")) as? List<*> ?: continue
                 if (me !in mem) continue
                 val p = num(value(f.optJSONObject("portion"))).takeIf { it > 0 } ?: 1.0
-                sum += num(value(f.optJSONObject("kcal"))) * p
+                sum += num(value(f.optJSONObject("kcal"))) * p; n++
             }
-            val k = sum.toInt()
+            // kein Eintrag an dem Tag = nicht erfasst (nicht 0 kcal gegessen)
+            val k = if (n == 0) -2 else sum.toInt()
             prefs(c).edit().putInt("k_$d", k).apply()
-            k
+            k.takeIf { it >= 0 }
         } catch (_: Exception) { cached(c, d) }
     }
 

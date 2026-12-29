@@ -279,20 +279,32 @@ fun KcalCard(store: Store) {
             days = list.mapIndexed { i, t -> Triple(t.first, t.second, fresh[i] ?: t.third) }
         }
     }
-    val now = days.lastOrNull() ?: return
-    val (_, b, eaten) = now
+    if (days.isEmpty()) return
+    var pick by remember { mutableStateOf(-1) }
+    val idx = if (pick in days.indices) pick else days.lastIndex
+    val (selDay, b, eaten) = days[idx]
+    val isToday = selDay == today
     val fmt = { n: Int -> "%,d".format(java.util.Locale.GERMANY, n) }
+    val signed = { n: Int -> (if (n > 0) "+" else if (n < 0) "−" else "±") + fmt(kotlin.math.abs(n)) }
     NightCard(FOrangeK) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EText("🔥 Kalorien", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = FOrangeK, modifier = Modifier.weight(1f))
-            EText("heute bis jetzt", fontSize = 12.sp, color = FLila)
+            EText(if (isToday) "heute bis jetzt" else selDay.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d. MMMM", java.util.Locale.GERMANY)),
+                fontSize = 12.sp, color = FLila, maxLines = 1)
         }
         val bal = eaten?.let { it - b.total }
         Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
-            EText(if (bal != null) (if (bal > 0) "+" else "−") + fmt(kotlin.math.abs(bal)) else fmt(b.total), fontSize = 46.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
+            EText(if (bal != null) signed(bal) else fmt(b.total), fontSize = 46.sp, fontWeight = FontWeight.ExtraBold, color = if (bal != null && bal > 0) FOrangeK else Neon)
             EText(if (bal != null) "  kcal Bilanz" else "  kcal verbraucht", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.padding(bottom = 10.dp))
         }
-        if (bal != null) EText(if (bal <= 0) "im Minus – gut für dein Abnehmziel" else "im Plus – heute mehr gegessen als verbraucht", fontSize = 12.sp, color = if (bal <= 0) Neon else FOrangeK)
+        // Heute ist der Tag noch nicht vorbei: Hochrechnung bis Mitternacht (nur Grundumsatz dazu)
+        val endBal = if (isToday && eaten != null) eaten - (b.total + Energy.restOfDay(store)) else null
+        when {
+            endBal != null -> EText("Bis Mitternacht kommen noch ca. ${fmt(Energy.restOfDay(store))} kcal Grundumsatz dazu → voraussichtlich ${signed(endBal)} kcal" +
+                (if (endBal <= 0) " – gut für dein Abnehmziel" else ""), fontSize = 12.sp, color = if (endBal <= 0) Neon else FOrangeK)
+            bal != null -> EText(if (bal <= 0) "im Minus – gut für dein Abnehmziel" else "im Plus – mehr gegessen als verbraucht", fontSize = 12.sp, color = if (bal <= 0) Neon else FOrangeK)
+            !isToday && FamilyFood.code(c) != null -> EText("an diesem Tag kein Essen in der Familien-App eingetragen", fontSize = 12.sp, color = FLila)
+        }
         Spacer(Modifier.height(10.dp))
         @Composable fun line(k: String, v: String, col: Color = Color.White) = Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
             EText(k, fontSize = 14.sp, color = FLila, modifier = Modifier.weight(1f)); EText(v, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = col)
@@ -301,20 +313,48 @@ fun KcalCard(store: Store) {
         line("Bewegung (Puls & Schritte)", "+ " + fmt(b.active) + " kcal")
         line("Verbraucht", fmt(b.total) + " kcal", Neon)
         if (eaten != null) line("Gegessen (Familien-App)", fmt(eaten) + " kcal", FOrangeK)
-        // 7 Tage
+        // 7 Tage – antippen zeigt den Tag oben
         Spacer(Modifier.height(12.dp))
-        EText(if (days.any { it.third != null }) "Bilanz der letzten 7 Tage" else "Verbrauch der letzten 7 Tage", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FLila)
-        val vals = days.map { (_, bb, e) -> if (e != null) (e - bb.total).toFloat() else bb.total.toFloat() }
         val anyBal = days.any { it.third != null }
-        val mx = vals.maxOf { kotlin.math.abs(it) }.coerceAtLeast(1f)
-        Row(Modifier.fillMaxWidth().height(86.dp).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-            days.forEachIndexed { i, (d, _, e) ->
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    val v = vals[i]
-                    val col = if (!anyBal || e == null) Color.White.copy(alpha = 0.35f) else if (v <= 0) Neon else FOrangeK
-                    Box(Modifier.fillMaxWidth().height((56 * kotlin.math.abs(v) / mx).coerceAtLeast(3f).dp).clip(RoundedCornerShape(5.dp)).background(col))
-                    EText(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.GERMANY).take(2), fontSize = 10.sp, color = FLila, modifier = Modifier.padding(top = 3.dp))
+        EText((if (anyBal) "Bilanz der letzten 7 Tage" else "Verbrauch der letzten 7 Tage") + " · Tag antippen", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = FLila)
+        val vals = days.map { (_, bb, e) -> if (e != null) (e - bb.total) else if (anyBal) null else bb.total }
+        val mx = vals.filterNotNull().maxOfOrNull { kotlin.math.abs(it) }?.coerceAtLeast(1)?.toFloat() ?: 1f
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            days.forEachIndexed { i, (d, _, _) ->
+                val v = vals[i]
+                val sel = i == idx
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (sel) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+                    .clickable { pick = i }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val col = when { v == null -> Color.White.copy(alpha = 0.25f); !anyBal -> Color.White.copy(alpha = 0.45f); v <= 0 -> Neon; else -> FOrangeK }
+                    // Zahl über dem Balken
+                    EText(when { v == null -> "–"; !anyBal -> "%.1fk".format(java.util.Locale.GERMANY, v / 1000.0); else -> (if (v > 0) "+" else "−") + fmt(kotlin.math.abs(v)) },
+                        fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = if (v == null) FLila else col, maxLines = 1, softWrap = false)
+                    Box(Modifier.fillMaxWidth().height(60.dp), contentAlignment = Alignment.BottomCenter) {
+                        Box(Modifier.fillMaxWidth().height(if (v == null) 3.dp else (56 * kotlin.math.abs(v) / mx).coerceAtLeast(3f).dp).clip(RoundedCornerShape(5.dp)).background(col))
+                    }
+                    EText(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.GERMANY).take(2), fontSize = 10.sp,
+                        fontWeight = if (sel) FontWeight.ExtraBold else FontWeight.Normal, color = if (sel) Color.White else FLila, modifier = Modifier.padding(top = 3.dp))
                 }
+            }
+        }
+        // Schnitt der abgeschlossenen Tage (heute zählt erst, wenn er vorbei ist)
+        val past = days.filter { it.first < today && it.third != null }.map { it.third!! - it.second.total }
+        if (past.isNotEmpty()) {
+            val avg = past.average().toInt()
+            val kgWeek = avg * 7 / 7700.0
+            val (verdict, vc) = when {
+                avg <= -300 -> "auf gutem Weg 👍" to Neon
+                avg < 0 -> "leichtes Minus – es geht langsam voran" to Neon
+                else -> "im Plus – so nimmt man eher zu" to FOrangeK
+            }
+            Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.07f)).padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    EText("Ø pro Tag (${past.size} ${if (past.size == 1) "Tag" else "Tage"})", fontSize = 13.sp, color = FLila, modifier = Modifier.weight(1f))
+                    EText("${signed(avg)} kcal", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = vc)
+                }
+                EText(verdict + " · entspricht ca. " + "%+.1f".format(java.util.Locale.GERMANY, kgWeek).replace("-", "−") + " kg pro Woche",
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold, color = vc, modifier = Modifier.padding(top = 2.dp))
+                if (past.size < days.count { it.first < today }) EText("Tage ohne Essens-Eintrag zählen nicht mit.", fontSize = 11.sp, color = FLila, modifier = Modifier.padding(top = 2.dp))
             }
         }
         // Verbindung zur Familien-App
