@@ -76,14 +76,15 @@ object WeighCoach {
         val r0 = rate(ws).coerceIn(-0.35, 0.2)
         val kg = ws.lastOrNull()?.kg ?: return Forecast(r0, null, null, 120.0)
         val today = LocalDate.now()
-        val nut = Lehners.nutrition(c)
-        val days = (1..14).map { today.minusDays(it.toLong()) }.filter { (nut[it.toString()] ?: 0.0) >= 600 }
-        val b = bmr(store, kg)
-        if (days.size < 4 || b == null) return Forecast(r0, null, null, 120.0)
-        val eat = days.map { nut[it.toString()]!! }.average()
-        val burn = b * 1.2 + days.map { activeKcal(c, store, it, kg) }.average()
+        val days = (1..14).map { today.minusDays(it.toLong()) }.filter { eatenOn(c, it) != null }
+        val b = bmr(store, kg) ?: Energy.bmr(store)
+        if (days.size < 4) return Forecast(r0, null, null, 120.0)
+        val eat = days.map { eatenOn(c, it)!! }.average()
+        val burn = days.map { burnOn(c, store, it, kg, b) }.average()
         val model = -(burn - eat) / 7700.0
-        return Forecast((0.5 * r0 + 0.5 * model).coerceIn(-0.35, 0.2), eat, burn, 120.0)
+        // Je mehr Tage mit Essen erfasst sind, desto mehr zählt die Energiebilanz
+        val wM = if (days.size >= 10) 0.65 else 0.5
+        return Forecast(((1 - wM) * r0 + wM * model).coerceIn(-0.35, 0.2), eat, burn, 120.0)
     }
 
     /** kg pro Tag (negativ = abnehmen), aus den letzten 4 Wochen, sonst aus allem. */
@@ -111,7 +112,37 @@ object WeighCoach {
     fun activeKcal(c: Context, store: Store, d: LocalDate, kg: Double): Double {
         if (System.currentTimeMillis() - trained.first > 5000) trained = System.currentTimeMillis() to Training.daysTrained(c)
         val tr = if (d in trained.second) 1 else 0
+        // Mit WHOOP-Daten (mind. 5 h am Tag): Bewegung aus dem Puls wie in der Kalorien-Karte
+        if (HrLog.day(c, d).size >= 300) return Energy.day(c, store, d).active.toDouble()
         return store.stepsOn(d) * kg * 0.0005 + tr * 150
+    }
+
+    /** Gesamtverbrauch eines abgeschlossenen Tages – gleiche Rechnung wie die Kalorien-Karte, ohne Band: Grundumsatz × 1,2 + Bewegung. */
+    private fun burnOn(c: Context, store: Store, d: LocalDate, kg: Double, b: Double): Double =
+        if (HrLog.day(c, d).size >= 300) Energy.day(c, store, d).total.toDouble() else b * 1.2 + activeKcal(c, store, d, kg)
+
+    /** Gegessen an einem Tag: aus der Familien-App (Wiege-Abgleich oder Kalorien-Karte). */
+    private fun eatenOn(c: Context, d: LocalDate): Double? =
+        (Lehners.nutrition(c)[d.toString()] ?: FamilyFood.cached(c, d)?.toDouble())?.takeIf { it >= 600 }
+
+    /**
+     * Wasser, das der Körper nach viel Belastung oder schlechter Erholung kurzzeitig einlagert (kg, positiv).
+     * Verdeckt auf der Waage einen Teil des Fettverlusts – verschwindet nach 2–3 ruhigeren Tagen.
+     */
+    fun waterHold(c: Context, store: Store, to: LocalDate, kg: Double): Double {
+        val today = LocalDate.now()
+        if (to.isAfter(today.plusDays(2))) return 0.0
+        val base = (3..30).map { activeKcal(c, store, today.minusDays(it.toLong()), kg) }.filter { it > 50 }.let { if (it.isEmpty()) 500.0 else it.average() }
+        var h = 0.0
+        listOf(1L, 2L).forEach { back ->
+            val d = to.minusDays(back)
+            if (d.isAfter(today)) return@forEach
+            val extra = activeKcal(c, store, d, kg) - 1.6 * base
+            if (extra > 0) h += extra / 1000.0 * (if (back == 1L) 0.35 else 0.2)
+        }
+        val form = try { Form.today(c)?.score } catch (_: Exception) { null }
+        if (form != null && form < 40 && !to.isAfter(today.plusDays(1))) h += 0.15
+        return h.coerceIn(0.0, 0.7)
     }
 
     fun bmr(store: Store, kg: Double): Double? {
@@ -136,8 +167,7 @@ object WeighCoach {
         // Aktivität im Zeitraum im Vergleich zum üblichen Niveau der letzten 4 Wochen
         val today = LocalDate.now()
         val base = (1..28).map { activeKcal(c, store, today.minusDays(it.toLong()), last.kg) }.filter { it > 50 }.let { if (it.isEmpty()) 500.0 else it.average() }
-        val nut = Lehners.nutrition(c)
-        val b = bmr(store, last.kg)
+        val b = bmr(store, last.kg) ?: Energy.bmr(store)
         var sum = 0.0
         for (i in 1..days) {
             val d = from.plusDays(i.toLong())
@@ -145,14 +175,16 @@ object WeighCoach {
             val act = if (past) activeKcal(c, store, d, last.kg) else base
             val f = (act / base).coerceIn(0.6, 1.5)
             var dayLoss = r * (0.5 + 0.5 * f) // Tempo, angepasst an die Bewegung
-            val eat = nut[d.toString()]
-            if (past && eat != null && eat >= 600 && b != null) {
-                val model = -((b * 1.2 + act) - eat) / 7700.0 // Energiebilanz: verbraucht minus gegessen
-                dayLoss = 0.5 * dayLoss + 0.5 * model
+            val eat = eatenOn(c, d)
+            if (d.isBefore(today) && eat != null) {
+                // abgeschlossener Tag: Energiebilanz (verbraucht minus gegessen) zählt stärker als das Tempo
+                val model = -(burnOn(c, store, d, last.kg, b) - eat) / 7700.0
+                dayLoss = 0.35 * dayLoss + 0.65 * model
             }
             sum += dayLoss
         }
-        return sum
+        // kurzfristig eingelagertes Wasser nach viel Belastung/schlechter Erholung
+        return sum + waterHold(c, store, to, last.kg)
     }
 
     fun plan(c: Context, store: Store, walks: List<Walk>): Plan {
@@ -199,7 +231,9 @@ object WeighCoach {
             best == today -> { title = if (km > 20 || goalDays >= 4) "Diese Woche war stark!" else "Heute lohnt es sich!"; msg = "%s Ich schätze %s kg. Jetzt ist ein guter Moment.".format(sinceText(km, goalDays), fmtKg(exp)) }
             else -> { title = "Du bist auf Kurs"; msg = "%s Bis $dayName sind wahrscheinlich %s kg drin – dann wiegen.".format(sinceText(km, goalDays), fmtKg(exp)) }
         }
-        return Plan(last, exp, low, high, best, plateau, tooFast, perWeek, sig, title, msg, tips(c, store, walks, plateau), weighedToday)
+        val hold = waterHold(c, store, best, last.kg)
+        val msg2 = if (hold >= 0.2 && !weighedToday) msg + " Nach der vielen Bewegung hält dein Körper gerade etwa %.1f kg Wasser – das ist schon eingerechnet und verschwindet nach ruhigeren Tagen.".format(java.util.Locale.GERMANY, hold) else msg
+        return Plan(last, exp, low, high, best, plateau, tooFast, perWeek, sig, title, msg2, tips(c, store, walks, plateau), weighedToday)
     }
 
     private fun sinceText(km: Double, goalDays: Int) = when {
@@ -220,7 +254,7 @@ object WeighCoach {
         val trainings = Training.sessions(c).count { !it.test && it.start >= cut }
         val nights = Sleep.nights(c).filter { it.date.isAfter(LocalDate.now().minusDays(14)) }
         val sleepH = if (nights.isEmpty()) null else nights.map { it.asleep }.average() / 60
-        val nut = Lehners.nutrition(c).filterKeys { it >= LocalDate.now().minusDays(14).toString() }.values.filter { it >= 600 }
+        val nut = (1..14L).mapNotNull { eatenOn(c, LocalDate.now().minusDays(it)) }
         if (runs < 2) out += "🏃 Bau 1–2× pro Woche kurzes Joggen ein, z. B. 1 Minute joggen, 2 Minuten gehen. Das setzt einen neuen Reiz."
         if (trainings < 4) out += "💪 2× pro Woche Krafttraining (Liegestütze, Kniebeugen, Planks). Muskeln verbrauchen auch in Ruhe Energie."
         if (sleepH != null && sleepH < 6.5) out += "😴 Zuletzt Ø %.1f h Schlaf. Unter 6,5 h steigt der Hunger – jede halbe Stunde mehr hilft.".format(java.util.Locale.GERMANY, sleepH)
@@ -394,7 +428,7 @@ object Lehners {
     var status by androidx.compose.runtime.mutableStateOf("")
 
     private fun prefs(c: Context) = c.getSharedPreferences("lehners", 0)
-    fun code(c: Context) = prefs(c).getString("code", "")!!
+    fun code(c: Context) = prefs(c).getString("code", "")!!.ifBlank { c.getSharedPreferences("family", 0).getString("code", "") ?: "" }
     fun setCode(c: Context, v: String) { prefs(c).edit().putString("code", v.trim().uppercase()).remove("member").apply() }
 
     /** kcal pro Tag (yyyy-MM-dd) für dich, aus dem Ernährungstagebuch. */

@@ -160,8 +160,13 @@ object FamilyFood {
     private const val DB = "https://firestore.googleapis.com/v1/projects/dart5-6abbc/databases/(default)/documents"
     private fun prefs(c: Context) = c.getSharedPreferences("family", 0)
 
-    fun code(c: Context): String? = prefs(c).getString("code", null)?.takeIf { it.isNotBlank() }
-    fun setCode(c: Context, v: String?) = prefs(c).edit().putString("code", v?.trim()?.uppercase()).remove("member").remove("token").apply()
+    /** Ein Code für alles: auch der Wiege-Abgleich (Gewicht-Reiter) nutzt ihn. */
+    fun code(c: Context): String? = prefs(c).getString("code", null)?.takeIf { it.isNotBlank() } ?: Lehners.code(c).takeIf { it.isNotBlank() }
+    fun setCode(c: Context, v: String?) {
+        prefs(c).edit().putString("code", v?.trim()?.uppercase() ?: "").remove("member").remove("token").apply()
+        if (v != null && Lehners.code(c).isBlank()) Lehners.setCode(c, v)
+        if (v == null) Lehners.setCode(c, "")
+    }
 
     /** Zuletzt geholter Wert eines Tages (auch offline). */
     fun cached(c: Context, d: LocalDate): Int? = prefs(c).getInt("k_$d", -1).takeIf { it >= 0 }
@@ -194,6 +199,7 @@ object FamilyFood {
         v.has("stringValue") -> v.getString("stringValue")
         v.has("integerValue") -> v.getString("integerValue").toDoubleOrNull()
         v.has("doubleValue") -> v.getDouble("doubleValue")
+        v.has("booleanValue") -> v.getBoolean("booleanValue")
         v.has("arrayValue") -> v.getJSONObject("arrayValue").optJSONArray("values")?.let { a -> (0 until a.length()).mapNotNull { value(a.getJSONObject(it)) } } ?: emptyList<Any>()
         else -> null
     }
@@ -223,14 +229,15 @@ object FamilyFood {
             val me = member(c, store, code, tok)
             val q = JSONObject().put("structuredQuery", JSONObject()
                 .put("from", JSONArray().put(JSONObject().put("collectionId", "meals")))
-                .put("select", JSONObject().put("fields", JSONArray().apply { listOf("kcal", "portion", "members", "kind").forEach { put(JSONObject().put("fieldPath", it)) } }))
+                .put("select", JSONObject().put("fields", JSONArray().apply { listOf("kcal", "portion", "members", "kind", "pending").forEach { put(JSONObject().put("fieldPath", it)) } }))
                 .put("where", JSONObject().put("fieldFilter", JSONObject().put("field", JSONObject().put("fieldPath", "date"))
                     .put("op", "EQUAL").put("value", JSONObject().put("stringValue", d.toString())))))
             val a = JSONArray(http("$DB/data/users/$code/lehners:runQuery", q.toString(), tok))
             var sum = 0.0; var n = 0
             for (i in 0 until a.length()) {
                 val f = a.getJSONObject(i).optJSONObject("document")?.optJSONObject("fields") ?: continue
-                if (value(f.optJSONObject("kind")) == "drink") continue
+                val kind = value(f.optJSONObject("kind"))
+                if (kind == "drink" || kind == "med" || value(f.optJSONObject("pending")) == true) continue
                 val mem = value(f.optJSONObject("members")) as? List<*> ?: continue
                 if (me !in mem) continue
                 val p = num(value(f.optJSONObject("portion"))).takeIf { it > 0 } ?: 1.0

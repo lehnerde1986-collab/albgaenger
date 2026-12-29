@@ -604,6 +604,7 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
     var kcal by remember { mutableStateOf<Pair<Energy.Burn, Int?>?>(null) }
     LaunchedEffect(Energy.tick) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { Energy.calibrate(c, store, walks) } catch (_: Exception) { } }
+        try { Lehners.sync(c, store) } catch (_: Exception) { } // Essen + Gewichte für die Wiege-Prognose
         while (true) {
             val hc = try { Health(c, store).hrToday() } catch (_: Exception) { emptyList() }
             val b = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Energy.day(c, store, today, hc) }
