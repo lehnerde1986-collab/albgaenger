@@ -208,7 +208,8 @@ private fun NormBar(m: Overview.Metric, modifier: Modifier) {
         drawRoundRect(Color(0xFFC8F0D4), Offset(x(b.first), y), Size(x(b.second) - x(b.first), h), CornerRadius(h / 2))
         m.avg7?.let { a -> drawLine(Color(0xFF9A93D6), Offset(x(a), y - 3.dp.toPx()), Offset(x(a), y + h + 3.dp.toPx()), 2.dp.toPx()) }
         val inB = n >= b.first && n <= b.second
-        val col = if (inB) Good else Warn
+        // außerhalb, aber in die gute Richtung (z. B. mehr Schritte) = auch grün
+        val col = if (inB || (m.higher != null && (n > b.second) == m.higher)) Good else Warn
         drawCircle(Color.White, 9.dp.toPx(), Offset(x(n), size.height / 2))
         drawCircle(col, 6.5.dp.toPx(), Offset(x(n), size.height / 2))
     }
