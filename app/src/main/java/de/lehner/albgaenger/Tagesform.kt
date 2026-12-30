@@ -68,6 +68,7 @@ object Form {
         val rhr = h.restingHeartRate(35).ifEmpty { h.dailyMinHeartRate(35) }.toMutableMap()
         // Eigene Nachtwerte vom Band haben Vorrang (das WHOOP gibt keinen Ruhepuls weiter)
         (0..35).forEach { i -> val d = today.minusDays(i.toLong()); HrLog.nightRest(c, d)?.let { rhr[d] = it } }
+        Mix.rest(c, rhr).forEach { (d, v) -> rhr[d] = v }
         val rNow = rhr[today] ?: rhr[today.minusDays(1)]
         val rBase = median(rhr.filterKeys { it < today.minusDays(1) }.values.map { it.toDouble() })
         if (rNow != null && rBase != null) {
@@ -78,6 +79,7 @@ object Form {
         // HRV
         val hrv = h.hrvDaily(35).toMutableMap()
         (0..35).forEach { i -> val d = today.minusDays(i.toLong()); if (d !in hrv) HrLog.nightHrv(c, d)?.let { hrv[d] = it } }
+        Mix.hrv(c, hrv).forEach { (d, v) -> hrv[d] = v }
         val vNow = hrv[today]
         val vBase = median(hrv.filterKeys { it < today }.values)
         if (vNow != null && vBase != null && vBase > 0) {
@@ -90,14 +92,19 @@ object Form {
             s -= kotlin.math.max(0.0, kotlin.math.abs(t) - 0.15) * 25
             parts += Part("🌡️", "Hauttemperatur", if (kotlin.math.abs(t) < 0.15) "normal" else "%+.1f °C".format(java.util.Locale.GERMANY, t), kotlin.math.abs(t) >= 0.3)
         }
-        // Schlaf
-        Sleep.nights(c).lastOrNull { it.date == today }?.let { n ->
+        // Schlaf (Handy/Uhr, sonst WHOOP)
+        val wd = WhoopApi.get(c, today)
+        val asleep = Mix.avg(Sleep.nights(c).lastOrNull { it.date == today }?.asleep?.toDouble(), wd?.sleepMin?.toDouble())?.toInt()
+        asleep?.let { a -> object { val asleep = a } }?.let { n ->
             val hh = n.asleep / 60.0
             s += when { hh < 6 -> -(6 - hh) * 12; hh >= 7 -> 5.0; else -> 0.0 }
             parts += Part("🌙", "Schlaf", "${n.asleep / 60} h ${(n.asleep % 60).toString().padStart(2, '0')}", hh < 6)
         }
-        if (parts.isEmpty()) return
-        val score = s.roundToInt().coerceIn(5, 100)
+        if (parts.isEmpty() && wd?.recovery == null) return
+        val own = s.roundToInt().coerceIn(5, 100)
+        // Mittelwert aus eigener Messung und WHOOP-Recovery (die Wahrheit liegt meist dazwischen)
+        val whoopRec = wd?.recovery
+        val score = if (whoopRec != null) ((own + whoopRec) / 2.0).roundToInt().coerceIn(5, 100) else own
         // Belastung: frische Touren gegen deinen 4-Wochen-Schnitt, Abbau je nach Alter
         val age = store.profileAge.takeIf { it in 10..99 } ?: 40
         val maxHr = 220 - age

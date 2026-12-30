@@ -314,10 +314,7 @@ fun KcalCard(store: Store) {
         line("Verbraucht", fmt(b.total) + " kcal", Neon)
         if (eaten != null) line("Gegessen (Familien-App)", fmt(eaten) + " kcal", FOrangeK)
         val wd = remember(WhoopApi.tick, selDay) { WhoopApi.get(c, selDay) }
-        wd?.kcal?.takeIf { it > 0 }?.let { line(if (isToday) "Laut WHOOP (seit dem Aufwachen)" else "Verbraucht laut WHOOP", fmt(it) + " kcal") }
-        wd?.strain?.let { line("WHOOP-Strain", "%.1f von 21".format(java.util.Locale.GERMANY, it), FPink) }
-        val cal = remember(WhoopApi.tick) { Energy.whoopFactor(c) }
-        if (cal != 1.0) EText("Unsere Schätzung ist an deine WHOOP-Werte angeglichen (×%.2f).".format(java.util.Locale.GERMANY, cal), fontSize = 11.sp, color = FLila)
+        wd?.strain?.let { line("Belastung (0–21)", "%.1f".format(java.util.Locale.GERMANY, it), FPink) }
         // 7 Tage – antippen zeigt den Tag oben
         Spacer(Modifier.height(12.dp))
         val anyBal = days.any { it.third != null }
@@ -411,9 +408,10 @@ fun WhoopSleepCard() {
     val d = remember(WhoopApi.tick) { WhoopApi.get(c, LocalDate.now())?.takeIf { it.sleepMin != null } ?: WhoopApi.get(c, LocalDate.now().minusDays(1))?.takeIf { it.sleepMin != null } } ?: return
     val hm = { m: Int -> "%d:%02d h".format(m / 60, m % 60) }
     NightCard(FBlueS) {
-        EText("😴 Schlaf letzte Nacht · WHOOP", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = FBlueS)
+        EText("😴 Schlaf letzte Nacht", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = FBlueS)
         Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
-            EText(hm(d.sleepMin ?: 0), fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
+            val own = remember(WhoopApi.tick) { Sleep.nights(c).lastOrNull { it.date == d.date }?.asleep }
+            EText(hm(Mix.avg(own?.toDouble(), d.sleepMin?.toDouble())?.toInt() ?: 0), fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
             val need = d.sleepNeedMin
             EText(if (need != null && need > 0) "   von ${hm(need)} Bedarf" + (d.sleepPerf?.let { " · $it %" } ?: "") else (d.sleepPerf?.let { "   Schlafleistung $it %" } ?: ""),
                 fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(bottom = 8.dp))

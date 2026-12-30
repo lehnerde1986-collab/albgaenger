@@ -170,6 +170,7 @@ object WhoopApi {
         days.forEach { (d, o) -> val old = all.optJSONObject(d.toString()) ?: JSONObject(); o.keys().forEach { old.put(it, o.get(it)) }; all.put(d.toString(), old) }
         p(c).edit().putString("days", all.toString()).putLong("synced", System.currentTimeMillis()).apply()
         try { Energy.learnWhoop(c, Store(c)) } catch (_: Exception) { }
+        try { Form.refresh(c, Store(c)) } catch (_: Exception) { }
         status = "Verbunden ✓ · ${days.size} Tage geladen"
         tick++
     }
@@ -241,5 +242,21 @@ object WhoopSignals {
         if (s.isEmpty()) return null
         val what = s.joinToString(" und ") { it.name }
         return "$what heute Nacht deutlich über deinem Normalwert – dein Körper kämpft vielleicht gegen einen Infekt. Heute lieber locker machen und viel trinken."
+    }
+}
+
+
+/** Mittelwert aus eigener Messung und WHOOP – wo beides da ist. */
+object Mix {
+    fun avg(own: Double?, w: Double?): Double? = when { own != null && w != null -> (own + w) / 2; else -> own ?: w }
+    fun rest(c: Context, m: Map<LocalDate, Long>): Map<LocalDate, Long> {
+        val out = m.toMutableMap()
+        WhoopApi.recent(c, 40).forEach { d -> d.rhr?.let { w -> out[d.date] = Math.round(avg(out[d.date]?.toDouble(), w)!!) } }
+        return out
+    }
+    fun hrv(c: Context, m: Map<LocalDate, Double>): Map<LocalDate, Double> {
+        val out = m.toMutableMap()
+        WhoopApi.recent(c, 40).forEach { d -> d.hrv?.let { w -> out[d.date] = avg(out[d.date], w)!! } }
+        return out.toSortedMap()
     }
 }

@@ -60,13 +60,14 @@ object Energy {
         // Schritte als Untergrenze (falls das Band nicht getragen wurde)
         val stepActive = store.stepsOn(d) * 0.00045 * kg(store)
         val active = maxOf(hrActive, stepActive)
-        // an WHOOP angleichen (aus abgeschlossenen Tagen gelernt)
-        val f = whoopFactor(c)
+        // Abgeschlossene Tage: Mittelwert aus eigener Rechnung und WHOOP-Tagesverbrauch
+        val w = if (d.isBefore(LocalDate.now())) WhoopApi.get(c, d)?.kcal?.takeIf { it > 800 } else null
+        val f = if (w != null) ((bmr + active) + w) / 2 / (bmr + active) else 1.0
         return Burn((bmr * f).toInt(), (active * f).toInt(), ((bmr + active) * f).toInt(), hr.size)
     }
 
     /** Faktor, um unsere Schätzung an den WHOOP-Tagesverbrauch anzugleichen (1.0 = keine Daten). */
-    fun whoopFactor(c: Context): Double = prefs(c).getFloat("whoopF", 1f).toDouble()
+    fun whoopFactor(c: Context): Double = 1.0
 
     /** Nach dem WHOOP-Abruf: Median aus WHOOP-kcal / unsere kcal über abgeschlossene Tage (WHOOP-Tag ≈ Kalendertag). */
     fun learnWhoop(c: Context, store: Store) {

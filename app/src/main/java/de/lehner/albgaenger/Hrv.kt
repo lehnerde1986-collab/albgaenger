@@ -16,7 +16,7 @@ object Hrv {
         if (!force && System.currentTimeMillis() - loadedAt < 10 * 60_000 && data.isNotEmpty()) return
         val m = try { Health(c, store).hrvDaily(400) } catch (_: Exception) { emptyMap() }.toMutableMap()
         (0..40).forEach { i -> val d = LocalDate.now().minusDays(i.toLong()); if (d !in m) HrLog.nightHrv(c, d)?.let { m[d] = it } }
-        data = m.toSortedMap(); loadedAt = System.currentTimeMillis()
+        data = Mix.hrv(c, m); loadedAt = System.currentTimeMillis()
     }
 
     /** Normalwert: Median der 30 Nächte davor (ohne die betrachtete Nacht). */

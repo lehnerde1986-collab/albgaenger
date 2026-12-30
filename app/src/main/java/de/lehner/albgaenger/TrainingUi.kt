@@ -583,7 +583,7 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
         try { Form.refresh(c, store) } catch (_: Exception) { }
         val hc = try { h.restingHeartRate(35).ifEmpty { h.dailyMinHeartRate(35) } } catch (_: Exception) { emptyMap() }
         // eigene Nachtwerte vom Band gewinnen (genauer als ein einzelner Tiefstwert)
-        rest = hc + kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { (0..34).mapNotNull { d -> today.minusDays(d.toLong()).let { day -> HrLog.nightRest(c, day)?.let { day to it } } }.toMap() }
+        rest = Mix.rest(c, hc + kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { (0..34).mapNotNull { d -> today.minusDays(d.toLong()).let { day -> HrLog.nightRest(c, day)?.let { day to it } } }.toMap() })
         while (true) { hrNow = try { h.hrToday().lastOrNull()?.second } catch (_: Exception) { null }; kotlinx.coroutines.delay(60_000) }
     }
     // Live-Puls vom Band, solange die App im Vordergrund ist
@@ -716,7 +716,6 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
                         if (isForm) "" else cell.unit, badge,
                         if (isForm) (if (full > 0) "voll erholt in $full h" else "voll erholt") else cell.sentence,
                         Modifier.weight(1f), highlight = cell === big && kotlin.math.abs(cell.dev) >= 0.6,
-                        chip = if (isForm) remember(WhoopApi.tick) { (WhoopApi.get(c, today) ?: WhoopApi.get(c, today.minusDays(1)))?.recovery?.let { "WHOOP $it %" } } else null,
                         viz = cell.progress?.let { p -> { ProgressLine(p, cell.col) } } ?: if (isForm) ({ ProgressLine(cell.value.toFloatOrNull()?.div(100f) ?: 0f, cell.col) }) else null) { tap(cell.key) }
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
