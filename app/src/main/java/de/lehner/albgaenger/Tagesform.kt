@@ -38,6 +38,15 @@ object Form {
     }.getOrNull() }
 
     fun scoreOn(c: Context): Int? = today(c)?.score
+    /** Tagesform der letzten Tage (eigene gespeicherte Werte, sonst WHOOP-Recovery). */
+    fun history(c: Context, days: Int = 28): Map<LocalDate, Double> {
+        val h = runCatching { JSONObject(p(c).getString("hist", "{}") ?: "{}") }.getOrDefault(JSONObject())
+        return (0 until days).mapNotNull { i ->
+            val d = LocalDate.now().minusDays(i.toLong())
+            val v = if (h.has(d.toString())) h.getDouble(d.toString()) else WhoopApi.get(c, d)?.recovery?.toDouble()
+            v?.let { d to it }
+        }.toMap()
+    }
 
     /** Anstrengung pro Minute: aus dem Puls der Tour, sonst aus Art und Tempo (Kinderwagen-Tempo zählt höher). */
     fun intensity(w: Walk, rest: Double, maxHr: Int): Double {
@@ -131,6 +140,9 @@ object Form {
         }
         if (skin == null && skinHigh) Unit
         val a = JSONArray(); parts.forEach { a.put(JSONObject().put("i", it.icon).put("n", it.name).put("t", it.text).put("b", it.bad)) }
+        // Verlauf merken (für die Übersicht)
+        val hist = runCatching { JSONObject(p(c).getString("hist", "{}") ?: "{}") }.getOrDefault(JSONObject()).put(today.toString(), score)
+        p(c).edit().putString("hist", hist.toString()).apply()
         p(c).edit().putString("day", JSONObject().put("d", today.toString()).put("s", score).put("p", a).put("r", reason).put("ill", ill)
             .put("l", (ratio * 100).roundToInt()).toString()).apply()
         tick++

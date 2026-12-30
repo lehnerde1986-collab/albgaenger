@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -696,35 +697,32 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
             }
         }
         if (pickTitle) TitleDialog(store, walks, progress) { pickTitle = false }
-        // Kacheln: alles auf einen Blick, die stärkste Veränderung leuchtet
-        val order = listOf("form", "steps", "pulse", "hrv", "sleep", "weight", "bio", "kcal")
-        val icons = mapOf("form" to "bolt", "steps" to "steps", "pulse" to "heart", "hrv" to "wave", "sleep" to "moon", "weight" to "scale", "bio" to "dna", "kcal" to "flame")
-        val sorted = cells.sortedBy { order.indexOf(it.key) }
-        val full = remember(Form.tick, walks) { Load.hoursToFull(store) }
-        sorted.chunked(2).forEach { row ->
-            TileRow {
-                row.forEach { cell ->
-                    val isForm = cell.key == "form"
-                    val badge = when {
-                        cell.key == "pulse" && (HrSensor.batteryKnown(c) ?: 100) < 20 -> Badge("AKKU ${HrSensor.batteryKnown(c)} %", Alert, Color.White)
-                        cell.key == "pulse" && cell.live -> Badge("LIVE", Alert, Color.White)
-                        isForm -> Badge(if (cell.good) "GUT" else "KNAPP", if (cell.good) Good else Warn)
-                        cell.key == "steps" && cell.progress != null && cell.progress >= 1f -> Badge("ZIEL", Good)
+        // Übersicht „Normalbereich“: jeder Wert mit Normal-Band und Pfeil zum 7-Tage-Schnitt
+        val metrics by produceState(emptyList<Overview.Metric>(), Form.tick, rest, Hrv.data, kcal, WhoopApi.tick, WeighCoach.tick, t) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { Overview.build(c, store, rest, kcal, null) } catch (_: Exception) { emptyList() } }
+        }
+        metrics.forEach { m ->
+            NormRow(m, expand == m.key) { Haptics.tick(c); toggle(m.key) }
+            androidx.compose.animation.AnimatedVisibility(expand == m.key) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val more: (() -> Unit)? = when (m.key) {
+                        "steps" -> ({ MetricNav.open = "steps" })
+                        "sleep" -> ({ onSleep() })
+                        "bio" -> ({ onBio() })
+                        "weight" -> ({ StartNav.tab = 7 })
+                        "hrv" -> ({ StatsNav.seg = 8; StartNav.tab = 4 })
                         else -> null
                     }
-                    MTile(icons[cell.key] ?: "bolt", cell.col, if (isForm) "Erholung" else cell.name, cell.value + if (isForm) " %" else "",
-                        if (isForm) "" else cell.unit, badge,
-                        if (isForm) (if (full > 0) "voll erholt in $full h" else "voll erholt") else cell.sentence,
-                        Modifier.weight(1f), highlight = cell === big && kotlin.math.abs(cell.dev) >= 0.6,
-                        viz = cell.progress?.let { p -> { ProgressLine(p, cell.col) } } ?: if (isForm) ({ ProgressLine(cell.value.toFloatOrNull()?.div(100f) ?: 0f, cell.col) }) else null) { tap(cell.key) }
+                    NormDetail(m, more)
+                    when (m.key) {
+                        "form" -> { TagesformCard(store); WhoopSignalsCard() }
+                        "pulse" -> PulseCard(store)
+                        "kcal" -> KcalCard(store)
+                        "sleep" -> WhoopSleepCard()
+                        "resp", "spo2", "skin" -> WhoopSignalsCard()
+                    }
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
-            // Details direkt unter der angetippten Kachel aufklappen
-            val keys = row.map { it.key }
-            androidx.compose.animation.AnimatedVisibility(expand == "form" && "form" in keys) { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { TagesformCard(store); WhoopSignalsCard() } }
-            androidx.compose.animation.AnimatedVisibility(expand == "pulse" && "pulse" in keys) { PulseCard(store) }
-            androidx.compose.animation.AnimatedVisibility(expand == "kcal" && "kcal" in keys) { KcalCard(store) }
         }
         // Frühwarnung aus WHOOP-Atmung/Hauttemperatur
         val warn = remember(WhoopApi.tick) { WhoopSignals.warning(c) }
