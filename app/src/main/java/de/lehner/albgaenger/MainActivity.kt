@@ -1930,6 +1930,7 @@ fun WearPicker(sync: () -> Unit) {
         EText("🔕 Mitteilung ausblenden", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
             modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(99.dp)).background(Neon).clickable { HrService.openNoteSettings(c) }.padding(horizontal = 16.dp, vertical = 10.dp))
     }
+    if (m == "whoop") WhoopApiCard()
     if (m == "whoop") Card {
         EText("So klappt's mit dem WHOOP", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
         EText("1. In der WHOOP-App unter Integrationen „Health Connect“ einschalten.\n2. Für den Live-Puls: unter „Strecke aufzeichnen“ das Band koppeln.",
@@ -1964,6 +1965,51 @@ fun BadgeInfoSheet(i: BadgeInfo, onTour: (String) -> Unit, onDismiss: () -> Unit
                 EText("Schließen", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
                     modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.12f)).clickable { onDismiss() }.padding(horizontal = 18.dp, vertical = 11.dp))
             }
+        }
+    }
+}
+
+
+/** Verbindung zur offiziellen WHOOP-Schnittstelle (Recovery, Strain, Schlafphasen …). */
+@Composable
+fun WhoopApiCard() {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val t = WhoopApi.tick
+    val connected = remember(t) { WhoopApi.connected(c) }
+    var id by remember { mutableStateOf(WhoopApi.clientId(c)) }
+    var secret by remember { mutableStateOf(WhoopApi.secret(c)) }
+    Card {
+        EText("WHOOP-Daten (Recovery, Schlafphasen …)", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        if (connected) {
+            val last = remember(t) { WhoopApi.lastSync(c) }
+            val d = remember(t) { WhoopApi.recent(c, 3).firstOrNull() }
+            EText("● verbunden" + (if (last > 0) " · zuletzt geladen " + java.time.Instant.ofEpochMilli(last).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM. HH:mm")) else ""),
+                fontSize = 14.sp, color = GreenDark, modifier = Modifier.padding(top = 6.dp))
+            d?.let { x ->
+                EText(listOfNotNull(x.recovery?.let { "Recovery $it %" }, x.strain?.let { "Strain %.1f".format(Locale.GERMANY, it) },
+                    x.resp?.let { "Atmung %.1f/min".format(Locale.GERMANY, it) }, x.skinTemp?.let { "Haut %.1f °C".format(Locale.GERMANY, it) }).joinToString(" · "),
+                    fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 2.dp))
+            }
+            if (WhoopApi.status.isNotEmpty()) EText(WhoopApi.status, fontSize = 13.sp, color = Muted)
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EText("Jetzt laden", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+                    modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable { WhoopApi.status = "Lade …"; scope.launch { WhoopApi.sync(c) } }.padding(horizontal = 16.dp, vertical = 10.dp))
+                EText("Trennen", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Muted,
+                    modifier = Modifier.clip(RoundedCornerShape(99.dp)).border(1.dp, Muted, RoundedCornerShape(99.dp)).clickable { WhoopApi.disconnect(c) }.padding(horizontal = 16.dp, vertical = 10.dp))
+            }
+        } else {
+            EText("Einmal auf developer.whoop.com eine App anlegen, dann Client-ID und Client-Secret hier einfügen und anmelden.\nWeiterleitungs-Adresse dort: ${WhoopApi.REDIRECT}",
+                fontSize = 14.sp, color = Muted, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
+            Spacer(Modifier.height(8.dp))
+            GlassTextField("Client-ID", id, Neon, { id = it.trim() })
+            Spacer(Modifier.height(8.dp))
+            GlassTextField("Client-Secret", secret, Neon, { secret = it.trim() })
+            if (WhoopApi.status.isNotEmpty()) EText(WhoopApi.status, fontSize = 13.sp, color = Red, modifier = Modifier.padding(top = 6.dp))
+            val ok = id.length > 8 && secret.length > 8
+            EText("Mit WHOOP anmelden", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = if (ok) Ink else Muted,
+                modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(99.dp)).background(if (ok) Neon else Track)
+                    .clickable(enabled = ok) { WhoopApi.setClient(c, id, secret); WhoopApi.status = ""; WhoopApi.login(c) }.padding(horizontal = 16.dp, vertical = 10.dp))
         }
     }
 }

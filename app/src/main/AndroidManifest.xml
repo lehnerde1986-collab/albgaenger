@@ -51,6 +51,20 @@
             </intent-filter>
         </activity>
 
+        <!-- Rücksprung nach der WHOOP-Anmeldung -->
+        <activity
+            android:name=".WhoopRedirectActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="albgaenger" android:host="whoop" />
+            </intent-filter>
+        </activity>
+
         <activity-alias
             android:name=".ViewPermissionUsageActivity"
             android:exported="true"
