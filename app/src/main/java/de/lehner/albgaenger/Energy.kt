@@ -60,7 +60,26 @@ object Energy {
         // Schritte als Untergrenze (falls das Band nicht getragen wurde)
         val stepActive = store.stepsOn(d) * 0.00045 * kg(store)
         val active = maxOf(hrActive, stepActive)
-        return Burn(bmr.toInt(), active.toInt(), (bmr + active).toInt(), hr.size)
+        // an WHOOP angleichen (aus abgeschlossenen Tagen gelernt)
+        val f = whoopFactor(c)
+        return Burn((bmr * f).toInt(), (active * f).toInt(), ((bmr + active) * f).toInt(), hr.size)
+    }
+
+    /** Faktor, um unsere Schätzung an den WHOOP-Tagesverbrauch anzugleichen (1.0 = keine Daten). */
+    fun whoopFactor(c: Context): Double = prefs(c).getFloat("whoopF", 1f).toDouble()
+
+    /** Nach dem WHOOP-Abruf: Median aus WHOOP-kcal / unsere kcal über abgeschlossene Tage (WHOOP-Tag ≈ Kalendertag). */
+    fun learnWhoop(c: Context, store: Store) {
+        prefs(c).edit().putFloat("whoopF", 1f).apply()
+        val r = (1..21).mapNotNull { i ->
+            val d = LocalDate.now().minusDays(i.toLong())
+            val w = WhoopApi.get(c, d)?.kcal?.takeIf { it > 800 } ?: return@mapNotNull null
+            if (HrLog.day(c, d).size < 600) return@mapNotNull null // nur Tage mit fast durchgehenden Banddaten
+            val ours = day(c, store, d).total.takeIf { it > 800 } ?: return@mapNotNull null
+            w.toDouble() / ours
+        }.sorted()
+        val f = if (r.size >= 4) r[r.size / 2].coerceIn(0.85, 1.15) else 1.0
+        prefs(c).edit().putFloat("whoopF", f.toFloat()).apply()
     }
 
     // ------------------------------------------------------------ Wasserverlust bei Touren

@@ -169,6 +169,7 @@ object WhoopApi {
         val all = JSONObject(p(c).getString("days", "{}") ?: "{}")
         days.forEach { (d, o) -> val old = all.optJSONObject(d.toString()) ?: JSONObject(); o.keys().forEach { old.put(it, o.get(it)) }; all.put(d.toString(), old) }
         p(c).edit().putString("days", all.toString()).putLong("synced", System.currentTimeMillis()).apply()
+        try { Energy.learnWhoop(c, Store(c)) } catch (_: Exception) { }
         status = "Verbunden ✓ · ${days.size} Tage geladen"
         tick++
     }
@@ -198,5 +199,47 @@ class WhoopRedirectActivity : android.app.Activity() {
         kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch { try { WhoopApi.handleRedirect(app, uri) } catch (_: Exception) { } }
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("whoop", true))
         finish()
+    }
+}
+
+
+/** Körper-Signale aus WHOOP: Atmung, Hauttemperatur, Sauerstoff gegen deinen Normalwert. */
+object WhoopSignals {
+    data class Sig(val name: String, val value: String, val note: String, val alarm: Boolean)
+
+    /** Letzte Nacht (heute oder gestern). */
+    fun last(c: Context) = WhoopApi.get(c, LocalDate.now())?.takeIf { it.resp != null || it.skinTemp != null }
+        ?: WhoopApi.get(c, LocalDate.now().minusDays(1))
+
+    fun signals(c: Context): List<Sig> {
+        val d = last(c) ?: return emptyList()
+        val de = java.util.Locale.GERMANY
+        val out = mutableListOf<Sig>()
+        d.resp?.let { r ->
+            val b = WhoopApi.baseline(c) { it.resp }
+            val diff = b?.let { r - it }
+            out += Sig("Atmung", "%.1f /min".format(de, r),
+                if (diff == null) "Normalwert wird noch gelernt" else if (diff >= 1.0) "+%.1f über normal (%.1f)".format(de, diff, b) else "normal (%.1f)".format(de, b),
+                diff != null && diff >= 1.0)
+        }
+        d.skinTemp?.let { t ->
+            val b = WhoopApi.baseline(c) { it.skinTemp }
+            val diff = b?.let { t - it }
+            out += Sig("Hauttemperatur", "%.1f °C".format(de, t),
+                if (diff == null) "Normalwert wird noch gelernt" else (if (diff >= 0) "+" else "−") + "%.1f zu normal".format(de, kotlin.math.abs(diff)),
+                diff != null && diff >= 0.6)
+        }
+        d.spo2?.let { o ->
+            out += Sig("Sauerstoff", "%.0f %%".format(de, o), if (o < 92) "niedrig" else "normal", o < 92)
+        }
+        return out
+    }
+
+    /** Warnsatz, wenn Atmung oder Hauttemperatur deutlich erhöht sind (sonst null). */
+    fun warning(c: Context): String? {
+        val s = signals(c).filter { it.alarm && it.name != "Sauerstoff" }
+        if (s.isEmpty()) return null
+        val what = s.joinToString(" und ") { it.name }
+        return "$what heute Nacht deutlich über deinem Normalwert – dein Körper kämpft vielleicht gegen einen Infekt. Heute lieber locker machen und viel trinken."
     }
 }

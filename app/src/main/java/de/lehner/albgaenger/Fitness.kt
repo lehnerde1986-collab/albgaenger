@@ -143,10 +143,10 @@ fun FitnessTab(store: Store, walks: List<Walk>, connect: () -> Unit, onActivitie
                     2 -> FormSection(store, walks, hrDaily.values.sorted().let { if (it.isEmpty()) 62 else (it[it.size / 2].toInt() + if (realRest) 0 else 10).coerceIn(45, 80) }, maxHr)
                     3 -> BioAgeSection(store, walks)
                     4 -> HeartCard(hrDaily, zones, maxHr, realRest, vo2)
-                    5 -> SleepStats(onNight, connect)
+                    5 -> { WhoopSleepCard(); SleepStats(onNight, connect) }
                     6 -> RecordsCard(f)
                     8 -> HrvPage(f.store)
-                    9 -> { TagesformCard(store); PulseCard(store) }
+                    9 -> { TagesformCard(store); WhoopSignalsCard(); PulseCard(store) }
                     else -> BodyCard(f, sleep, connect)
                 }
             }

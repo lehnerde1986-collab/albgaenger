@@ -716,15 +716,23 @@ fun HeroHeader(store: Store, progress: Progress, walks: List<Walk>, onBio: () ->
                         if (isForm) "" else cell.unit, badge,
                         if (isForm) (if (full > 0) "voll erholt in $full h" else "voll erholt") else cell.sentence,
                         Modifier.weight(1f), highlight = cell === big && kotlin.math.abs(cell.dev) >= 0.6,
+                        chip = if (isForm) remember(WhoopApi.tick) { (WhoopApi.get(c, today) ?: WhoopApi.get(c, today.minusDays(1)))?.recovery?.let { "WHOOP $it %" } } else null,
                         viz = cell.progress?.let { p -> { ProgressLine(p, cell.col) } } ?: if (isForm) ({ ProgressLine(cell.value.toFloatOrNull()?.div(100f) ?: 0f, cell.col) }) else null) { tap(cell.key) }
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
             // Details direkt unter der angetippten Kachel aufklappen
             val keys = row.map { it.key }
-            androidx.compose.animation.AnimatedVisibility(expand == "form" && "form" in keys) { TagesformCard(store) }
+            androidx.compose.animation.AnimatedVisibility(expand == "form" && "form" in keys) { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { TagesformCard(store); WhoopSignalsCard() } }
             androidx.compose.animation.AnimatedVisibility(expand == "pulse" && "pulse" in keys) { PulseCard(store) }
             androidx.compose.animation.AnimatedVisibility(expand == "kcal" && "kcal" in keys) { KcalCard(store) }
+        }
+        // Frühwarnung aus WHOOP-Atmung/Hauttemperatur
+        val warn = remember(WhoopApi.tick) { WhoopSignals.warning(c) }
+        warn?.let { w ->
+            EText("⚠️ $w", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, lineHeight = 19.sp,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFE1EF))
+                    .border(1.dp, Alert, RoundedCornerShape(14.dp)).clickable { tap("form") }.padding(horizontal = 12.dp, vertical = 10.dp))
         }
         // Feiern: HRV mehrere Nächte über normal
         val hs = remember(Hrv.data) { Hrv.streakAbove() }

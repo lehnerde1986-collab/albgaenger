@@ -102,7 +102,7 @@ data class Badge(val text: String, val bg: Color, val fg: Color = InkDark)
 /** Die eine Kartenart: dunkles Glas, Symbol + Name, Wert, Satz, kleiner Verlauf. */
 @Composable
 fun MTile(icon: String, col: Color, name: String, value: String, unit: String = "", badge: Badge? = null, sentence: String? = null,
-          modifier: Modifier = Modifier, highlight: Boolean = false, viz: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+          modifier: Modifier = Modifier, highlight: Boolean = false, chip: String? = null, viz: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     Column(modifier.then(if (highlight) Modifier.shadow(14.dp, shape, ambientColor = Neon, spotColor = Neon) else Modifier.shadow(3.dp, shape))
         .clip(shape).background(Color.White)
@@ -119,6 +119,11 @@ fun MTile(icon: String, col: Color, name: String, value: String, unit: String = 
         Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 6.dp)) {
             EText(value, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink, maxLines = 1)
             if (unit.isNotEmpty()) EText(" $unit", fontSize = 13.sp, color = Muted, maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
+            chip?.let {
+                Spacer(Modifier.width(8.dp))
+                EText(it, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Neon, maxLines = 1, softWrap = false,
+                    modifier = Modifier.padding(bottom = 5.dp).clip(RoundedCornerShape(99.dp)).background(InkDark).padding(horizontal = 8.dp, vertical = 3.dp))
+            }
         }
         sentence?.let { EText(it, fontSize = 13.sp, color = Muted, maxLines = 2, lineHeight = 16.sp) }
         viz?.let { Spacer(Modifier.height(6.dp)); it() }

@@ -313,6 +313,11 @@ fun KcalCard(store: Store) {
         line("Bewegung (Puls & Schritte)", "+ " + fmt(b.active) + " kcal")
         line("Verbraucht", fmt(b.total) + " kcal", Neon)
         if (eaten != null) line("Gegessen (Familien-App)", fmt(eaten) + " kcal", FOrangeK)
+        val wd = remember(WhoopApi.tick, selDay) { WhoopApi.get(c, selDay) }
+        wd?.kcal?.takeIf { it > 0 }?.let { line(if (isToday) "Laut WHOOP (seit dem Aufwachen)" else "Verbraucht laut WHOOP", fmt(it) + " kcal") }
+        wd?.strain?.let { line("WHOOP-Strain", "%.1f von 21".format(java.util.Locale.GERMANY, it), FPink) }
+        val cal = remember(WhoopApi.tick) { Energy.whoopFactor(c) }
+        if (cal != 1.0) EText("Unsere Schätzung ist an deine WHOOP-Werte angeglichen (×%.2f).".format(java.util.Locale.GERMANY, cal), fontSize = 11.sp, color = FLila)
         // 7 Tage – antippen zeigt den Tag oben
         Spacer(Modifier.height(12.dp))
         val anyBal = days.any { it.third != null }
@@ -393,5 +398,64 @@ fun KcalCard(store: Store) {
         Spacer(Modifier.height(6.dp))
         EText("Schätzung aus Puls, Gewicht, Alter und Größe" + (if (store.profileHeight !in 120..230) " – trag deine Größe im Profil ein, dann wird es genauer." else "."),
             fontSize = 11.sp, color = FLila.copy(alpha = 0.8f))
+    }
+}
+
+
+private val FBlueS = Color(0xFF6E8BFF)
+
+/** Schlaf laut WHOOP: Dauer, Bedarf, Phasen-Balken. */
+@Composable
+fun WhoopSleepCard() {
+    val c = LocalContext.current
+    val d = remember(WhoopApi.tick) { WhoopApi.get(c, LocalDate.now())?.takeIf { it.sleepMin != null } ?: WhoopApi.get(c, LocalDate.now().minusDays(1))?.takeIf { it.sleepMin != null } } ?: return
+    val hm = { m: Int -> "%d:%02d h".format(m / 60, m % 60) }
+    NightCard(FBlueS) {
+        EText("😴 Schlaf letzte Nacht · WHOOP", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = FBlueS)
+        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
+            EText(hm(d.sleepMin ?: 0), fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = Neon)
+            val need = d.sleepNeedMin
+            EText(if (need != null && need > 0) "   von ${hm(need)} Bedarf" + (d.sleepPerf?.let { " · $it %" } ?: "") else (d.sleepPerf?.let { "   Schlafleistung $it %" } ?: ""),
+                fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(bottom = 8.dp))
+        }
+        val parts = listOf(Triple("Wach", d.awakeMin ?: 0, Color(0xFF8A8AA3)), Triple("Tief", d.deepMin ?: 0, Color(0xFF4650E6)),
+            Triple("Leicht", d.lightMin ?: 0, Color(0xFF96AAFF)), Triple("REM", d.remMin ?: 0, Color(0xFFC86EFF))).filter { it.second > 0 }
+        val tot = parts.sumOf { it.second }.coerceAtLeast(1)
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp).height(18.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            parts.forEach { (_, m, col) -> Box(Modifier.weight(m.toFloat() / tot).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(col)) }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            parts.forEach { (n, m, col) ->
+                Column {
+                    Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(col))
+                    EText(n, fontSize = 11.sp, color = FLila)
+                    EText(hm(m).removeSuffix(" h"), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                }
+            }
+        }
+        val extra = listOfNotNull(d.sleepEff?.let { "Effizienz %.0f %%".format(java.util.Locale.GERMANY, it) }, d.resp?.let { "Atmung %.1f/min".format(java.util.Locale.GERMANY, it) })
+        if (extra.isNotEmpty()) EText(extra.joinToString(" · "), fontSize = 12.sp, color = FLila, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+/** Frühwarnung: Atmung, Hauttemperatur, Sauerstoff gegen deinen Normalwert. */
+@Composable
+fun WhoopSignalsCard() {
+    val c = LocalContext.current
+    val sigs = remember(WhoopApi.tick) { WhoopSignals.signals(c) }
+    if (sigs.isEmpty()) return
+    val warn = remember(WhoopApi.tick) { WhoopSignals.warning(c) }
+    NightCard(FPink) {
+        EText("🌡️ Körper-Signale heute Nacht", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = FPink)
+        Spacer(Modifier.height(6.dp))
+        sigs.forEach { g ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                EText(g.name, fontSize = 14.sp, color = FLila, modifier = Modifier.weight(1.1f))
+                EText(g.value, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(0.9f))
+                EText(g.note, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (g.alarm) FPink else Neon, modifier = Modifier.weight(1.4f))
+            }
+        }
+        EText(warn ?: "Alles im normalen Bereich. Steigen Atmung oder Hauttemperatur deutlich, warne ich dich – oft 1–2 Tage, bevor man sich krank fühlt.",
+            fontSize = 12.sp, color = if (warn != null) FPink else FLila, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp))
     }
 }
