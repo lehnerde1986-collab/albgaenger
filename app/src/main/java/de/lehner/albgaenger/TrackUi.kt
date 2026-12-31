@@ -239,7 +239,7 @@ fun TrackSettings() {
             }
             Switch(talk, { talk = it; Tracker.setAnnounce(c, it); Haptics.tick(c) }, colors = SwitchDefaults.colors(checkedTrackColor = Green))
         }
-        if (talk) { CloudVoiceCard(); VoicePicker() }
+        if (talk) { ElevenVoiceCard(); CloudVoiceCard(); VoicePicker() }
     }
     HrSensorCard()
     Card {
@@ -403,6 +403,90 @@ fun HrSensorCard() {
     }
 }
 
+
+/** Laura über ElevenLabs: Schlüssel eintragen, Stimme aus dem eigenen Konto laden, Probe hören. */
+@Composable
+fun ElevenVoiceCard() {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var key by remember { mutableStateOf(ElevenVoice.key(c)) }
+    var id by remember { mutableStateOf(ElevenVoice.voiceId(c)) }
+    var name by remember { mutableStateOf(ElevenVoice.voiceName(c)) }
+    var on by remember { mutableStateOf(ElevenVoice.on(c)) }
+    var open by remember { mutableStateOf(false) }
+    var help by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf("") }
+    var voices by remember { mutableStateOf<List<ElevenVoice.Voice>>(emptyList()) }
+    fun choose(v: ElevenVoice.Voice) { ElevenVoice.setVoice(c, v); id = v.id; name = v.name; on = ElevenVoice.on(c) }
+    Spacer(Modifier.padding(top = 10.dp))
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Ink else Color.White).clickable { open = !open }.padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            EText("✨ Laura (ElevenLabs)", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (on) Neon else Ink)
+            EText(if (on) "An · Stimme $name · sonst übernimmt die bisherige Stimme" else if (key.length <= 20) "Noch kein Schlüssel eingetragen" else if (id.isEmpty()) "Stimme noch nicht geladen" else "Aus",
+                fontSize = 13.sp, color = if (on) Color.White else Muted)
+        }
+        FoldArrow(open)
+    }
+    if (!open) return
+    androidx.compose.material3.OutlinedTextField(key, { key = it.trim(); ElevenVoice.setKey(c, key); on = ElevenVoice.on(c); voices = emptyList(); status = null },
+        label = { EText("ElevenLabs-Schlüssel") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        visualTransformation = if (key.length > 20) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None)
+    EText(if (help) "So bekommst du den Schlüssel ▴" else "So bekommst du den Schlüssel ▾", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = BlueDark,
+        modifier = Modifier.padding(top = 6.dp).clickable { help = !help }.padding(4.dp))
+    if (help) EText("1. elevenlabs.io öffnen und anmelden.\n" +
+        "2. Laura in deinen Stimmen speichern („Add to my voices“).\n" +
+        "3. Für Laura ist das Starter-Abo nötig.\n" +
+        "4. Im Menü „Developers“ → „API Keys“ → „Create Key“.\n" +
+        "5. Rechte: „Text to Speech“ an und „Voices“ auf Lesen.\n" +
+        "6. Schlüssel kopieren, hier oben einfügen und „Stimmen laden“ tippen.", fontSize = 13.sp, color = Ink, lineHeight = 19.sp,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White).padding(12.dp))
+    if (key.length <= 20) return
+    if (id.isNotEmpty()) Row(Modifier.padding(top = 8.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        EText("Diese Stimme benutzen", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
+        androidx.compose.material3.Switch(on, { ElevenVoice.setOn(c, it); on = ElevenVoice.on(c) })
+    }
+    status?.let { EText(it, fontSize = 13.sp, color = if (it.startsWith("✓")) GreenDark else Color(0xFFC21E52), modifier = Modifier.padding(top = 4.dp)) }
+    EText(if (busy == "liste") "lädt …" else "Stimmen laden", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+        modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(99.dp)).background(Neon).clickable {
+            if (busy.isNotEmpty()) return@clickable
+            busy = "liste"
+            scope.launch {
+                val l = ElevenVoice.load(c)
+                if (l == null) status = "✗ " + (ElevenVoice.lastError ?: "Hat nicht geklappt")
+                else {
+                    voices = l.take(12)
+                    val laura = l.firstOrNull { it.name.startsWith("Laura", ignoreCase = true) }
+                    if (laura != null && id.isEmpty()) choose(laura)
+                    status = if (laura != null) "✓ Laura gefunden" else "✗ Laura ist noch nicht in deinen Stimmen gespeichert"
+                }
+                busy = ""
+            }
+        }.padding(horizontal = 14.dp, vertical = 9.dp))
+    val list = voices.ifEmpty { if (id.isEmpty()) emptyList() else listOf(ElevenVoice.Voice(id, name, "")) }
+    list.forEach { v ->
+        val sel = id == v.id
+        Row(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (sel) Color(0xFFFFD9EE) else Color.White)
+            .clickable { choose(v); Haptics.tick(c) }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                EText(v.name + if (sel) " ✓" else "", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
+                if (v.desc.isNotEmpty()) EText(v.desc, fontSize = 12.sp, color = Muted)
+            }
+            EText(if (busy == v.id) "lädt …" else "▶ Probe", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink,
+                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Neon).clickable {
+                    if (busy.isNotEmpty()) return@clickable
+                    busy = v.id
+                    scope.launch {
+                        val files = ElevenVoice.synthAll(c, listOf("4 Kilometer.", "Gesamtzeit 38 Minuten.", "Letzter Kilometer 9 Minuten 40.", "Schönes Tempo, weiter so!"), v.id)
+                        if (files == null) status = "✗ " + (ElevenVoice.lastError ?: "Hat nicht geklappt")
+                        else { status = "✓ Schlüssel funktioniert"; Speaker.begin(c); try { Speaker.playFiles(files) } finally { Speaker.end(c) } }
+                        busy = ""
+                    }
+                }.padding(horizontal = 12.dp, vertical = 7.dp))
+        }
+    }
+}
 
 /** Natürliche Google-Stimme: Schlüssel eintragen, Stimme wählen, Probe hören. */
 @Composable

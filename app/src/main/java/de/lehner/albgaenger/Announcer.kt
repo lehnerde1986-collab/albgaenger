@@ -173,7 +173,9 @@ class Announcer(private val c: Context) {
     private suspend fun speak(parts: List<String>) = lock.withLockSafe {
         if (Live.muted) return@withLockSafe
         // Natürliche Stimme vorab holen, damit es dann flüssig läuft
-        val files = if (CloudVoice.on(c) && online()) CloudVoice.synthAll(c, parts) else null
+        val net = online()
+        val files = (if (ElevenVoice.on(c) && net) kotlinx.coroutines.withTimeoutOrNull(12_000) { ElevenVoice.synthAll(c, parts) } else null)
+            ?: if (CloudVoice.on(c) && net) CloudVoice.synthAll(c, parts) else null
         if (Live.muted) return@withLockSafe
         Speaker.begin(c)
         try {
