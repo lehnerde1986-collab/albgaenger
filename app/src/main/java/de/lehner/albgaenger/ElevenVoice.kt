@@ -70,17 +70,32 @@ object ElevenVoice {
         } catch (_: java.io.IOException) { lastError = "Kein Internet"; null } catch (_: Exception) { lastError = "Antwort von ElevenLabs nicht lesbar"; null }
     }
 
+    /** Motivation (Ausruf oder Satz ohne Zahlen) wird lebhafter gesprochen als die reinen Infos. */
+    fun lively(text: String) = '!' in text || text.none { it.isDigit() }
+
+    /** Kurze Atempausen: nach einem Satz länger, bei Komma und Gedankenstrich kürzer. Höchstens drei, sonst wird die Stimme unruhig. */
+    fun withPauses(text: String): String {
+        var n = 0
+        return Regex("(?<=[.!?]) (?=\\S)|(?<=\\p{L}), | – ").replace(text.trim()) { m ->
+            if (n++ >= 3) m.value
+            else if (m.value == " ") " <break time=\"0.6s\" /> " else (if (m.value.startsWith(",")) "," else "") + " <break time=\"0.4s\" /> "
+        }
+    }
+
+    private fun settings(text: String) = JSONObject().put("similarity_boost", 0.8).put("use_speaker_boost", true)
+        .put("stability", if (lively(text)) 0.35 else 0.55).put("style", if (lively(text)) 0.4 else 0.0).put("speed", if (lively(text)) 0.9 else 0.95)
+
     /** Einen Satz als MP3 holen. Bekannte Sätze kommen aus dem Zwischenspeicher und kosten nichts. */
     private suspend fun synth(c: Context, text: String, voice: String): File? = withContext(Dispatchers.IO) {
         val dir = File(c.cacheDir, "eleven").apply { mkdirs() }
-        val f = File(dir, "${voice}_${text.hashCode().toUInt()}_${text.length}.mp3")
+        val f = File(dir, "${voice}_${text.hashCode().toUInt()}_${text.length}_v2.mp3")
         if (f.exists() && f.length() > 500) { f.setLastModified(System.currentTimeMillis()); return@withContext f }
         slots.withPermit {
             try {
                 val con = open(c, "/v1/text-to-speech/$voice?output_format=mp3_44100_128")
                 con.requestMethod = "POST"; con.doOutput = true
                 con.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                con.outputStream.use { it.write(JSONObject().put("text", text).put("model_id", MODEL).toString().toByteArray()) }
+                con.outputStream.use { it.write(JSONObject().put("text", withPauses(text)).put("model_id", MODEL).put("voice_settings", settings(text)).toString().toByteArray()) }
                 if (con.responseCode != 200) { lastError = errorText(con.responseCode, con.errorStream?.bufferedReader()?.readText().orEmpty()); return@withPermit null }
                 val tmp = File.createTempFile("neu", ".part", dir)
                 con.inputStream.use { i -> tmp.outputStream().use { i.copyTo(it) } }

@@ -16,4 +16,11 @@ class ElevenVoiceTest {
         assertEquals("Der Schlüssel stimmt nicht", ElevenVoice.errorText(401, """{"detail":{"status":"invalid_api_key"}}"""))
         assertTrue("aufgebraucht" in ElevenVoice.errorText(401, """{"detail":{"status":"quota_exceeded"}}"""))
     }
+    @Test fun pausen() {
+        assertEquals("Schönes Tempo, <break time=\"0.4s\" /> weiter so!", ElevenVoice.withPauses("Schönes Tempo, weiter so!"))
+        assertEquals("Neuer Rekord! <break time=\"0.6s\" /> So weit warst du noch nie <break time=\"0.4s\" /> Wahnsinn!", ElevenVoice.withPauses("Neuer Rekord! So weit warst du noch nie – Wahnsinn!"))
+        assertEquals("Letzter Kilometer 9 Minuten 40.", ElevenVoice.withPauses("Letzter Kilometer 9 Minuten 40."))
+        assertEquals("Noch 1,2 Kilometer.", ElevenVoice.withPauses("Noch 1,2 Kilometer."))
+        assertTrue(ElevenVoice.lively("Stark, bleib dran.")); assertFalse(ElevenVoice.lively("Gesamtzeit 38 Minuten."))
+    }
 }
