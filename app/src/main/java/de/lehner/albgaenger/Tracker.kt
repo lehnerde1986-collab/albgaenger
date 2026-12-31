@@ -216,7 +216,7 @@ class TrackService : Service(), android.hardware.SensorEventListener {
                 if (prev != null) {
                     meters += d; lastMoveAt = System.currentTimeMillis(); stillAt = 0L
                     val secs = (System.currentTimeMillis() - since - pausedTotal) / 1000
-                    announcer?.update(meters, secs)
+                    announcer?.update(meters, secs, p)
                     // Ausflugsziel in der Nähe? Dann Stempel ansagen
                     Places.pois.firstOrNull { haversine(it.lat to it.lon, p) <= it.radiusM && announcer?.saidStamp(it.name) == false }?.let { poi ->
                         val visits = try { Progress(Store(this@TrackService), Store(this@TrackService).walks(), withPoints = false).visits[poi.name] ?: 0 } catch (_: Exception) { 0 }

@@ -478,7 +478,7 @@ fun ElevenVoiceCard() {
                     if (busy.isNotEmpty()) return@clickable
                     busy = v.id
                     scope.launch {
-                        val files = ElevenVoice.synthAll(c, listOf("4 Kilometer.", "Gesamtzeit 38 Minuten.", "Letzter Kilometer 9 Minuten 40.", "Schönes Tempo, weiter so!"), v.id)
+                        val files = ElevenVoice.synthAll(c, listOf("4 Kilometer.", "Gesamtzeit 38 Minuten.", "Oh, schau mal, du bist kurz vor der 5-Kilometer-Marke. Wenn du die erreichst, hast du das nächste Abzeichen!"), v.id)
                         if (files == null) status = "✗ " + (ElevenVoice.lastError ?: "Hat nicht geklappt")
                         else { status = "✓ Schlüssel funktioniert"; Speaker.begin(c); try { Speaker.playFiles(files) } finally { Speaker.end(c) } }
                         busy = ""

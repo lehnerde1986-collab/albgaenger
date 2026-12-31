@@ -29,7 +29,7 @@ class Announcer(private val c: Context) {
 
     fun start() {
         current = this
-        done = 0; lastKmSecs = 0; prevSplit = 0
+        done = 0; lastKmSecs = 0; prevSplit = 0; hinted.clear(); airBefore = emptyMap()
         if (!Tracker.announce(c)) return
         CoroutineScope(Dispatchers.Default).launch { record = try { Store(c).walks().maxOfOrNull { it.km } ?: 0.0 } catch (_: Exception) { 0.0 } }
         val engine = Voices.engine(c)
@@ -67,7 +67,7 @@ class Announcer(private val c: Context) {
                 "Bis hierher ${dist(km)} in ${dur(movingSecs)}.",
             )
             HrSensor.live()?.let { parts += "Puls $it." }
-            parts += listOf("Stark gemacht, weiter so!", "Klasse, das hast du dir verdient!", "Super Leistung – genieß den Moment!", "Wahnsinn, du bist richtig gut unterwegs!")[(poi.name.length + before) % 4]
+            parts += Phrases.pick(c, "stampPraise", Phrases.stampPraise)
             speak(parts)
         }
     }
@@ -110,7 +110,7 @@ class Announcer(private val c: Context) {
     fun stop() { try { tts?.shutdown() } catch (_: Exception) { }; tts = null; ready = false }
 
     /** Bei jeder neuen Strecke aufrufen. movingSecs = Zeit ohne Pausen. */
-    fun update(meters: Double, movingSecs: Long) {
+    fun update(meters: Double, movingSecs: Long, pos: Pair<Double, Double>? = null) {
         val km = (meters / 1000).toInt()
         if (km <= done || !ready) { if (km > done && !ready) done = km; return }
         done = km
@@ -128,6 +128,7 @@ class Announcer(private val c: Context) {
             HrSensor.live()?.let { parts += "Puls $it." } // nur echter Live-Puls vom Bluetooth-Sensor
             parts += if (steps < goal) "Noch ${say(goal - steps)} Schritte bis zum Tagesziel." else "Tagesziel geschafft, ${say(steps - goal)} Schritte drüber."
             motivation(km, split, steps, goal)?.let { parts += it }
+            pos?.let { p -> try { stampHint(p) } catch (_: Exception) { null }?.let { parts += it } }
             prevSplit = split
             speak(parts)
         }
@@ -136,33 +137,49 @@ class Announcer(private val c: Context) {
     private var prevSplit = 0L
     private var record = 0.0
     private var stepsAtStart = 0L
-    private val calm = listOf("Läuft gut, weiter so.", "Schönes Tempo.", "Du bist gut unterwegs.", "Weiter so, Kilometer für Kilometer.", "Stark, bleib dran.")
+    private val hinted = HashMap<String, Boolean>()
+    private var airBefore: Map<String, Double> = emptyMap()
+
+    /** Stempelziel in der Nähe? Tagsüber und nur, wenn der Körper heute mitmacht. Pro Ziel höchstens zweimal je Tour. */
+    private fun stampHint(pos: Pair<Double, Double>): String? {
+        val before = airBefore
+        airBefore = Places.pois.associate { it.name to haversine(it.lat to it.lon, pos) }
+        if (java.time.LocalTime.now().hour !in 7..19) return null
+        Form.today(c)?.let { if (it.ill || it.score < 45) return null }
+        val store = Store(c)
+        val visits = Progress(store, store.walks(), withPoints = false).visits
+        val h = StampHint.find(pos, Places.pois, visits, stampsSaid.toSet(), hinted, before) ?: return null
+        hinted[h.poi.name] = h.close
+        val (key, list) = if (h.again) "stampAgain" to Phrases.stampAgain else if (h.close) "stampClose" to Phrases.stampClose else "stampNear" to Phrases.stampNear
+        return Phrases.pick(c, key, list, "p" to h.poi.name, "d" to dist(h.walkKm.coerceAtLeast(0.1)), "s" to h.steps.coerceAtLeast(100).toString())
+    }
 
     /** Motivation passend zur Lage: dezent, wenn alles läuft – lauter, wenn ein Meilenstein nah ist. */
     private fun motivation(km: Int, split: Long, steps: Long, goal: Long): String? {
         val m = mutableListOf<String>()
+        fun say(group: String, list: List<String>, vararg v: Pair<String, String>) { m += Phrases.pick(c, group, list, *v) }
         // Rekord-Strecke
-        if (record > 0 && km.toDouble() > record && km - 1 <= record) m += "Neuer Rekord! So weit warst du noch nie – Wahnsinn!"
-        else if (record > 0 && record - km in 0.0..1.0 && record >= 3) m += "Nur noch %s bis zu deiner längsten Tour – hol sie dir!".format(dist(record - km))
-        // Strecken-Abzeichen
+        if (record > 0 && km.toDouble() > record && km - 1 <= record) say("record", Phrases.record)
+        else if (record > 0 && record - km in 0.0..1.0 && record >= 3) say("recordNear", Phrases.recordNear, "d" to dist((record - km).coerceAtLeast(0.1)))
+        // Strecken-Abzeichen: ein neues Abzeichen nur versprechen, wenn diese Tour wirklich die nächste Stufe bringt
+        fun newBadge(k: Int) = try { Distances.state(Store(c).walks(), k).let { it.count + 1 >= it.need } } catch (_: Exception) { false }
         val next = Distances.kms.firstOrNull { it > km }
-        if (km in Distances.kms) m += "$km Kilometer geschafft! Das zählt fürs Abzeichen. Klasse!"
-        else if (next != null && next - km == 1 && km >= 3) m += "Noch ein Kilometer bis $next – das gibt was fürs Abzeichen. Komm, gib Gas!"
+        if (km in Distances.kms) { if (newBadge(km)) say("badgeDone", Phrases.badgeDone, "n" to "$km") else say("markDone", Phrases.markDone, "n" to "$km") }
+        else if (next != null && next - km == 1 && km >= 3) { if (newBadge(next)) say("badgeNear", Phrases.badgeNear, "n" to "$next") else say("markNear", Phrases.markNear, "n" to "$next") }
         // Tagesziel
         val stepsBefore = steps - 1300
-        if (steps >= goal && stepsBefore < goal) m += "Tagesziel geknackt! Super gemacht!"
-        else if (steps < goal && goal - steps <= 1500) m += "Das Tagesziel ist zum Greifen nah. Dranbleiben!"
+        if (steps >= goal && stepsBefore < goal) say("goalDone", Phrases.goalDone)
+        else if (steps < goal && goal - steps <= 1500) say("goalNear", Phrases.goalNear, "s" to say(goal - steps))
         if (m.isNotEmpty()) return m.take(2).joinToString(" ")
-        // Tempo
-        if (prevSplit > 0 && split < prevSplit - 10) return "${split.let { prevSplit - it }} Sekunden schneller als der Kilometer davor. Stark!"
         val form = Form.today(c)
-        if (form != null && (form.ill || form.score < 45)) {
-            // Müder Tag: kein Tempo-Druck, nur ruhige Bestärkung
-            return if (km % 2 == 0) listOf("Ganz entspannt, du machst das genau richtig.", "Heute zählt jeder Schritt doppelt – schön ruhig weiter.", "Hör auf deinen Körper, das Tempo passt.")[(km / 2) % 3] else null
-        }
-        if (prevSplit > 0 && split > prevSplit + 60) return "Ruhig weiter, jeder Schritt zählt."
-        if (form != null && form.score >= 75 && km % 2 == 0) return listOf("Du bist heute in Topform – zieh durch!", "Starker Tag! Da geht noch was.", "Dein Körper ist bereit – gib Gas!")[(km / 2) % 3]
-        return if (km % 2 == 0) calm[(km / 2) % calm.size] else null
+        val tired = form != null && (form.ill || form.score < 45)
+        // Tempo
+        if (!tired && prevSplit > 0 && split < prevSplit - 10) return Phrases.pick(c, "faster", Phrases.faster, "t" to "${prevSplit - split}")
+        // Müder Tag: kein Tempo-Druck, nur ruhige Bestärkung
+        if (tired) return if (km % 2 == 0) Phrases.pick(c, "tired", Phrases.tired) else null
+        if (prevSplit > 0 && split > prevSplit + 60) return Phrases.pick(c, "slower", Phrases.slower)
+        if (km % 2 != 0) return null
+        return if (form != null && form.score >= 75 && km % 4 == 0) Phrases.pick(c, "topForm", Phrases.topForm) else Phrases.pick(c, "calm", Phrases.calm)
     }
 
     private fun dist(k: Double): String = if (k < 1) "${((k * 1000) / 50).toInt() * 50} Meter" else "%.1f Kilometer".format(Locale.GERMANY, k).replace(",0 ", " ")
